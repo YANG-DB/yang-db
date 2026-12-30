@@ -571,13 +571,20 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 - **Possible patch for former versions:** 0.22.1 carries the fix; a patch for earlier release lines (0.21.x and older) is possible, tell us which version you run. No date or version is promised.
 - **Fix:** one format per thread (same pattern, same results) in `DataTransformer.Utils` and `OntologyPropertyTypeFactory`; the fallback goes through the existing `DateParserUtils`, which has a lock. That lock is shared by the engine: about 760,000 dates a second on a laptop with 8 threads, against 4,800,000 with a parser per thread. A CSV row takes it twice for each ISO date, a relation row four times. Dates in the default format and epoch milliseconds don't use it.
 
-### Q109 — Elements are looked up by id alone in saved projections, the hierarchy cursor and the join step, so two types that share an id can mix · **open, read from the code, not reproduced** (filed 2026-12-29; first noted in Q105)
-- **Seen:** nothing yet; each point is a reading of the code.
-  - `ProjectionTransformer` (lines 193 and 199, over `Assignment.getRelationBySource` and `getEntityById`): in a projection of Person 0 owning Dragon 0, the dragon's node would also get the `Own` edge, and the edge's target type is that of the first entity with the id. **The saved rows would be wrong without an error.**
-  - `HierarchyFlattenCursor` (lines 60 to 78): keys parents and children by id. A parent and child of two types with one id look like a cycle and are refused; two such entities elsewhere in the tree would share their children.
-  - `JoinStep` (lines 123 and 137): joins its two branches by the id of the last element. **Suspected only:** both branches end at the same query node, so rows can mix only when that node has no type or several. Only the M2 planner makes joins, and only test configurations use it (`application.engine2.dev.M2*.conf`).
-- **Cause:** the key is the id. Ids are unique within a type, not across types.
-- **Fix idea:** key by type and id, as the `graph` cursors do (`GraphTraversalCursor.key`, Q105). A relationship names its ends by id and tag, so the projection can find them by tag. Characterization tests first.
+### Q109 — Elements were looked up by id alone in saved projections, the hierarchy cursor and the join step, so two types that share an id could mix · **fixed** on `main` (for 0.23.0; filed 2026-12-29, fixed 2026-12-30; first noted in Q105)
+- **Seen** (reproduced in unit tests with a Person 0 and a Dragon 0, not on a running engine):
+  - **Saved projections, writing** (`ProjectionTransformer`): in a row where Person 0 owns Dragon 0, which originated in Kingdom 0, every node got both relationships, and a relationship's target type (`entityB.type`) was that of the first entity with the id. **The saved rows were wrong without an error.**
+  - **Saved projections, reading** (`ProjectionReader`, found while fixing): the tag of a relationship's target was that of the first entity with the id.
+  - **`hierarchyFlatten` cursor:** a parent and child of two types with one id were refused as a cycle; two such entities elsewhere in the tree shared their children.
+  - **Join step** (`JoinStep`, suspected before, now confirmed for the step itself): a Person 1 of one branch was joined with a Dragon 1 of the other. In a query this needs a join node with no type or several, and only the M2 planner makes joins, which only test configurations use (`application.engine2.dev.M2*.conf`). No query was run to show it.
+- **Cause:** the key was the id. Ids are unique within a type, not across types.
+- **Fix:** the hierarchy cursor and the join step key by type and id, with the existing `GraphTraversalCursor.key` and `UniGraphVertexStep.vertexKey`. A relationship names its ends by id and tag, not by type, so the projection finds them by id and tag. The reader finds a target by its saved type and id. The join still narrows its left branch's search by ids alone; the match after it is exact.
+- **What clients see** (changes answers, only where two types share an id):
+  - a saved row has each relationship once, under its source, with the right target type and tag;
+  - `hierarchyFlatten` answers where it refused, and no longer lists another entity's children. Its lines are still ids only, so a Person 0 and a Dragon 0 both read `0`.
+- **Rows saved before the fix stay wrong:** run the projection again.
+- **Not covered:** the `promise` configurations, whose vertices all have the label `promise`, so their joins still match by id alone (test configurations only).
+- Tests: `ProjectionRoundTripTest`, `HierarchyFlattenCursorTest`, `JoinStepTest`.
 
 ### Q110 — `PromiseVertexController` turns a failed search into an empty answer · **open, read from the code** (filed 2026-12-29; first noted in Q103)
 - **Seen:** `PromiseVertexController.java:95-100` catches every exception, prints the stack trace and returns no edges. A failed search looks like a pattern without matches.

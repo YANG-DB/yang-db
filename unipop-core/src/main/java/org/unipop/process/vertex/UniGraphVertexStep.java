@@ -226,7 +226,8 @@ public class UniGraphVertexStep<E extends Element> extends UniPredicatesStep<Ver
         return null;
     }
 
-    private static Object vertexKey(Vertex vertex) {
+    /** vertices of different types may share an id, so the key is type and id */
+    public static Object vertexKey(Element vertex) {
         return vertex.label() + "\u0000" + vertex.id();
     }
 

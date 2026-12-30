@@ -37,6 +37,7 @@ import org.opensearch.search.sort.SortOrder;
 import org.opensearch.transport.client.Client;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -188,8 +189,9 @@ public class ProjectionReader {
                 }
             }
         }
-        Map<String, String> tagById = new HashMap<>();
-        entities.forEach(e -> tagById.putIfAbsent(string(e.get(ID)), string(e.get(TAG))));
+        // by type and id: entities of different types may share an id (Q109)
+        Map<List<String>, String> tags = new HashMap<>();
+        entities.forEach(e -> tags.putIfAbsent(Arrays.asList(string(e.get(TYPE)), string(e.get(ID))), string(e.get(TAG))));
 
         Assignment.Builder<Entity, Relationship> assignment = Assignment.Builder.instance();
         for (Map<String, Object> e : entities) {
@@ -198,7 +200,7 @@ public class ProjectionReader {
                 String key = field.getKey();
                 if (isRelationshipArray(field.getValue())) {
                     for (Object r : (List<Object>) field.getValue()) {
-                        assignment.withRelationship(toRelationship(e, (Map<String, Object>) r, tagById));
+                        assignment.withRelationship(toRelationship(e, (Map<String, Object>) r, tags));
                     }
                 } else if (!ID.equals(key) && !TYPE.equals(key) && !TAG.equals(key)) {
                     properties.add(new Property(key, field.getValue()));
@@ -225,7 +227,7 @@ public class ProjectionReader {
         return first instanceof Map && ((Map<String, Object>) first).containsKey(DEST_ID);
     }
 
-    private static Relationship toRelationship(Map<String, Object> source, Map<String, Object> r, Map<String, String> tagById) {
+    private static Relationship toRelationship(Map<String, Object> source, Map<String, Object> r, Map<List<String>, String> tags) {
         String target = string(r.get(DEST_ID));
         List<Property> properties = new ArrayList<>();
         for (Map.Entry<String, Object> field : r.entrySet()) {
@@ -241,7 +243,7 @@ public class ProjectionReader {
                 .withEID1(string(source.get(ID)))
                 .withETag1(string(source.get(TAG)))
                 .withEID2(target)
-                .withETag2(tagById.get(target))
+                .withETag2(tags.get(Arrays.asList(string(r.get(DEST_TYPE)), target)))
                 .withDirectional(true)
                 .withProperties(properties)
                 .build();
