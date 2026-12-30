@@ -79,7 +79,7 @@ plain search that calls `setAllowPartialSearchResults(true)` gets what there is;
 **Errors.** The RHLC reports server errors as `OpenSearchStatusException`. The exception types this codebase catches
 are re-created: `index_not_found_exception` → `IndexNotFoundException`, `resource_already_exists_exception` →
 `ResourceAlreadyExistsException`, `version_conflict_engine_exception` → `VersionConflictEngineException`. Others
-pass through unchanged.
+pass through unchanged. The error of each item a multi-get could not read is re-created the same way.
 
 **Mapping types.** OpenSearch 2.x and 3.x have no mapping types. Create index, put/get mapping and put/get template are
 translated to the RHLC's untyped `org.opensearch.client.indices.*` requests; a mapping wrapped in the single mapping

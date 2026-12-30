@@ -87,8 +87,6 @@ search ran. In 0.15.0, per-step attribution covers the discrete controllers of t
 (including a derived entity read through `DerivedVertexSearch`), a relationship's search, and the entity filter after a
 relationship. Everything else lands in `unattributed`:
 
-- the **promise controllers'** searches (`PromiseElementVertexController`, `PromiseVertexController`,
-  `PromiseVertexFilterController`);
 - the **reduce (count) steps** (`DiscreteElementReduceController`), including their `DerivedVertexSearch` calls;
 - **requests sent outside a controller search**: resource store reads and writes on `fuse_system`
   (`fuse.resources.durable`), saved-results and projection reads, PIT open and close;
@@ -98,7 +96,7 @@ relationship. Everything else lands in `unattributed`:
 
 `totals` still adds up in every case, because `unattributed` is part of it. On the playground's standard Cypher
 queries (one pattern, typed entities) it is expected to be empty. **F3.2** (ROADMAP) extends the attribution to the
-promise controllers, the derived-vertex and reduce steps, and adds `inner[]`, one profile per inner query of composite
+derived-vertex and reduce steps, and adds `inner[]`, one profile per inner query of composite
 and parameterized queries and per `shortestPath()` rung.
 
 ### Reading it
