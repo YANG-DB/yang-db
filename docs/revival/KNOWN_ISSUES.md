@@ -438,8 +438,14 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 - **Proposed fix:** skip `Filter`-entity sources in `DerivedVertexSearch.sources()`; about 1 unit, Opus. A wider fix that passes the next hop to the search is about 3 units and not proposed now.
 - **Fix:** `sources()` skips a relationship whose source is a `Filter` entity: its documents are its base's, and the schema refuses a `Filter` pair without its base's pair. Several stored source types (Log and Span to Service) are still read one by one. Both relationships of the entity are still read, once while planning and once while executing. Tests: `FilterEntityEventIndexTraversalTest` (`testADerivedEntityIsReadOncePerRelationshipWithAFilterEntityRegistered`), `FilterEntitySchemaTest`.
 
-### Q90 — Range and prefix filters on `id` answer no rows without an error · **open** (found 2026-12-25, not investigated)
-- **Found** by the multi-engine experiment ([MULTI_ENGINE_DISJOINT](../benchmarks/MULTI_ENGINE_DISJOINT.md)): `h.id >= '10000000'` and `h.id STARTS WITH '1000000'` answer no rows and no error, although 600,496 stored ids are in that range; `h.id = ...` works. Cause not investigated.
+### Q90 — Range and prefix filters on `id` failed · **fixed** (0.23.0; found 2026-12-25)
+- **Found** by the multi-engine experiment ([MULTI_ENGINE_DISJOINT](../benchmarks/MULTI_ENGINE_DISJOINT.md)): `h.id >= '10000000'` and `h.id STARTS WITH '1000000'` answered no rows, although 600,496 stored ids are in that range; `h.id = ...` worked.
+- **Reproduced** 2026-12-30 on main (one engine, embedded OpenSearch 3.10.1, tutorial data): HTTP 500 `Cursor Error ... all shards failed`, not an empty answer. The experiment's "no error" was not reproduced and is not explained.
+- **Cause:** `HiddenQueryTranslator` sent every filter on `id` to the document `_id`. OpenSearch finds whole ids there but refuses range, prefix, wildcard and text queries (`Field [_id] of type [_id] does not support range queries`). `<`, `<=`, `>`, `>=`, `STARTS WITH`, `ENDS WITH`, `CONTAINS` and their `NOT` forms failed, on a hop's far end too. An existing index with an `idField` was not affected.
+- **Fix:** these filters search the `id` keyword field, where the loaders store the same value; `=`, `<>`, `IN` and existence stay on `_id`. Ids compare as text: `'9'` is after `'10'`.
+- **Refused with a 400** that says why (`IdFilterValidationAsgStrategy`), as they would find nothing or the wrong rows: a node type whose ontology `idField` is not `id`, a node of several types that keep their ids in different fields, and any relationship's id (the CSV loader stores its `id` without the `.out` or `.in` its `_id` ends with). `=`, `<>` and `IN` are not refused.
+- **Left as is:** an index YANG-DB did not create, mapped without `idField` and without a keyword `id` field, still finds nothing for these filters.
+- Tests: `IdFilterTraversalTest`, `FlightsEventIndexIdFieldTest`, `IdFilterValidationAsgStrategyTest`, and `id_filter_check` in the Docker e2e, which compares every form with the stored ids.
 
 ### Q93 — `toString()` of a count filter with `within` throws a `NullPointerException` · **open** (flagged 2026-12-26 in #575, not fixed)
 - **Where:** `AndCountFilterP`. Happens with or without a read-back of the saved plan. Not investigated further.
