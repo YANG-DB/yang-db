@@ -520,7 +520,7 @@ The same checks and the same use cases on more than AWS, each cloud called suppo
       starts after the old pod is gone, so the run recorded 0 s).
 - [x] 2026-12-29 **Aggregation benchmark in the Google Cloud harness**: `AGG_BENCH=1` (`AGG_ROWS`, `AGG_MINUTES`) of `gke.sh` runs the AWS smoke's `agg_bench.py`, unchanged,
       after checks that passed ([how to run](../deploy/gcp/smoke/README.md#aggregation-benchmark)); the report page shows it when a file has it.
-- [ ] The aggregation benchmark run on Google Cloud, 1,000,000 rows first (needs the owner's word). **Not run.**
+- [ ] The aggregation benchmark on Google Cloud, 1,000,000 rows: **run once 2026-12-30, failed** after 12 of 37 cases (smoke and fraud passed; the engine stopped answering, cause not established because the pod's state was not saved, Q117) ([results](../benchmarks/gcp/README.md#aggregation-benchmark-1000000-rows-failed-2026-12-30)). The harness now saves pods.txt, events.txt and the previous engine log and takes `ENGINE_MEM`. **Rerun pending** with `ENGINE_HEAP=8g ENGINE_MEM=11Gi` (needs the owner's word).
 - [ ] Oracle Cloud (OCI Search with OpenSearch): the same checks against a managed service. Not started.
 - [ ] *(idea, 2026-12-29)* **Shared cloud benchmark spec; Oracle Cloud column**: one [spec](../benchmarks/CLOUD_BENCHMARK_SPEC.md) of tests, inputs, result keys and per-cloud status for AWS, Google Cloud and Oracle Cloud; the Google Cloud parity gaps are listed there as follow-ups, none built, plus an EKS port (G10, not tried) for a like-for-like self-managed comparison. Nothing run on Oracle Cloud.
 - [ ] *(idea, 2026-12-29)* **Helm chart / operator for the engine**: package the engine for Kubernetes; a Helm chart is the cheaper first step. Not started; no estimate.

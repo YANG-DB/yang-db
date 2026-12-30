@@ -13,8 +13,26 @@ GKE = os.path.join(SMOKE, "gke.sh")
 MAX_ROWS = 100000000   # the most BULK_ROWS gke.sh takes
 SIZE_PLAN = os.path.join(ROOT, "docs", "deploy", "aws", "smoke", "size_plan.py")
 
+# What the fake kubectl answers when gke.sh saves the pods' state (capture_state). FAIL_STATE makes every one of these calls fail. The text holds
+# a project id, an account, a 12-digit number and an address: all four must be masked in what lands in OUT.
+STATE = r'''case "$*" in
+    *"get pods -o name"* | *"get pods -o wide"* | *describe* | *"get events"* | *"top pods"* | *"logs deployment/yangdb --previous"*)
+        [ -z "${FAIL_STATE:-}" ] || exit 1 ;;
+esac
+case "$*" in
+    *"get pods -o name"*) echo pod/yangdb-0 ;;
+    *"get pods -o wide"*) echo "yangdb-0  1/1  Running  3  10.8.1.7  node-of-proj-seven" ;;
+    *describe*) printf 'Name: yangdb-0\nAnnotations: ignored\nContainers:\n  yangdb:\n    Last State: Terminated\n      Reason: OOMKilled\n      Exit Code: 137\n    Restart Count: 3\nConditions:\nEvents:\n  Killed by admin@example.com in proj-seven account 123456789012\n' ;;
+    *"get events"*) echo "5m Warning OOMKilling node/node-of-proj-seven Memory cgroup out of memory" ;;
+    *"top pods"*) echo "yangdb-0  900m  3500Mi" ;;
+    *"logs deployment/yangdb --previous"*) echo "previous log of the engine, 10.8.1.7" ;;
+esac
+'''
+
 FAKE = r'''#!/usr/bin/env bash
 echo "$(basename "$0") $*" >> "$CALLS"
+if [ "$(basename "$0")" = kubectl ]; then
+'''+STATE+r'''fi
 case "$*" in *"apply -f -"*) cat >> "$CALLS.stdin" ;; esac   # the manifest the script sends
 case "$*" in *"cat /work/checks.log"*) printf '%s\n' "${CHECKS_LOG:-}" ;; esac   # what the client pod's log holds
 case "$*" in *"test -f /work/checks.log"*) [ -z "${FAKE_NO:-}" ] && echo yes || echo no ;; esac
@@ -55,7 +73,7 @@ class GkeScript(unittest.TestCase):
         open(calls, "w").close()
         open(calls + ".stdin", "w").close()
         image = "ghcr.io/yang-db/yang.db:" + ("0.22.0" if env.get("AGG_BENCH") == "1" else "0.20.0")   # what deploy starts with the same settings
-        env = {"DEFAULT_IMAGE": env.get("ENGINE_IMAGE", image), **env}
+        env = {"DEFAULT_IMAGE": env.get("ENGINE_IMAGE", image), "OUT": os.path.join(self.dir, "default-out"), **env}   # never the folder of the working directory
         base = {k: v for k, v in os.environ.items() if k not in ("GCP_PROJECT", "KUBE_CONTEXT", "KUBECONFIG")}
         r = subprocess.run(["bash", script, command], capture_output=True, text=True, timeout=120, stdin=subprocess.DEVNULL,
                            env={**base, "PATH": self.dir + os.pathsep + os.environ["PATH"], "CALLS": calls, "TMPDIR": self.dir, **env})
@@ -278,13 +296,16 @@ class GkeScript(unittest.TestCase):
         work, out = os.path.join(self.dir, "pod"), os.path.join(self.dir, "out")
         os.makedirs(work, exist_ok=True)
         scripts = {"kubectl": '''#!/usr/bin/env bash
+echo "kubectl $*" >> "$POD/kubectl.calls"
+'''+STATE+r'''case "$*" in *"get pods -o"*|*describe*|*"get events"*|*"top pods"*|*"--previous"*) exit 0 ;; esac
 case "$*" in *"exec -i"*) cat > /dev/null; exit 0 ;; *"get pod"*) echo client-pod; exit 0 ;; *"get deployment"*) echo "$DEFAULT_IMAGE"; exit 0 ;; *" exec "*) ;; *) exit 0 ;; esac
 while [ "$1" != -- ]; do shift; done; shift
 exec "${@//\/work/$POD}"
 ''', "nohup": '#!/bin/sh\nexec "$@"\n', "sleep": "#!/bin/sh\nexec /bin/sleep 0.05\n", "python3": '''#!/usr/bin/env bash
 echo "$*" >> "$POD/ran"
 case "$*" in
-    *run_agg.py*) echo '{"checks": 1, "agg_bench": {"partial": true}}' > results.json; echo "agg line"; code=$AGG_EXIT ;;
+    *run_agg.py*) echo '{"checks": 1, "agg_bench": {"partial": true}}' > results.json; echo "agg line"; code=$AGG_EXIT
+        [ -z "$LOSE_ENGINE" ] || { echo case-x > engine-unreachable; /bin/sleep 3; } ;;
     *) echo '{"checks": 1}' > results.json; echo "check line"; code=$CHECKS_EXIT ;;
 esac
 [ "$code" != none ] || exec /bin/sleep 20
@@ -335,6 +356,95 @@ exit "$code"
         self.assertIn("agg line", r.stdout)
         with open(os.path.join(out, "results.json")) as f:
             self.assertTrue(json.load(f)["agg_bench"]["partial"])
+
+    def test_the_pods_state_is_saved_masked_when_a_run_ends(self):
+        r, _, out = self.pod_run(GCP_PROJECT="proj-seven")
+        self.assertEqual(0, r.returncode, r.stderr)
+        with open(os.path.join(out, "pods.txt")) as f:
+            pods = f.read()
+        for text in ("kubectl get pods -o wide", "Last State: Terminated", "Reason: OOMKilled", "Exit Code: 137", "Restart Count: 3", "kubectl top pods"):
+            self.assertIn(text, pods)
+        self.assertNotIn("Annotations", pods)   # only the lines about restarts and events are kept
+        with open(os.path.join(out, "events.txt")) as f:
+            self.assertIn("Memory cgroup out of memory", f.read())
+        with open(os.path.join(out, "engine-previous.log")) as f:
+            self.assertIn("previous log of the engine", f.read())
+        for name in ("pods.txt", "events.txt", "engine-previous.log"):
+            with open(os.path.join(out, name)) as f:
+                text = f.read()
+            for secret in ("proj-seven", "admin@example.com", "123456789012", "10.8.1.7"):
+                self.assertNotIn(secret, text, name)
+        self.assertIn("[removed]", pods)
+
+    def test_the_pods_state_is_saved_when_the_checks_fail_too(self):
+        r, _, out = self.pod_run(checks_exit="3")
+        self.assertEqual(3, r.returncode)
+        self.assertTrue(os.path.exists(os.path.join(out, "pods.txt")))
+
+    def test_a_lost_engine_saves_the_state_at_once_and_the_run_still_ends_with_the_benchmarks_code(self):
+        r, _, out = self.pod_run(agg_exit="1", AGG_BENCH="1", LOSE_ENGINE="1")
+        self.assertEqual(1, r.returncode)
+        self.assertIn("the engine stopped answering: saving the pods' state", r.stdout)
+        with open(os.path.join(self.dir, "pod", "kubectl.calls")) as f:
+            self.assertGreaterEqual(len([c for c in f.read().splitlines() if "describe" in c]), 2)   # at once, and again at the end
+
+    def test_a_failed_capture_never_fails_the_run(self):
+        r, _, out = self.pod_run(FAIL_STATE="1")
+        self.assertEqual(0, r.returncode, r.stderr)
+        self.assertFalse(os.path.exists(os.path.join(out, "pods.txt")))   # nothing but errors: no file
+
+    def test_a_capture_that_gets_only_a_refused_connection_keeps_the_earlier_file(self):
+        out = os.path.join(self.dir, "out")
+        os.makedirs(out)
+        with open(os.path.join(out, "pods.txt"), "w") as f:
+            f.write("earlier state\n")
+        with open(GKE) as f:
+            text = f.read()
+        funcs = "\n".join(m.group(0) for m in (re.search(rf"^{n}\(\) \{{(?:[^\n]*\}}$|.*?^\}}$)", text, re.M | re.S) for n in ("redact", "redact_state", "capture_state")))
+        script = funcs + f"""
+set -euo pipefail
+kc() {{ echo 'The connection to the server localhost:8080 was refused'; return 1; }}
+KUBE_CONTEXT=x OUT={shlex.quote(out)} capture_state"""
+        r = subprocess.run(["bash", "-c", script], capture_output=True, text=True)
+        self.assertEqual(0, r.returncode, r.stderr)
+        with open(os.path.join(out, "pods.txt")) as f:
+            self.assertEqual("earlier state\n", f.read())
+
+    def deploy_text(self, **env):
+        r, calls = self.run_script("deploy", KUBE_CONTEXT="kind-x", **env)
+        return r, "\n".join(self.applied(calls))
+
+    def test_the_engine_pod_keeps_its_default_memory_and_heap(self):
+        r, manifest = self.deploy_text()
+        self.assertEqual(0, r.returncode, r.stderr)
+        self.assertIn("requests: {cpu: \"1\", memory: 3Gi}", manifest)
+        self.assertIn("limits: {memory: 4Gi}", manifest)
+        self.assertIn("--heapSize 2g", manifest)
+
+    def test_an_8g_heap_runs_with_a_pod_limit_that_holds_it(self):
+        r, manifest = self.deploy_text(ENGINE_HEAP="8g", ENGINE_MEM="11Gi")
+        self.assertEqual(0, r.returncode, r.stderr)
+        self.assertIn("--heapSize 8g", manifest)
+        self.assertIn("limits: {memory: 11Gi}", manifest)
+        self.assertIn("requests: {cpu: \"1\", memory: 11Gi}", manifest)   # a big heap is reserved, so a node that is too small leaves the pod Pending
+        r, manifest = self.deploy_text(ENGINE_HEAP="512m", ENGINE_MEM="2Gi")
+        self.assertIn("requests: {cpu: \"1\", memory: 2Gi}", manifest)   # the request never exceeds the limit
+
+    def test_a_heap_the_pod_limit_cannot_hold_fails_before_anything_is_created(self):
+        for env in ({"ENGINE_HEAP": "8g"}, {"ENGINE_HEAP": "4g"}, {"ENGINE_HEAP": "9g", "ENGINE_MEM": "11Gi"}):
+            r, calls = self.run_script("deploy", KUBE_CONTEXT="kind-x", **env)
+            self.assertEqual(2, r.returncode, env)
+            self.assertIn("does not fit the engine pod's limit", r.stderr)
+            self.assertIn("ENGINE_MEM", r.stderr)
+            self.assertEqual([], calls)
+        r, _ = self.run_script("deploy", KUBE_CONTEXT="kind-x", ENGINE_HEAP="3g")   # 75% exactly: allowed
+        self.assertEqual(0, r.returncode, r.stderr)
+
+    def test_a_size_that_is_not_a_size_is_refused(self):
+        for env in ({"ENGINE_HEAP": "lots"}, {"ENGINE_MEM": "11"}, {"ENGINE_HEAP": "2gb"}, {"ENGINE_HEAP": "2Gi"}, {"ENGINE_MEM": "4g"}, {"ENGINE_MEM": "4096m"}, {"ENGINE_MEM": "4G"}, {"ENGINE_HEAP": "010g", "ENGINE_MEM": "40Gi"}):
+            r, calls = self.run_script("deploy", KUBE_CONTEXT="kind-x", **env)
+            self.assertEqual(2, r.returncode, env)
+            self.assertEqual([], calls)
 
     def test_at_the_most_rows_every_budget_stays_under_the_engines_32_bit_cap(self):
         """The engine casts opensearch.default_search_size to 32 bits (KNOWN_ISSUES Q100): a bigger value wraps around."""
@@ -614,6 +724,77 @@ class SignIn(unittest.TestCase):
         self.assertEqual([["--local-opensearch", opensearch, "--fuse", engine + "/fuse", "--rows", "5", "--results-json", "r.json"]], seen)
         self.assertEqual(["Basic " + base64.b64encode(b"admin:pw").decode()], at_opensearch)
         self.assertEqual([None], at_engine)
+
+    def test_a_lost_engine_is_said_once_and_the_later_cases_fail_with_one_short_message(self):
+        ra = load("run_agg")
+        engine, _ = self.server()
+        marker = os.path.join(tempfile.mkdtemp(), "engine-unreachable")
+        self.addCleanup(shutil.rmtree, os.path.dirname(marker))
+        ran = []
+        refused = "URLError: <urlopen error [Errno 111] Connection refused>"
+
+        def run_case(case, ctx):
+            ran.append(case["id"])
+            bad = case["id"] == "b"
+            return {"id": case["id"], "status": "failed" if bad else "ok", "message": refused if bad else None}
+        cases = [{"id": i, "title": "t " + i, "slice": 1} for i in "abcd"]
+        run = ra.watch_engine("http://127.0.0.1:9/fuse", run_case, marker, recovery=0)   # nothing listens on port 9
+        ctx = {"scope": "bench"}
+        with mock.patch.object(ra.agg_bench, "cypher_of", lambda case, scope: "Q " + case["id"]), mock.patch("builtins.print") as said:
+            entries = [run(c, ctx) for c in cases]
+        self.assertEqual(["a", "b"], ran)   # c and d were not tried
+        self.assertEqual(["ok", "failed", "failed", "failed"], [e["status"] for e in entries])
+        self.assertEqual({"engine unreachable since case b; see pods.txt"}, {e["message"] for e in entries[2:]})
+        self.assertEqual([False, False], [e["correct"] for e in entries[2:]])
+        self.assertEqual("Q c", entries[2]["cypher"])
+        self.assertEqual(1, len(said.call_args_list))   # said once, not once a case
+        self.assertIn("engine unreachable since case b", said.call_args_list[0][0][0])
+        with open(marker) as f:
+            self.assertEqual("b\n", f.read())
+        # the same keys as an entry of agg_bench.run_case, so that the report and results.json do not change
+        self.assertTrue({"wall_ms", "groups_returned", "correct", "cypher", "title", "slice"} <= set(entries[2]))
+        # the engine answers again after a wait: the cases run again, and a later loss would be a new one
+        run = ra.watch_engine("http://x/fuse", run_case, marker, recovery=30)
+        ran.clear()
+        answers = iter([False, False, True])   # the confirming probe of case b, one poll that fails, one that works
+        with mock.patch.object(ra, "engine_answers", lambda fuse: next(answers, True)), mock.patch("time.sleep"), mock.patch("builtins.print"):
+            run(cases[1], ctx)
+            self.assertEqual("ok", run(cases[2], ctx)["status"])
+        self.assertEqual(["b", "c"], ran)
+
+    def test_a_refusal_the_engine_did_not_cause_is_not_a_lost_engine(self):
+        """OpenSearch refusing a connection, or an HTTP 500 text that holds the words, while the engine answers its health check."""
+        ra = load("run_agg")
+        engine, _ = self.server()
+        marker = os.path.join(tempfile.mkdtemp(), "engine-unreachable")
+        self.addCleanup(shutil.rmtree, os.path.dirname(marker))
+        for message in ("URLError: <urlopen error [Errno 111] Connection refused>", "run 1: HTTP 500: Connection refused by the data node"):
+            run = ra.watch_engine(engine + "/fuse", lambda c, x, m=message: {"id": c["id"], "status": "failed", "message": m}, marker, recovery=0)
+            run({"id": "a", "title": "a", "slice": 1}, {"scope": "bench"})
+            self.assertFalse(os.path.exists(marker), message)
+
+    def test_the_wait_for_the_engine_ends_when_it_answers_or_the_time_is_up(self):
+        ra = load("run_agg")
+        with mock.patch("time.sleep") as slept:
+            self.assertFalse(ra.wait_for_engine("http://127.0.0.1:9/fuse", 30))
+            self.assertEqual(4, slept.call_count)
+        engine, _ = self.server()
+        self.assertTrue(ra.wait_for_engine(engine + "/fuse", 30))
+
+    def test_a_case_that_fails_for_another_reason_is_not_taken_for_a_lost_engine(self):
+        ra = load("run_agg")
+        marker = os.path.join(tempfile.mkdtemp(), "engine-unreachable")
+        self.addCleanup(shutil.rmtree, os.path.dirname(marker))
+        ran = []
+
+        def run_case(case, ctx):
+            ran.append(case["id"])
+            return {"id": case["id"], "status": "failed", "message": "the engine's answer differs from OpenSearch: rows 3 != 4"}
+        run = ra.watch_engine("http://127.0.0.1:9/fuse", run_case, marker)
+        for i in "ab":
+            run({"id": i, "title": i, "slice": 1}, {"scope": "bench"})
+        self.assertEqual(["a", "b"], ran)
+        self.assertFalse(os.path.exists(marker))
 
     def test_results_get_the_cloud_and_the_fraud_outcome(self):
         with tempfile.TemporaryDirectory() as d:

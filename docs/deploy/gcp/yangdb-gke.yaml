@@ -116,8 +116,8 @@ spec:
             timeoutSeconds: 5
             failureThreshold: 10
           resources:
-            requests: {cpu: "1", memory: 3Gi}
-            limits: {memory: 4Gi}
+            requests: {cpu: "1", memory: __ENGINE_MEM_REQUEST__}
+            limits: {memory: __ENGINE_MEM__}
           volumeMounts: [{name: extra, mountPath: /extra}]
       volumes: [{name: extra, configMap: {name: yangdb-extra-config}}]
 ---

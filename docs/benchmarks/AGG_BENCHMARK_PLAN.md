@@ -1,7 +1,7 @@
 # Cypher aggregation benchmark: plan
 
 Status: **harness built 2026-12-28; two AWS attempts on 2026-12-29 failed before any case ran, the third pass measured 1,000,000 rows (37 cases, all correct)** ([results](#results-at-1000000-rows-aws-2026-12-29)).
-10,000,000 and 100,000,000 rows are **not run**. **Google Cloud is supported by the harness and not yet run** ([below](#on-google-cloud)). Times in the results section are measured; every other time and cost is an estimate, marked as one.
+10,000,000 and 100,000,000 rows are **not run**. **Google Cloud: run once at 1,000,000 rows (2026-12-30) and failed after 12 of 37 cases; the rerun with an 8g engine heap is pending** ([below](#on-google-cloud)). Times in the results section are measured; every other time and cost is an estimate, marked as one.
 
 How fast, and how right, are the new Cypher aggregate functions ([F18](../revival/F18_AGGREGATIONS_DESIGN.md)) at large scale? The harness is
 [agg_bench.py](https://github.com/YANG-DB/yang-db/blob/main/docs/deploy/aws/smoke/agg_bench.py), an opt-in step of the engine-on-EC2 workflow (the same shape as
@@ -76,8 +76,10 @@ against a Docker engine.
 
 `AGG_BENCH=1 ./gke.sh run` ([runbook](../deploy/gcp/smoke/README.md#aggregation-benchmark)) runs the same `agg_bench.py`, unchanged, in the client pod after the smoke
 checks and the fraud showcase passed, with `AGG_ROWS` rows (default: `BULK_ROWS`) and ids above the load's. A small wrapper, `run_agg.py`, only adds the OpenSearch
-password. The key `agg_bench` goes into the same `results.json`; [gcp.html](gcp.html) shows a tile, a chart and the table rows when a committed file has it. **Not run on
-Google Cloud yet:** no time, cost or answer has been recorded there. The setup differs from AWS (one self-managed OpenSearch node, engine heap 2g), so the two will not rank the clouds.
+password. The key `agg_bench` goes into the same `results.json`; [gcp.html](gcp.html) shows a tile, a chart and the table rows when a committed file has it. **Run once, failed
+(2026-12-30, 1,000,000 rows, engine heap 2g in a 4 GiB pod):** smoke and fraud passed, the benchmark loaded in 462.3 s and 12 of 37 cases ran and were right; from
+`compare/hop2-projection` the engine did not answer (Connection refused) and the other 25 cases are not measured. The cause is not established (the pod's state was not saved, KNOWN_ISSUES Q117, since fixed in the harness);
+total time and cost are not measured. Results: [agg-1m-failed](gcp/README.md#aggregation-benchmark-1000000-rows-failed-2026-12-30). **Rerun pending** with `ENGINE_HEAP=8g`, the AWS setting. The setup differs from AWS (one self-managed OpenSearch node), so the two will not rank the clouds.
 
 ## Expected run time and cost (estimates, not measured)
 

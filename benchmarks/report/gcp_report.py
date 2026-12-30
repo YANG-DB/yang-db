@@ -17,7 +17,14 @@ OUT = os.path.join(base.ROOT, "docs", "benchmarks", "gcp.html")
 # What a run's file does not hold: its title, and how many checks the fraud showcase has (counted in the run's checks.log).
 RUNS = {"gke-1m": {"title": "GKE, 1,000,000 rows", "fraud_checks": 19},
         "gke-10m": {"title": "GKE, 10,000,000 rows", "fraud_checks": 19},
-        "gke-100m": {"title": "GKE, 100,000,000 rows", "fraud_checks": None}}  # no checks.log count for this run: not invented
+        "gke-100m": {"title": "GKE, 100,000,000 rows", "fraud_checks": None},  # no checks.log count for this run: not invented
+        # the aggregation benchmark: smoke and fraud passed, the benchmark lost the engine after 12 of 37 cases (a failed run, kept on purpose)
+        "agg-1m-failed": {"title": "GKE, 1,000,000 rows, aggregation benchmark: FAILED, 12 of 37 cases", "fraud_checks": None,
+                          "note": ("This run FAILED. The aggregation benchmark finished 12 of its 37 cases. From case compare/hop2-projection (about 48 minutes in) the engine "
+                                   "did not answer (Connection refused), so the other 25 cases are not measured. The cause is not established: the engine log has no "
+                                   "out-of-memory text but ends with a fresh start, so the engine pod probably restarted, and the pod's state was not saved (the harness gap "
+                                   "KNOWN_ISSUES Q117). The engine pod had a 4 GiB limit and a 2g heap; the AWS run of the same data used an 8g heap and passed 37 of 37. "
+                                   "Total time and cost: not measured. A rerun with an 8g heap is pending.")}}
 # The rows of the AWS table that need another name here.
 LABELS = {"AWS cost of the run": "Cost of the run",
           "Domain write thread pool: requests rejected": "OpenSearch write thread pool: requests rejected",
@@ -88,7 +95,16 @@ def agg_section(a):
     rows = base.num(a.get("rows"))
     cut = "INCOMPLETE: the run was cut off, the later cases did not run. " if a.get("partial") else ""
     body = bars([(c["title"], f"{base.num(c['groups_returned'])} groups or rows", [c["wall_ms"]["p50"], c["wall_ms"]["p95"]]) for c in of["ok"]], [("p50", "--s1"), ("p95", "--s2")])
-    body += "".join(f'<p class="callout"><b>Failed: {esc(c["title"])}.</b> {esc(c["message"] or "")}</p>' for c in of["failed"])
+    # cases that failed for the same reason (a lost engine fails all the later ones alike) are told once, with their count
+    by_message = {}
+    for c in of["failed"]:
+        by_message.setdefault(c["message"] or "", []).append(c)
+    for message, group in by_message.items():
+        if len(group) == 1:
+            body += f'<p class="callout"><b>Failed: {esc(group[0]["title"])}.</b> {esc(message)}</p>'
+        else:
+            body += (f'<p class="callout"><b>Failed: {len(group)} cases, from {esc(group[0]["id"])}.</b> {esc(message)} '
+                     f'Not measured: {esc(", ".join(c["id"] for c in group))}.</p>')
     if of["skipped"]:
         body += f'<p class="callout"><b>Skipped, not measured:</b> {esc("; ".join(c["title"] for c in of["skipped"]))}. The table says why.</p>'
     return (tile("Aggregation cases right", f"{len(of['ok'])} of {ran}", f"{cut}{len(of['skipped'])} skipped; {rows} rows of its own"),
@@ -111,6 +127,7 @@ def run_section(name, d):
              ("Disk", f"{d.get('volume_gb')} GB")]
     out = [f'<section id="{name}"><div class="wrap"><div class="eyebrow">Run of {esc(d.get("date") or "")}{" (" + esc(d["date_timezone"]) + ")" if d.get("date_timezone") else ""}</div><h2>{esc(info["title"])}</h2>',
            '<div class="fact">' + "".join(f"<span>{esc(k)} <b>{base.cell(v)}</b></span>" for k, v in facts) + "</div>",
+           f'<p class="callout"><b>Failed run.</b> {esc(info["note"])}</p>' if info.get("note") else "",
            '<div class="tiles">',
            tile("Checks passed", f"{total - failed} of {total}", "smoke test and fraud showcase") if fraud_n else
            tile("Smoke checks passed", f"{get(d, 'checks', 'passed')}, {get(d, 'checks', 'failed')} failed", "fraud phase: " + ("pass" if not get(d, "fraud", "failed") else "fail") + " (as the harness printed; its checks are not counted here)"),
