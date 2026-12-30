@@ -1,5 +1,7 @@
 package com.yangdb.fuse.asg.strategy.schema;
 
+import com.yangdb.fuse.asg.strategy.AsgStrategy;
+import com.yangdb.fuse.asg.strategy.M2AsgStrategyRegistrar;
 import com.yangdb.fuse.dispatcher.ontology.OntologyProvider;
 import com.yangdb.fuse.model.asgQuery.AsgEBase;
 import com.yangdb.fuse.model.asgQuery.AsgQuery;
@@ -16,6 +18,7 @@ import com.yangdb.fuse.model.query.properties.constraint.Constraint;
 import com.yangdb.fuse.model.query.properties.constraint.ConstraintOp;
 import com.yangdb.fuse.model.resourceInfo.FuseError;
 import com.yangdb.fuse.unipop.schemaProviders.GraphElementConstraint;
+import com.yangdb.fuse.unipop.schemaProviders.GraphElementPropertySchema;
 import com.yangdb.fuse.unipop.schemaProviders.GraphElementSchemaProvider;
 import com.yangdb.fuse.unipop.schemaProviders.GraphVertexSchema;
 import org.apache.tinkerpop.gremlin.process.traversal.dsl.graph.__;
@@ -38,16 +41,18 @@ import static com.yangdb.fuse.model.query.quant.QuantType.some;
 /**
  * KNOWN_ISSUES Q90: a range, prefix or text filter on an id runs where the documents hold the id in one known field, and is
  * refused elsewhere. Horse and Dragon are in the loader layout, Plane's ontology names another id field, Flight and Span are
- * existing indices with an id field each, and Airport is Derived (no documents of its own).
+ * existing indices with an id field each, Log is one that names the document {@code _id}, and Airport is Derived (no documents of its own).
  */
 public class IdFilterValidationAsgStrategyTest {
     private static final List<ConstraintOp> WHOLE = Arrays.asList(ConstraintOp.eq, ConstraintOp.ne, ConstraintOp.inSet,
-            ConstraintOp.notInSet, ConstraintOp.empty, ConstraintOp.notEmpty);
+            ConstraintOp.notInSet, ConstraintOp.empty, ConstraintOp.notEmpty, ConstraintOp.match, ConstraintOp.query_string);
     private static final List<ConstraintOp> PARTIAL = Arrays.asList(ConstraintOp.lt, ConstraintOp.le, ConstraintOp.gt,
             ConstraintOp.ge, ConstraintOp.inRange, ConstraintOp.notInRange, ConstraintOp.startsWith, ConstraintOp.notStartsWith,
-            ConstraintOp.endsWith, ConstraintOp.contains, ConstraintOp.like, ConstraintOp.likeAny);
+            ConstraintOp.endsWith, ConstraintOp.contains, ConstraintOp.like, ConstraintOp.likeAny,
+            ConstraintOp.fuzzyEq);
 
     private IdFilterValidationAsgStrategy strategy;
+    private Iterable<AsgStrategy> registered;
     private AsgStrategyContext context;
 
     @Before
@@ -56,13 +61,14 @@ public class IdFilterValidationAsgStrategyTest {
         plane.setIdField(Collections.singletonList("tailNumber"));
         Ontology ontology = OntologyFinalizer.finalize(Ontology.OntologyBuilder.anOntology()
                 .withEntityTypes(new ArrayList<>(Arrays.asList(entity("Horse"), entity("Dragon"), plane, entity("Flight"),
-                        entity("Span"), entity("Airport"))))
+                        entity("Span"), entity("Airport"), entity("Log"))))
                 .withRelationshipTypes(new ArrayList<>(Collections.singletonList(
                         RelationshipType.Builder.get().withRType("Own").withName("Own").build())))
                 .withProperties(new HashSet<>())
                 .build());
         GraphElementSchemaProvider schemas = new GraphElementSchemaProvider.Impl(Arrays.asList(schema("Horse", null),
-                schema("Dragon", null), schema("Plane", null), schema("Flight", "FlightNum"), schema("Span", "spanId")),
+                schema("Dragon", null), schema("Plane", null), schema("Flight", "FlightNum"), schema("Span", "spanId"),
+                schema("Log", "_id")),
                 Collections.emptyList());
         OntologyProvider ontologies = new OntologyProvider() {
             @Override
@@ -81,6 +87,7 @@ public class IdFilterValidationAsgStrategyTest {
             }
         };
         strategy = new IdFilterValidationAsgStrategy(ontologies, ignored -> schemas);
+        registered = new M2AsgStrategyRegistrar(ontologies, ignored -> schemas).register();
         context = new AsgStrategyContext(new Ontology.Accessor(ontology));
     }
 
@@ -90,7 +97,7 @@ public class IdFilterValidationAsgStrategyTest {
 
     private static GraphVertexSchema schema(String type, String idField) {
         return new GraphVertexSchema.Impl(type, new GraphElementConstraint.Impl(__.start()), Optional.empty(), Optional.empty(),
-                Collections.emptyList(), Optional.ofNullable(idField));
+                Collections.singletonList(new GraphElementPropertySchema.Impl("id", "string")), Optional.ofNullable(idField));
     }
 
     private static EProp id(ConstraintOp op) {
@@ -129,9 +136,28 @@ public class IdFilterValidationAsgStrategyTest {
     }
 
     @Test
+    public void testAPartialFilterIsRefusedWhenTheIdFieldIsTheDocumentId() {
+        apply(typed(1, "Log", "A"), ePropGroup(3, id(ConstraintOp.eq)));
+        assertRefused(() -> apply(typed(1, "Log", "A"), ePropGroup(3, id(ConstraintOp.ge))), "Log");
+    }
+
+    @Test
+    public void testALikeAnyWithoutWildcardsIsAnEqualsWhenTheRegisteredStrategiesRun() {
+        applyRegistered(Arrays.asList("1", "2"));
+        assertRefused(() -> applyRegistered(Arrays.asList("1*", "2")), "Plane");
+    }
+
+    private void applyRegistered(List<String> values) {
+        AsgQuery query = AsgQuery.Builder.start("query", "ont").next(typed(1, "Plane", "A")).next(quant1(2, all))
+                .in(ePropGroup(3, EProp.of(3, "id", Constraint.of(ConstraintOp.likeAny, values)))).build();
+        registered.forEach(registeredStrategy -> registeredStrategy.apply(query, context));
+    }
+
+    @Test
     public void testANodeOfSeveralTypesNeedsTheSameIdFieldInAllOfThem() {
         apply(unTyped(1, "A", Arrays.asList("Horse", "Dragon")), ePropGroup(3, id(ConstraintOp.ge)));
         apply(unTyped(1, "A", Arrays.asList("Horse", "Flight")), ePropGroup(3, id(ConstraintOp.eq)));
+        apply(unTyped(1, "A", Arrays.asList("Airport", "Flight")), ePropGroup(3, id(ConstraintOp.ge)));
         assertRefused(() -> apply(unTyped(1, "A", Arrays.asList("Horse", "Flight")), ePropGroup(3, id(ConstraintOp.ge))), "Horse", "Flight");
         assertRefused(() -> apply(unTyped(1, "A", Arrays.asList("Span", "Flight")), ePropGroup(3, id(ConstraintOp.ge))), "Span", "Flight");
         assertRefused(() -> apply(unTyped(1, "A"), ePropGroup(3, id(ConstraintOp.startsWith))), "Horse", "Plane");

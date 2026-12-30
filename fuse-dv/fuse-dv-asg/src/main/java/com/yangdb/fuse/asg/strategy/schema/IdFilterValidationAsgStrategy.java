@@ -23,6 +23,7 @@ package com.yangdb.fuse.asg.strategy.schema;
 import com.yangdb.fuse.asg.strategy.AsgStrategy;
 import com.yangdb.fuse.dispatcher.ontology.OntologyProvider;
 import com.yangdb.fuse.executor.ontology.GraphElementSchemaProviderFactory;
+import com.yangdb.fuse.model.GlobalConstants;
 import com.yangdb.fuse.model.asgQuery.AsgQuery;
 import com.yangdb.fuse.model.asgQuery.AsgQueryUtil;
 import com.yangdb.fuse.model.asgQuery.AsgStrategyContext;
@@ -60,7 +61,9 @@ public class IdFilterValidationAsgStrategy implements AsgStrategy {
     private static final String ERROR = "Unsupported filter on id";
     /** the operators that work on the document {@code _id} */
     private static final Set<ConstraintOp> WHOLE_ID_OPS = EnumSet.of(ConstraintOp.eq, ConstraintOp.ne,
-            ConstraintOp.inSet, ConstraintOp.notInSet, ConstraintOp.empty, ConstraintOp.notEmpty);
+            ConstraintOp.inSet, ConstraintOp.notInSet, ConstraintOp.empty, ConstraintOp.notEmpty, ConstraintOp.match,
+            ConstraintOp.notMatch, ConstraintOp.match_phrase, ConstraintOp.notMatchPhrase, ConstraintOp.query_string,
+            ConstraintOp.notQueryString);
 
     //region Constructors
     public IdFilterValidationAsgStrategy(OntologyProvider ontologyProvider, GraphElementSchemaProviderFactory schemaProviderFactory) {
@@ -87,7 +90,7 @@ public class IdFilterValidationAsgStrategy implements AsgStrategy {
                     }
                 })));
         AsgQueryUtil.elements(query, RelPropGroup.class).forEach(group -> partialIdFilter(group.geteBase()).ifPresent(op -> {
-            throw refusal(op, "a relationship is not supported: its stored id field and its document id differ. Use =, <> "
+            throw refusal(op, "a relationship is not supported: its stored id field and its document id can differ. Use =, <> "
                     + "or IN on id, or filter on another property");
         }));
     }
@@ -127,15 +130,15 @@ public class IdFilterValidationAsgStrategy implements AsgStrategy {
         GraphElementSchemaProvider provider = this.schemaProviderFactory.get(ont.get());
         List<String> stored = Stream.ofAll(types).filter(type -> !Stream.ofAll(provider.getVertexSchemas(type)).isEmpty()).toJavaList();
         List<GraphVertexSchema> schemas = SchemaFields.vertexSchemas(provider, stored);
-        return SchemaFields.idField(schemas).isPresent()
+        return SchemaFields.idField(schemas).filter(field -> !field.equals(GlobalConstants._ID)).isPresent()
                 || schemas.stream().noneMatch(schema -> schema.getIdField().isPresent()) && storedAsId(stored, ont);
     }
 
     /** the CSV loader writes the id under the name of the type's {@code idField}s in the ontology, by default {@code id} */
     private static boolean storedAsId(List<String> types, Ontology.Accessor ont) {
         return types.stream().allMatch(type -> ont.$element(type)
-                .map(element -> OntologyFinalizer.ID_FIELD_NAME.equals(BaseElement.idFieldName(element.getIdField())))
-                .orElse(true));
+                .filter(element -> OntologyFinalizer.ID_FIELD_NAME.equals(BaseElement.idFieldName(element.getIdField())))
+                .isPresent());
     }
 
     private static FuseError.FuseErrorException refusal(ConstraintOp op, String why) {

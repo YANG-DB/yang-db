@@ -110,6 +110,12 @@ public class IdFilterTraversalTest {
     }
 
     @Test
+    public void testFullTextOperatorsOnIdMatchTheWholeId() {
+        assertFinds(Text.match("12"), id -> id.equals("12"));
+        assertFinds(Text.queryString("12"), id -> id.equals("12"));
+    }
+
+    @Test
     public void testWildcardAndRegularExpressionOnId() {
         assertFinds(Text.like("*2"), id -> id.endsWith("2"));
         assertFinds(Text.unlike("*2*"), id -> !id.contains("2"));

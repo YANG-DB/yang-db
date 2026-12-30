@@ -75,10 +75,11 @@ public class M2AsgStrategyRegistrar  implements AsgStrategyRegistrar {
                 new RedundantLikeAnyConstraintAsgStrategy(),
                 new AggFilterTransformationAsgStrategy(),
                 new LikeToEqTransformationAsgStrategy(),
-                new IdFilterValidationAsgStrategy(this.ontologyProvider, this.schemaProviderFactory),
                 new ExactConstraintTransformationAsgStrategy(this.ontologyProvider, this.schemaProviderFactory),
                 new LikeConstraintTransformationAsgStrategy(this.ontologyProvider, this.schemaProviderFactory),
                 new LikeAnyConstraintTransformationAsgStrategy(this.ontologyProvider, this.schemaProviderFactory),
+                // after the like strategies: a like without a wildcard has become =, which every id takes
+                new IdFilterValidationAsgStrategy(this.ontologyProvider, this.schemaProviderFactory),
                 new RedundantInSetConstraintAsgStrategy(),
                 new RedundantInRangeConstraintAsgStrategy(),
                 new RedundantPropGroupAsgStrategy(),
