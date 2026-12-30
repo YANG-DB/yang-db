@@ -190,14 +190,25 @@ public class ProjectionTransformer implements DataTransformer<DataTransformerCon
         node.withTag(entity.tag());
         node.withProperties(entity.getProperties());
 
-        assignment.getRelationBySource(entity.geteID())
+        assignment.getRelationships().stream()
+                .filter(rel -> isEnd(entity, rel.geteID1(), rel.geteTag1()))
                 .forEach(rel -> node.withEdge(translate(rel, assignment)));
         return node;
     }
 
     private ProjectionEdge translate(Relationship relationship, Assignment<Entity, Relationship> assignment) {
-        String targetLabel = assignment.getEntityById(relationship.geteID2()).get().label();
+        String targetLabel = assignment.getEntities().stream()
+                .filter(entity -> isEnd(entity, relationship.geteID2(), relationship.geteTag2()))
+                .findFirst().get().label();
         return new ProjectionEdge(relationship.id(), relationship.tag(), relationship.label(),
                 targetLabel, relationship.geteID2(), relationship.isDirectional());
+    }
+
+    /**
+     * A relationship names its ends by id and tag, not by type. Entities of different types may share an id (a Person 0
+     * owning a Dragon 0), so the id alone does not tell them apart (Q109).
+     */
+    private static boolean isEnd(Entity entity, String id, String tag) {
+        return entity.geteID().equals(id) && entity.geteTag().contains(tag);
     }
 }

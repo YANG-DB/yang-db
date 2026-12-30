@@ -20,7 +20,10 @@ import org.junit.Test;
 import org.unipop.structure.UniVertex;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Created by Roman on 04/07/2017.
@@ -266,5 +269,42 @@ public class JoinStepTest {
         Assert.assertEquals("3", ((Vertex)traversers.get(1).path().get("C")).id());
         Assert.assertEquals(3, (int)traversers.get(1).path().get("D"));
         Assert.assertEquals("3", traversers.get(1).path().get("E"));
+    }
+
+    private static UniVertex vertex(String label, String id) {
+        return new UniVertex(new MapBuilder<String, Object>().put(T.id.getAccessor(), id).put(T.label.getAccessor(), label).get(), null);
+    }
+
+    /** Q109: a node of several types: Person 1 joins Person 1, never Dragon 1; the left branch is searched by ids */
+    @Test
+    public void testVerticesOfDifferentTypesSharingAnIdAreNotJoined() {
+        Set<Object> integratedIds = new HashSet<>();
+        GraphTraversal<Object, Object> traversal = __.start();
+        JoinStep<Object, Vertex> joinStep = new JoinStep<>(__.start().asAdmin());
+        joinStep.setIntegrateIdsTraversalFunction((leftTraversal, ids) -> {
+            integratedIds.addAll(ids);
+            return leftTraversal;
+        });
+        traversal.asAdmin().addStep(joinStep);
+        traversal.by(__.start().inject(vertex("Person", "1"), vertex("Dragon", "2"), vertex("Dragon", "3")).as("A"));
+        traversal.by(__.start().inject("p", "d", "p2", "d3").as("D")
+                .map(traverser -> {
+                    switch ((String) traverser.get()) {
+                        case "p": return vertex("Person", "1");
+                        case "d": return vertex("Dragon", "1");
+                        case "p2": return vertex("Person", "2");
+                        default: return vertex("Dragon", "3");
+                    }
+                }).as("F"));
+
+        List<String> rows = new ArrayList<>();
+        while (traversal.asAdmin().hasNext()) {
+            Traverser<Object> traverser = traversal.asAdmin().nextTraverser();
+            Vertex joined = (Vertex) traverser.get();
+            rows.add(joined.label() + " " + joined.id() + " " + traverser.path().get("D"));
+        }
+
+        Assert.assertEquals(Arrays.asList("Person 1 p", "Dragon 3 d3"), rows);
+        Assert.assertEquals(new HashSet<>(Arrays.asList("1", "2", "3")), integratedIds);
     }
 }

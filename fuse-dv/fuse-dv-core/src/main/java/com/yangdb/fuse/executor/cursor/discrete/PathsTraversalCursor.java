@@ -174,9 +174,8 @@ public class PathsTraversalCursor extends BaseCursor {
                         relTuple._2(),
                         level ? binding.tag() : relTuple._2().geteTag(),
                         nextTag);
-                if (relTuple._2().getDir() == Rel.Direction.RL && objectIndex > 0 &&
-                        pathObjects.get(objectIndex - 1) instanceof Vertex) {
-                    setUndirectedEndTags(relationship, (Edge) pathObject, (Vertex) pathObjects.get(objectIndex - 1),
+                if (relTuple._2().getDir() == Rel.Direction.RL) {
+                    setUndirectedEndTags(relationship, (Edge) pathObject, boundTo(prevTag, pathObjects, bindings),
                             prevTag, nextTag);
                 }
                 builder.withRelationship(relationship);
@@ -186,6 +185,19 @@ public class PathsTraversalCursor extends BaseCursor {
         }
 
         return builder.build();
+    }
+
+    /**
+     * The vertex the path binds to {@code tag}. The end a relationship was reached from is not always the element
+     * before it: a plan that goes back to an earlier entity adds nothing to the path (Q109).
+     */
+    private static Vertex boundTo(String tag, List<Object> pathObjects, List<Binding> bindings) {
+        for (int i = 0; i < bindings.size(); i++) {
+            if (bindings.get(i) != null && tag.equals(bindings.get(i).tag())) {
+                return (Vertex) pathObjects.get(i);
+            }
+        }
+        throw new IllegalStateException("no element of the path is bound to " + tag);
     }
 
     /**
@@ -338,8 +350,8 @@ public class PathsTraversalCursor extends BaseCursor {
 
     /**
      * An undirected pattern {@code (prev)-[r]-(next)} matches relationships stored either way. eID1/eID2 are the
-     * stored out/in vertices, so eTag1/eTag2 name the pattern entity each of them is: the vertex the path came from
-     * is {@code prev}.
+     * stored out/in vertices, so eTag1/eTag2 name the pattern entity each of them is: {@code prevVertex} is the one
+     * bound to {@code prevTag}.
      */
     protected static void setUndirectedEndTags(Relationship relationship, Edge edge, Vertex prevVertex,
                                                String prevTag, String nextTag) {
