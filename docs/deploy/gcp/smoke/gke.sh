@@ -26,7 +26,7 @@ VOLUME_GB="${VOLUME_GB:-50}"
 OS_VERSION="${OS_VERSION:-3.10.1}"
 OS_HEAP="${OS_HEAP:-2g}"
 # AGG_BENCH=1: the aggregation benchmark (agg_bench.py of the AWS smoke, through run_agg.py) after checks that passed. It needs an
-# engine with the Cypher aggregates (0.22.0 or later): on an older one every case is recorded as skipped.
+# engine with the Cypher aggregates (0.22.0 or later): on an older one the aggregate cases are recorded as skipped.
 AGG_BENCH="${AGG_BENCH:-0}"
 case "$AGG_BENCH" in
     0) ENGINE_IMAGE="${ENGINE_IMAGE:-ghcr.io/yang-db/yang.db:0.20.0}" ;;
@@ -60,12 +60,12 @@ else AGG_ROWS=0; fi
 if [ "$BULK_ROWS" -gt 10000000 ]; then CHECK_MINUTES="${CHECK_MINUTES:-360}"
 elif [ "$BULK_ROWS" -gt 2000000 ]; then CHECK_MINUTES="${CHECK_MINUTES:-180}"
 else CHECK_MINUTES="${CHECK_MINUTES:-90}"; fi
-# The benchmark's own wait, counted from its start. Guesses with room, NOT measured: the one measured load of 10,000,000 rows with
+# The benchmark's own wait (when it is on), counted from its start. Guesses with room, NOT measured: the one measured load of 10,000,000 rows with
 # their edges took 41 min (on AWS), and each case then runs 4 times.
 if [ "$AGG_ROWS" -gt 10000000 ]; then AGG_MINUTES="${AGG_MINUTES:-720}"
 elif [ "$AGG_ROWS" -gt 2000000 ]; then AGG_MINUTES="${AGG_MINUTES:-360}"
 else AGG_MINUTES="${AGG_MINUTES:-120}"; fi
-case "$AGG_MINUTES" in *[!0-9]*) echo "AGG_MINUTES must be a whole number of minutes" >&2; exit 2 ;; esac
+case "$AGG_MINUTES" in *[!0-9]* | 0*) echo "AGG_MINUTES must be a whole number of minutes, 1 or more" >&2; exit 2 ;; esac
 # Above this many rows the full count of every bulk row is skipped (an info row says "not measured"): it keeps every id in memory.
 READ_BACK_CAP="${READ_BACK_CAP:-10000000}"
 case "$READ_BACK_CAP" in '' | *[!0-9]*) echo "READ_BACK_CAP must be a whole number of rows" >&2; exit 2 ;; esac
@@ -205,6 +205,10 @@ cmd_checks() {
     local client provider=gcp service="self-managed OpenSearch on GKE" zone="$ZONE" budget=""
     [ -z "$(budget_overrides)" ] || budget=" --engine-budget $(budget_overrides | tr ' ' ',')"
     [ -z "$KUBE_CONTEXT" ] || { provider=kind; service="rehearsal on kind"; zone=none; }
+    # the engine is named in the results: it must be the one deploy started (AGG_BENCH changes the default image)
+    local deployed
+    deployed="$(kc get deployment yangdb -o jsonpath='{.spec.template.spec.containers[0].image}')"
+    [ "$deployed" = "$ENGINE_IMAGE" ] || { echo "the cluster runs the engine $deployed, not $ENGINE_IMAGE: run deploy again with the same AGG_BENCH and ENGINE_IMAGE" >&2; return 1; }
     client="$(kc get pod -l app=smoke-client -o jsonpath='{.items[0].metadata.name}')"
     (cd "$REPO" && git ls-files -z docker/e2e docs/deploy docs/examples/fraud examples/fraud examples/flights \
             docs/tutorial/sample/dragons/csv distribution/resources/assembly/Dragons/ontology/Dragons.json \

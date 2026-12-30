@@ -80,9 +80,9 @@ def table_rows(d):
 
 def agg_section(a):
     """(tile, card) of the aggregation benchmark (key agg_bench, run_agg.py), or two empty strings for a run without it. The table has every case."""
-    cases = a.get("cases") if a else None
-    if not cases:
+    if not a or not (a["cases"] or a.get("partial")):
         return "", ""
+    cases = a["cases"]
     of = {s: [c for c in cases if c["status"] == s] for s in ("ok", "skipped", "failed")}
     ran = len(of["ok"]) + len(of["failed"])
     rows = base.num(a.get("rows"))
@@ -92,7 +92,7 @@ def agg_section(a):
     if of["skipped"]:
         body += f'<p class="callout"><b>Skipped, not measured:</b> {esc("; ".join(c["title"] for c in of["skipped"]))}. The table says why.</p>'
     return (tile("Aggregation cases right", f"{len(of['ok'])} of {ran}", f"{cut}{len(of['skipped'])} skipped; {rows} rows of its own"),
-            card("Aggregation in Cypher", f"{cut}Over {rows} generated rows of its own, {base.num(a.get('warm_runs'))} warm runs a case; every answer drawn here equals OpenSearch's own.", body))
+            card("Aggregation in Cypher", f"{cut}Over {rows} generated rows of its own, {base.num(a.get('warm_runs'))} warm runs a case. Every case drawn here passed its check against OpenSearch; the plan says what each check compares.", body))
 
 
 def run_section(name, d):

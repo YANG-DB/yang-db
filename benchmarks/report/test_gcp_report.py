@@ -85,6 +85,7 @@ class GcpReport(unittest.TestCase):
         tile, card = g.agg_section(dict(self.AGG, partial=True))
         self.assertIn("INCOMPLETE", tile)
         self.assertIn("INCOMPLETE", card)
+        self.assertIn("INCOMPLETE", g.agg_section(dict(self.AGG, partial=True, cases=[]))[0])   # cut off in its first case
 
     def test_a_benchmark_whose_data_did_not_load_shows_the_failure_and_no_bar(self):
         tile, card = g.agg_section(dict(self.AGG, cases=[{"id": "dataset", "title": "the benchmark's rows", "slice": 0, "status": "failed",

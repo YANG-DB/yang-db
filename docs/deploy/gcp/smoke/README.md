@@ -170,7 +170,8 @@ It is the same script as on AWS, `agg_bench.py`, started by `run_agg.py` in the 
 registers its own ontology (`DragonsAggBench`) over the API, maps its keys, checks its reads, loads its rows and then runs the cases, each compared with
 OpenSearch's own aggregation. A wrong answer fails the run. The results are the key `agg_bench` of `results.json`; its log is `agg.log`.
 
-- **Engine.** It needs 0.22.0 or later, which is the default image with `AGG_BENCH=1`. On an older engine every case is recorded as skipped.
+- **Engine.** It needs 0.22.0 or later, which is the default image with `AGG_BENCH=1`. On an older engine the aggregate cases are recorded as skipped, which does not fail the run.
+  `checks` stops when the cluster runs another engine image than the one it would name in the results.
 - **Budgets.** `gke.sh` raises the engine's budgets for the load and the benchmark together, with the formulas of the AWS smoke, at any size. Up to 10,000,000
   benchmark rows that includes `maxFrontier` and `maxEdgesPerNode`, for the cases with hops; above that no edges are loaded and those cases are skipped. So with
   `AGG_BENCH=1` the smoke's own numbers come from an engine with other budgets and, by default, another version than without it.
@@ -180,6 +181,7 @@ OpenSearch's own aggregation. A wrong answer fails the run. The results are the 
   answers, the same at every row count. The engine's memory during these cases (heap 2g, pod limit 4 GiB) is **not measured**.
 - **Time.** Not measured here. On AWS 10,000,000 rows with their edges took 41 minutes to load. When `AGG_MINUTES` runs out, the cases so far are in
   `results.json` with `"partial": true`, copied every minute like the checks' results; a run cut off during its load has only `agg.log`.
+  A step cut off keeps running in the client pod: when you go step by step, run `down` and start again rather than repeating `checks`.
 
 ## Rehearse without Google Cloud
 

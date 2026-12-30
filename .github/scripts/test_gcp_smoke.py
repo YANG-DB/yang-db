@@ -18,7 +18,7 @@ echo "$(basename "$0") $*" >> "$CALLS"
 case "$*" in *"apply -f -"*) cat >> "$CALLS.stdin" ;; esac   # the manifest the script sends
 case "$*" in *"cat /work/checks.log"*) printf '%s\n' "${CHECKS_LOG:-}" ;; esac   # what the client pod's log holds
 case "$*" in *"test -f /work/checks.log"*) [ -z "${FAKE_NO:-}" ] && echo yes || echo no ;; esac
-case "$*" in *"exec -i"*) cat > /dev/null ;; *"get pod"*jsonpath*) echo client-pod ;; esac
+case "$*" in *"get deployment"*image*) echo "${DEPLOYED:-$DEFAULT_IMAGE}" ;; *"exec -i"*) cat > /dev/null ;; *"get pod"*jsonpath*) echo client-pod ;; esac
 [ "$(basename "$0")" = gcloud ] || { [ -z "${FAIL_ON:-}" ] || [[ "$*" != *"$FAIL_ON"* ]] || exit 1; exit 0; }
 case "$*" in
     *"clusters list"*resourceLabels*) echo "${LABEL:-}" ;;
@@ -54,6 +54,8 @@ class GkeScript(unittest.TestCase):
         calls = os.path.join(self.dir, "calls")
         open(calls, "w").close()
         open(calls + ".stdin", "w").close()
+        image = "ghcr.io/yang-db/yang.db:" + ("0.22.0" if env.get("AGG_BENCH") == "1" else "0.20.0")   # what deploy starts with the same settings
+        env = {"DEFAULT_IMAGE": env.get("ENGINE_IMAGE", image), **env}
         base = {k: v for k, v in os.environ.items() if k not in ("GCP_PROJECT", "KUBE_CONTEXT", "KUBECONFIG")}
         r = subprocess.run(["bash", script, command], capture_output=True, text=True, timeout=120, stdin=subprocess.DEVNULL,
                            env={**base, "PATH": self.dir + os.pathsep + os.environ["PATH"], "CALLS": calls, "TMPDIR": self.dir, **env})
@@ -237,7 +239,7 @@ class GkeScript(unittest.TestCase):
 
     def test_a_bad_benchmark_setting_is_refused_before_any_call(self):
         for env, word in (({"AGG_BENCH": "yes"}, "AGG_BENCH"), *(({"AGG_BENCH": "1", "AGG_ROWS": v}, "AGG_ROWS") for v in ("0", "-5", "1e6", "100000001", "9" * 20)),
-                          ({"AGG_BENCH": "1", "AGG_MINUTES": "2h"}, "AGG_MINUTES")):
+                          *(({"AGG_BENCH": "1", "AGG_MINUTES": v}, "AGG_MINUTES") for v in ("2h", "08", "0"))):
             r, calls = self.run_script("deploy", GCP_PROJECT="trial-1", **env)
             self.assertEqual(2, r.returncode, env)
             self.assertIn(word, r.stderr, env)
@@ -276,7 +278,7 @@ class GkeScript(unittest.TestCase):
         work, out = os.path.join(self.dir, "pod"), os.path.join(self.dir, "out")
         os.makedirs(work, exist_ok=True)
         scripts = {"kubectl": '''#!/usr/bin/env bash
-case "$*" in *"exec -i"*) cat > /dev/null; exit 0 ;; *"get pod"*) echo client-pod; exit 0 ;; *" exec "*) ;; *) exit 0 ;; esac
+case "$*" in *"exec -i"*) cat > /dev/null; exit 0 ;; *"get pod"*) echo client-pod; exit 0 ;; *"get deployment"*) echo "$DEFAULT_IMAGE"; exit 0 ;; *" exec "*) ;; *) exit 0 ;; esac
 while [ "$1" != -- ]; do shift; done; shift
 exec "${@//\/work/$POD}"
 ''', "nohup": '#!/bin/sh\nexec "$@"\n', "sleep": "#!/bin/sh\nexec /bin/sleep 0.05\n", "python3": '''#!/usr/bin/env bash
@@ -295,6 +297,12 @@ exit "$code"
         r, _ = self.run_script("checks", KUBE_CONTEXT="kind-x", OUT=out, POD=work, CHECKS_EXIT=checks_exit, AGG_EXIT=agg_exit, **env)
         with open(os.path.join(work, "ran")) as f:
             return r, f.read().splitlines(), out
+
+    def test_checks_stop_when_deploy_started_another_engine(self):
+        r, calls, _ = self.checks_run(AGG_BENCH="1", DEPLOYED="ghcr.io/yang-db/yang.db:0.20.0")
+        self.assertEqual(1, r.returncode)
+        self.assertIn("run deploy again with the same AGG_BENCH", r.stderr)
+        self.assertFalse([c for c in calls if " exec " in c])
 
     def test_the_benchmark_runs_after_checks_that_passed_with_ids_above_the_load(self):
         r, ran, out = self.pod_run(AGG_BENCH="1", AGG_ROWS="3000", BULK_ROWS="5000")
