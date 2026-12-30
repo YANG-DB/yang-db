@@ -235,7 +235,7 @@ The OpenSearch index provider offers the next possibilities to store Person / St
   redundant field comes from the row's `entityA.<redundant_name>` / `entityB.<redundant_name>` column if the CSV has
   one, and otherwise from the side entity's stored document (field `name`). So **load the entities before their
   relationships**: a relationship whose entity isn't stored yet (or doesn't exist) gets its id and type only. If the
-  entity can't be read (a shard is down, for example), the row fails and the load's answer lists it (since 0.23.0,
+  entity can't be read (a shard is down, for example), the row fails and the load's answer lists it (since 0.22.2,
   KNOWN_ISSUES Q112). Up to 0.12.0 the fields were filled from CSV columns only, so relationships loaded from id-only CSVs (the Dragons tutorial
   data) had none, and a filter the planner moved onto them matched nothing.
 
