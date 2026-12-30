@@ -275,5 +275,20 @@ class RateLimitTest(unittest.TestCase):
         self.assertEqual(sleeps, [])
 
 
+class WorkflowTriggerTest(unittest.TestCase):
+    """This repository's Actions policy refuses pull_request_target: a workflow on it ends in startup_failure."""
+
+    def setUp(self):
+        self.text = (HERE.parent / "workflows" / "pr-labeler.yml").read_text()
+        self.on = self.text.split("\non:", 1)[1].split("\npermissions:", 1)[0]
+
+    def test_labeler_runs_on_pull_request_not_pull_request_target(self):
+        self.assertIn("pull_request:", self.on)
+        self.assertNotIn("pull_request_target", self.on)
+
+    def test_labeler_skips_pull_requests_from_forks(self):
+        self.assertIn("github.event.pull_request.head.repo.full_name == github.repository", self.text)
+
+
 if __name__ == "__main__":
     unittest.main()

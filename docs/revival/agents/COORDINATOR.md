@@ -269,7 +269,7 @@ python3 -m unittest discover -s .github/scripts -p 'test_dashboard.py'
   (warning only, never fails a PR): missing file, older than 7 days, or the latest merged PR not listed.
 
 ## PR labels (automatic)
-`.github/workflows/pr-labeler.yml` runs `.github/scripts/pr_labels.py` on every opened, reopened, pushed or retitled PR. It
+`.github/workflows/pr-labeler.yml` runs `.github/scripts/pr_labels.py` (trigger `pull_request`; skipped for forks) on every opened, reopened, pushed or retitled PR. It
 adds, never removes, and never touches a label a human set. Labels: **docs** (documentation, site, roadmap, release notes),
 **engine** (production Java under `src/main`), **tests** (test-only change), **ci** (workflows, scripts, tooling),
 **aws** (AWS workflows, smoke harness, `docs/deploy/aws/`), **benchmark** (benchmarks, AWS runs, measurement scripts),
