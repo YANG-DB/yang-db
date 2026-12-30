@@ -21,7 +21,6 @@ package com.yangdb.fuse.asg.strategy;
  */
 
 import com.yangdb.fuse.asg.ParallelRequests;
-import com.yangdb.fuse.model.execution.plan.descriptors.AsgQueryDescriptor;
 import org.junit.Test;
 
 import java.util.Arrays;
@@ -38,6 +37,6 @@ public class ParallelCypherRewriteM2Test {
                 "MATCH (p:Person)-[o:own]->(d:Dragon) WHERE p.name STARTS WITH 'a' AND d.name <> 'b' RETURN p, d.name",
                 "MATCH (p:Person) WHERE p.name IN ['a', 'b'] OR p.name ENDS WITH 'c' OR p.height > 170 RETURN p",
                 "MATCH (a)-[c]-(b) WHERE (a:Dragon AND a.name CONTAINS 'x') OR b:Person RETURN a, b"),
-                (shared, cypher) -> AsgQueryDescriptor.print(shared.rewrite(cypher)));
+                (shared, cypher) -> ParallelRequests.describe(shared.rewrite(cypher)));
     }
 }

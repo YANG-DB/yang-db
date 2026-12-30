@@ -2944,7 +2944,7 @@ def parallel_queries_check(fuse, threads=8, repeats=3):
     jobs = list(range(len(queries))) * repeats
     with ThreadPoolExecutor(threads) as pool:
         together = list(pool.map(lambda i: answer(queries[i]), jobs))
-    wrong = [(queries[i], got) for i, got in zip(jobs, together) if got != alone[i]]
+    wrong = [(queries[i], got) for i, got in zip(jobs, together) if got is None or got != alone[i]]
     print(f"\nQueries in parallel\n  {'FAIL' if wrong else 'PASS':5} {len(jobs)} requests of {len(queries)} queries in {threads} threads: "
           f"{len(wrong)} with another answer than alone (Q82)")
     for query, got in wrong[:3]:

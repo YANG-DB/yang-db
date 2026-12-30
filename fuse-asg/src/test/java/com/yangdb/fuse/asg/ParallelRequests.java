@@ -20,6 +20,11 @@ package com.yangdb.fuse.asg;
  * #L%
  */
 
+import com.yangdb.fuse.model.asgQuery.AsgQuery;
+import com.yangdb.fuse.model.asgQuery.AsgQueryUtil;
+import com.yangdb.fuse.model.execution.plan.descriptors.AsgQueryDescriptor;
+import com.yangdb.fuse.model.query.properties.EPropGroup;
+import com.yangdb.fuse.model.query.properties.RelPropGroup;
 import org.junit.Assert;
 
 import java.util.ArrayList;
@@ -46,6 +51,15 @@ public class ParallelRequests {
     private static final int ROUNDS = Integer.getInteger("requests.race.rounds", 100);
     private static final int THREADS = 8;
     private static final int REQUESTS = 25;
+
+    /** the query's tree, and whether each group of conditions is an AND (all) or an OR (some), which the tree doesn't show */
+    public static String describe(AsgQuery query) {
+        return AsgQueryDescriptor.print(query)
+                + "\ngroups " + AsgQueryUtil.elements(query, EPropGroup.class).stream()
+                .map(group -> group.geteNum() + ":" + group.geteBase().getQuantType()).collect(Collectors.toList())
+                + AsgQueryUtil.elements(query, RelPropGroup.class).stream()
+                .map(group -> group.geteNum() + ":" + group.geteBase().getQuantType()).collect(Collectors.toList());
+    }
 
     /**
      * @param engine what the requests share, made anew for every round

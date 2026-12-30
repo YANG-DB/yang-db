@@ -165,7 +165,7 @@ After these runs, it got stricter checks for empty data and failed loads, and th
   deletes the saved copy keeps one client for the engine's whole life, and that client refuses searches when it is older
   than `fuse.cursor.timeout`, 30 minutes in the image.
 - **Range and prefix filters on `id` answer nothing, without an error** (above).
-- **Two Cypher queries with a `WHERE`, translated at the same moment on one engine, can answer 500** (a `NullPointerException` in
+- **Two Cypher queries with a `WHERE`, translated at the same moment on one engine, could answer 500** (a `NullPointerException` in
   `CypherUtils.applyStrategies`, KNOWN_ISSUES Q82). It happened on an engine that had already answered queries, so it is not
   limited to the first requests. In the code, building a translator refills a list that all requests share. The script starts
   a second query to the same engine 0.1 s later to avoid it. Fixed on 2026-12-30 (0.23); answers could be wrong too, see Q82.

@@ -119,7 +119,7 @@ public class BasicJsonQueryTransformerFactoryTest {
         Assert.assertSame(sparql, factory.transform("sparkQL"));
     }
 
-    private static Module jooby(Jooby.Module module, Config config) {
+    public static Module jooby(Jooby.Module module, Config config) {
         return binder -> {
             try {
                 module.configure(Env.DEFAULT.build(config), config, binder);
@@ -130,7 +130,7 @@ public class BasicJsonQueryTransformerFactoryTest {
     }
 
     @SuppressWarnings("unchecked")
-    private static <T> T stub(Class<T> type) {
+    public static <T> T stub(Class<T> type) {
         return (T) Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[]{type}, (proxy, method, args) -> null);
     }
 }

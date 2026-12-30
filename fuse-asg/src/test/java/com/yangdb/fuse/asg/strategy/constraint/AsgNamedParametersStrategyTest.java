@@ -217,7 +217,7 @@ public class AsgNamedParametersStrategyTest {
                 query.setParameters(Collections.singletonList(new NamedParameter(request.startsWith("two") ? "P1.creationTime" : "P.creationTime",
                         Arrays.asList(request.split(", ")[1].split(" and ")))));
             strategy.apply(query, new AsgStrategyContext(ont, query.getOrigin()));
-            return AsgQueryDescriptor.print(query);
+            return ParallelRequests.describe(query);
         });
     }
 

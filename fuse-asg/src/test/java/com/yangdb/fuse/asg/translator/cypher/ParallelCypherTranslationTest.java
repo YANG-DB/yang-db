@@ -29,22 +29,20 @@ import com.typesafe.config.ConfigFactory;
 import com.typesafe.config.ConfigValueFactory;
 import com.yangdb.fuse.asg.ParallelRequests;
 import com.yangdb.fuse.asg.translator.BasicJsonQueryTransformerFactory;
+import com.yangdb.fuse.asg.translator.BasicJsonQueryTransformerFactoryTest;
 import com.yangdb.fuse.asg.translator.sparql.AsgSparqlModule;
 import com.yangdb.fuse.dispatcher.ontology.InMemoryOntologyProvider;
 import com.yangdb.fuse.dispatcher.ontology.OntologyProvider;
 import com.yangdb.fuse.dispatcher.ontology.OntologyTransformerProvider;
 import com.yangdb.fuse.dispatcher.query.JsonQueryTransformerFactory;
 import com.yangdb.fuse.model.asgQuery.AsgQuery;
-import com.yangdb.fuse.model.execution.plan.descriptors.AsgQueryDescriptor;
 import com.yangdb.fuse.model.ontology.Ontology;
 import com.yangdb.fuse.model.query.QueryInfo;
-import org.jooby.Env;
 import org.jooby.Jooby;
 import org.junit.Before;
 import org.junit.Test;
 
 import java.io.InputStream;
-import java.lang.reflect.Proxy;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -109,7 +107,7 @@ public class ParallelCypherTranslationTest {
     private String translate(Injector engine, String cypher) {
         AsgQuery query = engine.getInstance(JsonQueryTransformerFactory.class).transform(TYPE_CYPHERQL)
                 .transform(new QueryInfo<>(cypher, "q", TYPE_CYPHERQL, ontology.getOnt()));
-        return AsgQueryDescriptor.print(query) + "\nreturn " + query.getReturnSpec() + ", fields " + new TreeMap<>(query.getProjectedFields()).keySet()
+        return ParallelRequests.describe(query) + "\nreturn " + query.getReturnSpec() + ", fields " + new TreeMap<>(query.getProjectedFields()).keySet()
                 + ", score order " + query.getScoreOrder() + ", aggregation " + JSON.valueToTree(query.getAggregation());
     }
 
@@ -118,17 +116,12 @@ public class ParallelCypherTranslationTest {
                 .withValue("application.profile", ConfigValueFactory.fromAnyRef("test"))
                 .withValue("modules.test", ConfigValueFactory.fromIterable(Arrays.stream(languages)
                         .map(language -> language.getClass().getName()).collect(Collectors.toList())));
-        List<Module> modules = Arrays.stream(languages).map(language -> (Module) binder -> {
-            try {
-                language.configure(Env.DEFAULT.build(config), config, binder);
-            } catch (Throwable e) {
-                throw new IllegalStateException(e);
-            }
-        }).collect(Collectors.toList());
+        List<Module> modules = Arrays.stream(languages)
+                .map(language -> BasicJsonQueryTransformerFactoryTest.jooby(language, config)).collect(Collectors.toList());
         modules.add(binder -> {
             binder.bind(OntologyProvider.class).toInstance(ontologies);
-            binder.bind(OntologyTransformerProvider.class).toInstance((OntologyTransformerProvider) Proxy.newProxyInstance(
-                    getClass().getClassLoader(), new Class<?>[]{OntologyTransformerProvider.class}, (proxy, method, args) -> null));
+            binder.bind(OntologyTransformerProvider.class)
+                    .toInstance(BasicJsonQueryTransformerFactoryTest.stub(OntologyTransformerProvider.class));
             binder.bind(JsonQueryTransformerFactory.class).to(BasicJsonQueryTransformerFactory.class);
         });
         return Guice.createInjector(modules);
