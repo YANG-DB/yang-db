@@ -2,7 +2,6 @@ package com.yangdb.fuse.executor.ontology.schema.load;
 
 import com.yangdb.fuse.model.GlobalConstants;
 import org.junit.Assert;
-import org.junit.Assume;
 import org.junit.Test;
 
 import java.text.SimpleDateFormat;
@@ -66,11 +65,18 @@ public class DataLoaderUtilsTest {
 
     @Test
     public void testIsoDatesWithAZoneAreStoredAsUtc() {
-        // DateBuilder is an hour off when the JVM starts in daylight saving time
-        TimeZone zone = TimeZone.getDefault();
-        Assume.assumeTrue(zone.getOffset(System.currentTimeMillis()) == zone.getRawOffset());
-        assertDate("2020-01-15 10:20:30.123", "2020-01-15T10:20:30.123Z");
-        assertDate("2020-01-15 08:20:30.000", "2020-01-15T10:20:30+02:00");
+        TimeZone before = TimeZone.getDefault();
+        try {
+            for (String zone : new String[]{"UTC", "Europe/Berlin", "America/New_York", "Australia/Lord_Howe"}) {
+                TimeZone.setDefault(TimeZone.getTimeZone(zone));
+                assertDate("2020-01-15 10:20:30.123", "2020-01-15T10:20:30.123Z");
+                assertDate("2020-01-15 08:20:30.000", "2020-01-15T10:20:30+02:00");
+                assertDate("2020-07-15 10:20:30.123", "2020-07-15T10:20:30.123Z");
+                assertDate("2020-07-15 14:20:30.000", "2020-07-15T10:20:30-04:00");
+            }
+        } finally {
+            TimeZone.setDefault(before);
+        }
     }
 
     @Test

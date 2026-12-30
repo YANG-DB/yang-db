@@ -772,9 +772,11 @@ When a release ships, its row moves into a "Release x.y.z ✅" section below and
 - [x] 0.22.0 released 2026-12-29 (tag `v0.22.0`, image `ghcr.io/yang-db/yang.db:0.22.0`).
 - [x] Date and coverage plus post-release PR (this PR, `release/post-0.22.0`): release date 2026-12-29, 66.6% line coverage (JaCoCo, CI coverage artifact of the release commit; +1.0 points against 0.21.0's 65.6%) in `docs/coverage-history.json`, main to `0.23.0-SNAPSHOT` (poms and the MCP server version), PROJECT.md, the AWS guide and the site to 0.22.0. The Python client stays at `0.22.0` (same as the engine release; the 0.21.0 post-release did not touch it). Next: **0.23.0**, business entities and scale; nothing built.
 - [x] 2026-12-29 Release prep 0.22.1 (`release/0.22.1`, patch for Q107, parallel loads stored wrong dates): poms (26) and the MCP server version set to `0.22.1` (main goes back to `0.23.0-SNAPSHOT` in the post-release PR), the Python client set to `0.22.1` (owner decision: client version = engine version), notes [v0.22.1.md](../releases/v0.22.1.md), a warning in the 0.22.0 notes, the releases page (a 0.22.1 column, a row and an upgrade card), the timeline and the site. Q108 (an ISO date with a zone may be an hour off if the engine starts in daylight saving time outside UTC) is recorded as open, not reproduced. A patch for 0.21.x and older is possible if asked; no date promised. Released 2026-12-29 (tag `v0.22.1`, image `ghcr.io/yang-db/yang.db:0.22.1`).
+- [x] 2026-12-30 **Q110**: the promise controllers (`PromiseElementVertexController`, `PromiseElementEdgeController`, `PromiseVertexController`, `PromiseVertexFilterController`), the promise `M1ElasticUniGraphProvider` and two test configurations are deleted (the owner knew of no user); release note in RELEASE_0.23.0_SCOPE.md
 - [x] Post-release PR 0.22.1 (`docs/post-release-0.22.1`): main to `0.23.0-SNAPSHOT` (26 poms and the MCP server version; the Python client stays `0.22.1`), 66.8% line coverage (JaCoCo, CI coverage artifact of the release commit; +0.2 points against 0.22.0's 66.6%) in `docs/coverage-history.json`, PROJECT.md, the AWS guide, the site and the notes to 0.22.1. Next: **0.23.0**, business entities and scale.
 - [x] 2026-12-30 PR labeler on `pull_request` (the repository's Actions policy refuses `pull_request_target`, so every run ended in `startup_failure`): `.github/workflows/pr-labeler.yml` trigger changed, jobs skip pull requests from forks (read-only token), 2 tests added to `test_pr_labels.py`; labels were not added to PRs before this.
 - [x] 2026-12-30 **Q90 fixed**: `<`, `<=`, `>`, `>=`, `STARTS WITH`, `ENDS WITH` and `CONTAINS` on a node's `id` search the stored `id` field (OpenSearch refuses them on `_id`, so the query failed). They are refused with a 400 on a relationship's id and where the types don't keep the id in one known field ([KNOWN_ISSUES](KNOWN_ISSUES.md)).
+- [x] 2026-12-30 Q112 and Q108, two silent load errors (`fix/q112-csv-multiget-q108-dst`): a CSV relationship row whose side entity can't be read fails and is listed, instead of being stored without its copied fields; a date with a zone is stored right also when the engine starts in daylight saving time outside UTC (reproduced by a test first). See [KNOWN_ISSUES](KNOWN_ISSUES.md).
 - [ ] 2026-12-29 **0.23.0 scope, a draft for the owner** ([RELEASE_0.23.0_SCOPE.md](RELEASE_0.23.0_SCOPE.md)): candidates with status, size, cost and cloud need, a proposed cut line and the open questions; Q109 to Q118 filed in [KNOWN_ISSUES](KNOWN_ISSUES.md). Nothing decided or built.
 
 ### Remaining for 0.20.0 (2026-12-25)
@@ -999,8 +1001,7 @@ ideas below should give it up.
         `QueryProfile` schema on every run route and `nextPageData`, a Dragons playground example (QPR), the
         benchmark page's "where a query spends its requests". The e2e `profile_check` already covered the documented
         query. No full profile JSON was recorded (the e2e prints a summary; Docker was down locally).
-  - [ ] F3.2 **The deferred parts** *(small)*: attribute the promise controllers' searches
-        (`PromiseElementVertexController`, `PromiseVertexController`, `PromiseVertexFilterController`), the derived-vertex
+  - [ ] F3.2 **The deferred parts** *(small)*: attribute the derived-vertex
         searches made outside `DiscreteElementVertexController` and the reduce (count) steps, and add `inner[]` with one
         profile per inner query for composite and parameterized queries (and per `shortestPath()` rung).
 - [ ] F4 **Gremlin front-end**, read-only first: the most-used graph language, and the way into JanusGraph's tools
@@ -1242,7 +1243,7 @@ settled than the items above: a direction to consider, with no plan yet. Where o
         `BudgetScope` the page driver keeps per cursor: no extra request. `fail` answers 422 on the page route naming
         the budget and the hop; `truncate` stops the traversal and flags the result `truncated: {budget, limit, hop}`.
         Docs: [traversal-budgets.md](../tutorial/sample/dragons/traversal-budgets.md), AWS guide "Traversal budgets";
-        e2e `budget_check`. Not covered: the promise controllers, an async projection's background thread.
+        e2e `budget_check`. Not covered: an async projection's background thread.
 - [x] F27 **A subgraph result format**: return the distinct nodes and edges a query matched (each edge with its ends,
       type, properties and the hop it was reached at) instead of one row per assignment.
       - **Users:** the example pages and Dashboards (F13) would draw it directly, and it is a compact context for an
