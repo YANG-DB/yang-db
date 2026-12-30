@@ -6,6 +6,7 @@ import com.yangdb.fuse.dispatcher.ontology.OntologyProvider;
 import com.yangdb.fuse.model.ontology.Ontology;
 import com.yangdb.fuse.executor.ontology.GraphElementSchemaProviderFactory;
 import com.yangdb.fuse.opensearch.client.ClientFactory;
+import com.yangdb.fuse.unipop.schemaProviders.GraphEdgeSchema;
 import com.yangdb.fuse.unipop.schemaProviders.GraphElementSchemaProvider;
 import com.yangdb.fuse.unipop.schemaProviders.GraphVertexSchema;
 import com.yangdb.fuse.unipop.schemaProviders.indexPartitions.IndexPartitions;
@@ -51,6 +52,15 @@ public class StandardDashboardDriverTest {
         }
     }
 
+    private static GraphEdgeSchema edgeSchema(String label, String index) {
+        IndexPartitions partitions = mock(IndexPartitions.class);
+        when(partitions.getIndices()).thenReturn(Collections.singletonList(index));
+        GraphEdgeSchema schema = mock(GraphEdgeSchema.class);
+        when(schema.getLabel()).thenReturn(label);
+        when(schema.getIndexPartitions()).thenReturn(Optional.of(partitions));
+        return schema;
+    }
+
     private static GraphVertexSchema vertexSchema(String label, String index) {
         IndexPartitions partitions = mock(IndexPartitions.class);
         when(partitions.getIndices()).thenReturn(Collections.singletonList(index));
@@ -83,7 +93,8 @@ public class StandardDashboardDriverTest {
         GraphElementSchemaProvider schemas = mock(GraphElementSchemaProvider.class);
         List<GraphVertexSchema> vertices = Arrays.asList(vertexSchema("Broken", "broken_idx"), vertexSchema("Dragon", "dragon_idx"));
         when(schemas.getVertexSchemas()).thenReturn(vertices);
-        when(schemas.getEdgeSchemas()).thenReturn(Collections.emptyList());
+        List<GraphEdgeSchema> edges = Arrays.asList(edgeSchema("BrokenEdge", "broken_idx"), edgeSchema("Fire", "fire_idx"));
+        when(schemas.getEdgeSchemas()).thenReturn(edges);
         GraphElementSchemaProviderFactory factory = mock(GraphElementSchemaProviderFactory.class);
         when(factory.get(any())).thenReturn(schemas);
         try (Client client = ClientFactory.remote(new String[]{"127.0.0.1"}, server.getAddress().getPort(), Settings.EMPTY)) {
@@ -103,6 +114,15 @@ public class StandardDashboardDriverTest {
     public void testElementCountNamesTheTypeWhoseSearchFailedInsteadOfAnEmptyObject() throws Exception {
         ObjectNode failed = (ObjectNode) countWithOneFailingType().get("Broken");
         assertEquals("Broken", failed.get("error").get("type").asText());
-        assertTrue(failed.get("error").get("message").asText().length() > 0);
+        assertTrue(failed.get("error").get("message").asText().contains("all shards failed"));
+        assertEquals(1, failed.size());
+    }
+
+    @Test
+    public void testElementCountNamesAnEdgeTypeWhoseSearchFailed() throws Exception {
+        ObjectNode answer = countWithOneFailingType();
+        assertEquals("BrokenEdge", answer.get("BrokenEdge").get("error").get("type").asText());
+        assertEquals(3, answer.get("Fire").get("Dragon").asInt());
+        assertTrue(!answer.get("Dragon").has("error"));
     }
 }

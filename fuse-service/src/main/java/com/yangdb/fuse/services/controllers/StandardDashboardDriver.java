@@ -200,9 +200,10 @@ public class StandardDashboardDriver implements DashboardDriver {
         } catch (Throwable err) {
             //log error, and say so in the answer: an empty object would read as "none stored" (Q111)
             logger.warn("Failed fetching index info for storage", err);
+            statistics.removeAll();
             ObjectNode error = statistics.putObject(ERROR_KEY);
             error.put("type", type);
-            error.put("message", String.valueOf(err.getMessage()));
+            error.put("message", err.getMessage() != null ? err.getMessage() : err.toString());
         }
 
         return statistics;
