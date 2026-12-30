@@ -1,7 +1,7 @@
 # Cypher aggregation benchmark: plan
 
-Status: **harness built 2026-12-28; two AWS runs started on 2026-12-29, none reached a case** ([below](#the-first-aws-runs-2026-12-29)). Only the load has a
-measured number, from one run; every other time and cost is an estimate, marked as one.
+Status: **harness built 2026-12-28; two AWS attempts on 2026-12-29 failed before any case ran, the third pass measured 1,000,000 rows (37 cases, all correct)** ([results](#results-at-1000000-rows-aws-2026-12-29)).
+10,000,000 and 100,000,000 rows are **not run**; the Google Cloud harness is in progress. Times in the results section are measured; every other time and cost is an estimate, marked as one.
 
 How fast, and how right, are the new Cypher aggregate functions ([F18](../revival/F18_AGGREGATIONS_DESIGN.md)) at large scale? The harness is
 [agg_bench.py](https://github.com/YANG-DB/yang-db/blob/main/docs/deploy/aws/smoke/agg_bench.py), an opt-in step of the engine-on-EC2 workflow (the same shape as
@@ -79,16 +79,40 @@ three times that with the edges. The run's "4,048 rows/s" divided the Horse rows
 an edge is stored as two documents, so 50,000,000 documents went in, about 20,200 a second (derived). The smoke's 45,162 rows/s in the same run is Horse rows only. The edges cost
 the most: in a local run of 500,000 rows (laptop, OpenSearch 2.19.7, one run) Horse took 9.6 s, `Own` 51.4 s and `OriginatedIn` 25.5 s. The engine also reads each edge's
 two ends back to copy their fields. The request size (250,000 rows) is the smoke's, so it is not the cause. `load_parts` in the results now has each part's own seconds.
-By rows alone (not measured), 1M rows would take about 4 minutes; 100M loads no edges. Parallel load requests are not used: engines up to 0.22.0 fail on them, or store wrong dates, when rows hold dates, as the edges do
+At 1,000,000 rows the load was measured: 238.2 s (see the results below); 100M loads no edges. Parallel load requests are not used: engines up to 0.22.0 fail on them, or store wrong dates, when rows hold dates, as the edges do
 ([KNOWN_ISSUES](../revival/KNOWN_ISSUES.md) Q107).
 
 The cases then run 4 times each, and the grouped
 ones read every row: estimated minutes at 1M, up to a few hours at 100M. **AWS cost: not measured**; it is the run's hours times the instance and domain rates of the
 run, which the run does not read.
 
+## Results at 1,000,000 rows (AWS, 2026-12-29)
+
+Setup: standing OpenSearch 3.9 domain, 3 data nodes (r8g.2xlarge.search, 250 GB each), the engine on an m7g.2xlarge with an 8 GB heap (image 0.22.0), 6 index shards, 1 load stream.
+Data: 1,000,000 Horse rows, 1,000,000 `Own` and 1,000,000 `OriginatedIn` edges. Load: 238.2 s (Horse 24.1 s, 41,494 rows/s; `Own` 137.7 s; `OriginatedIn` 76.4 s).
+Cases: 37, every one `ok` and **correct** (each answer compared with an aggregation computed from OpenSearch). Smoke part of the same run: 5 passed, 0 failed, 13 info.
+Times are the median (p50) of 3 warm runs, with the cold run beside it; the page has every case with p95 and OpenSearch's own time for the reference query:
+[the case table](../benchmarks/aws.html#agg-1m-standing), [the file](aws/agg-1m-standing.json).
+
+| Case | p50 | Cold |
+|---|---|---|
+| `count` of all rows, then grouped into 10 / 1,000 / 10,000 groups | 104 ms, then 104 / 117 / 179 ms | 183 ms, then 157 / 139 / 231 ms |
+| `count` grouped by a key of 1,000,000 values, cut at the 10,000-group limit | 12,672 ms | 12,823 ms |
+| Pushdown to OpenSearch, 10 / 1,000 / 10,000 groups | 93 / 100 / 155 ms | 96 / 103 / 153 ms |
+| The same counts folded in the engine, 10 / 1,000 / 10,000 groups | 13,521 / 13,927 / 14,048 ms | 14,154 / 13,955 / 13,810 ms |
+| `sum`, `avg`, `min`, `max`, 10 / 1,000 / 10,000 groups | 94 to 95 / 115 to 123 / 283 to 319 ms | 95 to 149 / 120 to 185 / 285 to 354 ms |
+| One hop, then two hops, counted per group | 40,029 ms, 62,740 ms | 40,232 ms, 61,890 ms |
+| Compared: one hop as paths / as a saved projection | 134,019 / 70,550 ms | 135,345 / 70,658 ms |
+| Compared: two hops as paths / as a saved projection | 187,352 / 105,539 ms | 188,269 / 100,459 ms |
+
+- The case on a key of 1,000,000 values (`count/k1m-limit`) reaches the `maxGroups` limit of 10,000 and is flagged truncated, by design: the answer says so.
+- The calibration read 1,001,963 distinct values for the `k1m` key against 1,000,000 expected; the file does not say why, and this page does not guess.
+- **Not measured:** engine heap peak, engine GC, bytes OpenSearch read, OpenSearch's took time for the engine's own searches. **Cost: not measured.**
+- One run, one day: an order of magnitude, not a promise. 10,000,000 and 100,000,000 rows have not run.
+
 ## The first AWS runs (2026-12-29)
 
-The first stopped on a file that was not shipped to the instance (fixed). The second loaded its 10,000,000 rows and failed the calibration: "None distinct values read" for every key.
+Two attempts failed before this pass. The first stopped on a file that was not shipped to the instance (fixed, #643). The second loaded its 10,000,000 rows and failed the calibration (bug #646): "None distinct values read" for every key.
 Reproduced with 20,000 rows on a local OpenSearch 2.19.7 and engine, where the same harness gave the same message, and fixed:
 
 | Found | Effect at 10,000,000 rows | Fixed by |
@@ -105,5 +129,5 @@ signed calls and the role's permissions.
 
 1. After slice 1 merges: run `count` at **1M**, then **10M** (the whole slice-1 table; slices 2 and 3 show as skipped).
 2. After slices 2 and 3: the full matrix at 1M and 10M, then 100M for the cases that fit (no hops).
-3. **Each AWS run only on the owner's explicit word.** Two were started on 2026-12-29; no case has run on AWS yet.
-4. A person checks the `agg_bench` key, commits the result file, and fills the "measured" column of this page.
+3. **Each AWS run only on the owner's explicit word.** Three were started on 2026-12-29: two failed before a case ran, the third measured the full matrix at 1,000,000 rows. **10,000,000 and 100,000,000 rows: not run.**
+4. A person checks the `agg_bench` key and commits the result file ([agg-1m-standing.json](aws/agg-1m-standing.json) is the first).

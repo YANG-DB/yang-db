@@ -37,6 +37,7 @@ EXTRA_TITLES = {"large-1m": "Large, 1,000,000 rows",
                 "ec2-20m": "Engine on AWS (EC2), 20,000,000 rows, size calibration, 2026-12-28",
                 # the 40,000,000-row load sweep (1, 2, 4, 8 streams, 6 shards) and the 100 GB load (1,400,000,000 rows), 2026-12-29
                 "ec2-sweep-40m": "Engine on AWS (EC2), 40,000,000 rows, load sweep with 1 to 8 streams, 6 primary shards, 2026-12-29",
+                "agg-1m": "Engine on AWS (EC2), aggregation benchmark, 1,000,000 rows, 2026-12-29",
                 "ec2-100gb": "Engine on AWS (EC2), 1,400,000,000 rows (100 GB), 8 load streams, 6 primary shards, 2026-12-29"}
 # Runs of EXTRA_TITLES that are built but have no numbers yet: the page names each as not run until its file is committed.
 PLANNED = ["ec2-standing"]
@@ -245,6 +246,47 @@ def agg_bench_rows(a):
     return r
 
 
+# The groups of the aggregation table, in page order: (title, test on the case id). The first group that matches wins.
+AGG_GROUPS = [("Counts", lambda i: i.startswith("count/") and "hop" not in i), ("Pushdown to OpenSearch", lambda i: i.startswith("pushdown/")),
+              ("Sum, average, minimum, maximum", lambda i: i.split("/")[0] in ("sum", "avg", "min", "max")),
+              ("Distinct count", lambda i: i.startswith("distinct/")), ("Fold in the engine", lambda i: i.startswith("fold/")),
+              ("Hops", lambda i: i.startswith("count/hop")), ("Compared with saving the rows (paths, projections)", lambda i: i.startswith("compare/"))]
+
+
+def agg_table(a):
+    """The aggregation benchmark as one table of cases in groups (counts, pushdown, sum/avg/min/max, distinct, fold, hops, compare), or "" for a run without it.
+    Per case: p50, p95 and cold wall time of the engine, the time OpenSearch took for the reference query, groups, and whether the answer equals the reference."""
+    if not isinstance(a, dict) or not a.get("cases"):
+        return ""
+    groups, other = [[t, []] for t, _ in AGG_GROUPS], []
+    for c in a["cases"]:
+        i = str(c.get("id"))
+        k = next((n for n, (_, test) in enumerate(AGG_GROUPS) if test(i)), None)
+        (groups[k][1] if k is not None else other).append(c)
+    if other:
+        groups.append(["Other", other])
+    body = ""
+    for title, cases in groups:
+        if not cases:
+            continue
+        body += f'<tr class="grp"><th scope="rowgroup" colspan="7">{html.escape(title)}</th></tr>\n'
+        for c in cases:
+            w = c.get("wall_ms") or {}
+            ok = c.get("status") == "ok"
+            correct = "yes" if ok and c.get("correct") else ("no" if ok else html.escape(str(c.get("status") or "n/a")))
+            flag = c.get("partial_flag")
+            note = f' <span class="muted">cut at the {num(a.get("max_groups"))}-group limit, by design</span>' if flag and "maxGroups" in str(flag) else (
+                f' <span class="muted">{html.escape(str(flag).split(":")[0])}</span>' if flag else "")
+            body += ("<tr><th scope=\"row\">" + html.escape(str(c.get("title") or c.get("id"))) + note + "</th>"
+                     + "".join(f"<td>{cell(num(v, 'ms') if ok else None)}</td>" for v in (w.get("p50"), w.get("p95"), w.get("cold"), c.get("reference_took_ms")))
+                     + f"<td>{cell(num(c.get('groups_returned')))}</td><td>{correct}</td></tr>\n")
+    return ('<h4>Aggregation benchmark, case by case</h4>\n<p class="muted">Time is the median (p50) and the 95th percentile (p95) of '
+            f'{num(a.get("warm_runs")) or "n/a"} warm runs, and the first (cold) run, in milliseconds. "OpenSearch took" is the time OpenSearch reported for the '
+            'reference query that the answer is compared with. Correct means the engine\'s answer equals the reference.</p>\n<div class="tbl"><table>\n'
+            '<thead><tr><th>Case</th><th>p50</th><th>p95</th><th>Cold</th><th>OpenSearch took</th><th>Groups</th><th>Correct</th></tr></thead>\n'
+            f'<tbody>\n{body}</tbody></table></div>')
+
+
 def multi_task_table(m):
     """The "Several engine tasks on one runner" table of a run with engine_tasks 2 or 3 (results.json multi_task), or "".
     Two columns side by side: the same load on task 1 alone and through the balancer. Measured only: no scaling claim."""
@@ -296,7 +338,8 @@ def section(name, title, d):
     body = "".join(f'<tr><th scope="row">{html.escape(l)}</th><td>{cell(v)}</td></tr>\n' for l, v in measure_rows(d))
     return (f'<h3 id="{name}">{html.escape(title)}</h3>\n<div class="fact">{facts_html}</div>\n<div class="tbl"><table>\n'
             '<thead><tr><th>Measure</th><th>Value</th></tr></thead>\n'
-            f'<tbody>\n{body}</tbody></table></div>' + ("\n" + multi_task_table(d.get("multi_task")) if d.get("multi_task") else ""))
+            f'<tbody>\n{body}</tbody></table></div>' + ("\n" + multi_task_table(d.get("multi_task")) if d.get("multi_task") else "")
+            + ("\n" + agg_table(d.get("agg_bench")) if agg_table(d.get("agg_bench")) else ""))
 
 
 def heap_text(h):
