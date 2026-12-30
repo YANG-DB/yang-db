@@ -39,6 +39,10 @@
     "0.22.0": {
       "line": 66.6,
       "source": "CI run 52573925378, `coverage` artifact"
+    },
+    "0.22.1": {
+      "line": 66.8,
+      "source": "CI run 52638752126, `coverage` artifact"
     }
   }
 }
