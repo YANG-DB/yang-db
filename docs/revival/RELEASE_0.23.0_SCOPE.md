@@ -35,7 +35,7 @@ A size marked ~ is this draft's own guess. Cloud bills are **not measured** and 
 | **OpenTelemetry** step 1 | not built | 3 | Opus | $22-45 | new dependency; agent or SDK is open | no |
 | **F49** constraints for the planner | not built; changes plans | 5 | Opus | $37-75 | design note | no |
 | Join transfer, step 0: measure | not run | 3 | Sonnet; Opus reads | $15-18 | none | no |
-| Smaller bugs: table below, rows 7 to 12 | open | ~6 | Opus 3, Sonnet 3 | $24-27 | none | no |
+| Smaller bugs: table below, rows 7 to 12 | open | ~5 | Opus 3, Sonnet 2 | $21-24 | none | no |
 
 Reason: useful, but the release stands without them. The cloud checks come first because they are mostly built and test what is already released.
 
@@ -69,7 +69,7 @@ Reason: the largest cost and cloud time, and most wait for a measurement or a de
 | 9 | Q113 `SnifferFuseClient` | stops finding engines after one error | code | ~1 |
 | 10 | Q116 direct scripts | a test can be wrong about its expected value | code | ~1 |
 | 11 | Q117 Google Cloud harness | long wait, leftover file; 100M cause unknown | one part run, the rest code | ~1 |
-| 12 | Q118 test gap | none today | code | ~1 with Q117 |
+| 12 | Q118 test gap | none today | code | in row 11 |
 | - | Q115 decimal `sum` / `avg` | right but slow | code; decimals not measured | see above |
 
 Q88 is fixed for saved queries and cursors (0.21.0). KNOWN_ISSUES doesn't say what remains, while the ROADMAP still lists it as open: close it, or name the rest.
