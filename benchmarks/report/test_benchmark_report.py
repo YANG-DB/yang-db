@@ -525,6 +525,79 @@ class BenchmarkReport(unittest.TestCase):
         self.assertNotRegex(page, r"@import|url\(")
         self.assertEqual(1, len(re.findall(r"<script(?![^>]*application/json)[^>]*>", page)))
 
+    def table_of(self, page):
+        """{run key: {column id: (text, data-v or None)}} of the All runs table, and the column ids in order."""
+        t = re.search(r'<table id="runs-table">.*?</table>', page, re.S).group(0)
+        cols = re.findall(r'<th scope="col" data-col="(\w+)"', t)
+        out = {}
+        for tr in re.findall(r'<tr data-key="([^"]+)" data-i="\d+">(.*?)</tr>', t, re.S):
+            cells = {}
+            for col, attrs, inner in re.findall(r'<t[hd][^>]*data-col="(\w+)"([^>]*)>(.*?)</t[hd]>', tr[1], re.S):
+                v = re.search(r'data-v="([^"]*)"', attrs)
+                cells[col] = (html.unescape(re.sub(r"<[^>]+>", "", inner)), v.group(1) if v else None)
+            out[tr[0]] = cells
+        return cols, out
+
+    def test_the_runs_table_has_a_row_per_run_and_the_columns_in_order(self):
+        page = self.committed()
+        cols, rows = self.table_of(page)
+        self.assertEqual([c[0] for c in br.RUN_COLUMNS], cols)
+        self.assertEqual([r["key"] for r in self.blob_of(page)["runs"]], list(rows))
+        for hook in ('id="runs"', 'id="runq"', 'data-filter="kind"', 'data-filter="os"', 'data-filter="result"', 'id="runreset"', 'aria-sort="none"', f"{len(rows)} of {len(rows)} runs"):
+            self.assertIn(hook, page)
+        self.assertEqual(len(rows), len(re.findall(r'<a href="#run=[\w-]+" data-run="', page)))
+
+    def test_the_runs_table_numbers_are_the_run_files_numbers_and_a_missing_field_is_a_dash_without_a_sort_value(self):
+        page = self.committed()
+        _, rows = self.table_of(page)
+        data = self.blob_of(page)["data"]
+        for key, d in data.items():
+            r = rows[key]
+            self.assertEqual(str(d["bulk_rows"]), r["rows"][1], key)
+            self.assertEqual(br.num(d["bulk_rows"]), r["rows"][0], key)
+            self.assertEqual(d["opensearch_version"], r["os"][0], key)
+            self.assertEqual(str(d["checks"]["passed"]), r["passed"][1], key)
+            self.assertEqual("Passed" if d["checks"]["failed"] == 0 else "Failed", r["result"][0], key)
+            rps = (d.get("bulk_load") or {}).get("rows_per_second")
+            if rps is None:
+                self.assertEqual((br.DASH, None), r["rps"], key)
+            else:
+                self.assertEqual((br.num(rps), str(rps)), r["rps"], key)
+            bpr = (d.get("storage") or {}).get("bytes_per_row_primary")
+            self.assertEqual((br.DASH, None) if bpr is None else (br.num(bpr), str(bpr)), r["bpr"], key)
+        self.assertEqual((br.DASH, None), rows["small"]["bpr"])
+        self.assertEqual((br.DASH, None), rows["small"]["agg"])
+        self.assertEqual(("37 of 37", "37"), rows["agg-1m-standing"]["agg"])
+        self.assertEqual("Aggregation", rows["agg-1m-standing"]["kind"][0])
+        self.assertEqual("Load sweep", rows["ec2-sweep-40m-standing"]["kind"][0])
+        self.assertEqual((br.DASH, None), rows["ec2-sweep-40m-standing"]["rps"])   # the sweep file has no single bulk-load speed
+        self.assertEqual(("8 GB", "8192"), rows["agg-1m-standing"]["heap"])
+        self.assertEqual("Failed", rows["large-10m-2-standing"]["result"][0])
+
+    def test_a_run_with_almost_nothing_has_dashes_everywhere_and_invents_no_value(self):
+        d = self.data_dir(small={"schema_version": 1, "scale": "small"})
+        _, rows = self.table_of(br.render(br.load(d)))
+        r = rows["small"]
+        self.assertEqual("Smoke", r["kind"][0])
+        for c in r:
+            if c not in ("run", "kind"):
+                self.assertEqual((br.DASH, None), r[c], c)
+
+    def test_the_runs_table_filters_list_only_values_the_runs_have(self):
+        page = self.committed()
+        _, rows = self.table_of(page)
+        for col, sel in (("kind", "kind"), ("os", "os"), ("result", "result")):
+            m = re.search(rf'<select data-filter="{sel}">(.*?)</select>', page, re.S).group(1)
+            self.assertEqual(sorted({r[col][0] for r in rows.values() if r[col][0] != br.DASH}), re.findall(r"<option>([^<]*)</option>", m))
+        self.assertEqual(1, len(re.findall(r'<input type="checkbox" data-showcol="rps" checked>', page)))
+        self.assertIn('<input type="checkbox" data-showcol="heap">', page)   # off at first, the reader can turn it on
+
+    def test_the_run_name_is_a_link_to_its_hash_and_the_page_script_sorts_dashes_last_and_sets_aria_sort(self):
+        page = self.committed()
+        self.assertIn('<a href="#run=small" data-run="small">Small</a>', page)
+        for hook in ("aria-sort", "ascending", "descending", "history.replaceState", "hashchange", "localeCompare"):
+            self.assertIn(hook, page)
+
     def test_the_page_parses_as_html_with_balanced_tags(self):
         void = {"meta", "br", "hr", "input", "img", "link", "path", "circle", "rect"}
 
@@ -558,7 +631,7 @@ class BenchmarkReport(unittest.TestCase):
         page = self.committed()
         scripts = re.findall(r"<script>\n(.*?)\n</script>", page, re.S)
         self.assertEqual(1, len(scripts))
-        for hook in ("themeBtn", "bench-data", "switch", "p-latency", "p-bulk", "p-proj", "p-conc", "p-multi", "p-compare", "p-notmeasured", "tip"):
+        for hook in ("themeBtn", "bench-data", "runs-table", "cur-run", "runq", "runreset", "p-latency", "p-bulk", "p-proj", "p-conc", "p-multi", "p-compare", "p-notmeasured", "tip"):
             self.assertIn(f'id="{hook}"', page)
         for pref in ("prefers-color-scheme: light", "prefers-reduced-motion", ":focus-visible"):
             self.assertIn(pref, page)

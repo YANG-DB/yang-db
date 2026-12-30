@@ -374,6 +374,95 @@ def run_order(results):
         out.append((n, label))
     return out
 
+# The run table: (id, header, kind, shown at first, hint). kind: "text" sorts as text, "num" sorts by the data-v number. Every
+# value is read from the run's own file (run_cells); a run that lacks a field shows a dash and sorts last.
+RUN_COLUMNS = [("run", "Run", "text", True, "The run, as named in the run list"), ("date", "Date (UTC)", "text", True, "date"),
+               ("kind", "Kind", "text", True, "What the file holds beyond the smoke checks"),
+               ("rows", "Rows", "num", True, "bulk_rows"), ("rps", "Load rows/s", "num", True, "bulk_load.rows_per_second"),
+               ("secs", "Load seconds", "num", False, "bulk_load.seconds"), ("workers", "Load streams", "num", False, "bulk_load.workers"),
+               ("bpr", "Bytes/row", "num", True, "storage.bytes_per_row_primary"), ("shards", "Shards", "num", True, "storage.shards"),
+               ("nodes", "Data nodes", "num", False, "cluster.data_nodes"), ("os", "OpenSearch", "text", True, "opensearch_version"),
+               ("instance", "Instance", "text", True, "instance_type"), ("volume", "Volume GB", "num", False, "volume_gb"),
+               ("heap", "Engine heap", "num", False, "engine_heap"), ("image", "Engine version", "text", False, "engine_image tag"),
+               ("host", "Engine host", "text", False, "engine_host"), ("passed", "Checks passed", "num", True, "checks.passed"),
+               ("failed", "Checks failed", "num", True, "checks.failed"), ("agg", "Aggregation cases ok", "num", False, "agg_bench.cases"),
+               ("result", "Result", "text", True, "Passed when no check failed")]
+FILTER_COLUMNS = ["kind", "os", "result"]
+DASH = "\u2013"
+
+
+def run_kind(d):
+    """What the file holds beyond the plain smoke checks, from the sections it carries."""
+    for key, name in (("multi_task", "Several engines"), ("load_sweep", "Load sweep"), ("agg_bench", "Aggregation"), ("slice_test", "Shard slicing")):
+        if d.get(key):
+            return name
+    return "Smoke"
+
+
+def run_cells(key, label, d):
+    """{column id: (shown text, sort value)} of one run; (None, None) where the file lacks the field. Nothing is computed beyond a count or a unit change."""
+    def n(*path):
+        v = get(d, *path)
+        return (num(v), v) if isinstance(v, (int, float)) and not isinstance(v, bool) else (None, None)
+
+    def t(*path):
+        v = get(d, *path)
+        return (str(v), str(v)) if isinstance(v, (str, int, float)) and not isinstance(v, bool) and str(v) != "" else (None, None)
+    heap = d.get("engine_heap")
+    hm = re.fullmatch(r"(\d+)([gGmM])", heap) if isinstance(heap, str) else None
+    img = d.get("engine_image")
+    cases = get(d, "agg_bench", "cases")
+    failed = get(d, "checks", "failed")
+    shards = next((x for x in (get(d, "storage", "shards"), get(d, "bulk_load", "shards"), get(d, "load_sweep", "shards")) if isinstance(x, int)), None)
+    cells = {"run": (label, label), "date": t("date"), "kind": (run_kind(d),) * 2, "rows": n("bulk_rows"), "rps": n("bulk_load", "rows_per_second"),
+             "secs": n("bulk_load", "seconds"), "workers": n("bulk_load", "workers"), "bpr": n("storage", "bytes_per_row_primary"),
+             "shards": (num(shards), shards), "nodes": n("cluster", "data_nodes"), "os": t("opensearch_version"), "instance": t("instance_type"),
+             "volume": n("volume_gb"), "heap": (heap_text(heap), int(hm.group(1)) * (1024 if hm.group(2) in "gG" else 1)) if hm else (None, None),
+             "image": (img.rsplit(":", 1)[-1], img.rsplit(":", 1)[-1]) if isinstance(img, str) and img else (None, None), "host": t("engine_host"),
+             "passed": n("checks", "passed"), "failed": n("checks", "failed"),
+             "agg": (f"{sum(1 for c in cases if c.get('status') == 'ok')} of {len(cases)}", sum(1 for c in cases if c.get("status") == "ok")) if isinstance(cases, list) and cases else (None, None),
+             "result": (("Passed" if failed == 0 else "Failed"),) * 2 if isinstance(failed, int) else (None, None)}
+    return cells
+
+
+def runs_table(results):
+    """The 'All runs' table: one row per run, sortable and filterable by the page script (it works as a plain table without it)."""
+    runs = run_order(results)
+    if not runs:
+        return ""
+    rows = [(k, run_cells(k, l, results[k])) for k, l in runs]
+    opts = {c: sorted({r[1][c][0] for r in rows if r[1][c][0] is not None}) for c in FILTER_COLUMNS}
+    head = {c: h for c, h, *_ in RUN_COLUMNS}
+    ths = "".join(f'<th scope="col" data-col="{c}" data-type="{k}" aria-sort="none"><button type="button" class="sortbtn" title="{html.escape(hint if hint[0].isupper() else "File field " + hint)}">{html.escape(h)}'
+                  '<span class="arrow" aria-hidden="true"></span></button></th>' for c, h, k, _, hint in RUN_COLUMNS)
+    trs = []
+    for i, (key, cells) in enumerate(rows):
+        tds = []
+        for c, _, k, _, _ in RUN_COLUMNS:
+            text, v = cells[c]
+            inner = html.escape(text) if text is not None else f'<span class="notm" title="no single value in the file">{DASH}</span>'
+            if c == "run":
+                inner = f'<a href="#run={html.escape(key)}" data-run="{html.escape(key)}">{inner}</a>'
+            attr = f' data-v="{html.escape(str(v))}"' if v is not None else ""
+            tag = "th" if c == "run" else "td"
+            scope = ' scope="row"' if c == "run" else ""
+            cls = ' class="n"' if k == "num" else ""
+            tds.append(f'<{tag}{scope} data-col="{c}"{attr}{cls}>{inner}</{tag}>')
+        trs.append(f'<tr data-key="{html.escape(key)}" data-i="{i}">' + "".join(tds) + "</tr>")
+    filters = "".join(f'<label class="flt">{html.escape(head[c])} <select data-filter="{c}"><option value="">All</option>'
+                      + "".join(f'<option>{html.escape(o)}</option>' for o in opts[c]) + "</select></label>" for c in FILTER_COLUMNS)
+    colbox = "".join(f'<label><input type="checkbox" data-showcol="{c}"{" checked" if on else ""}> {html.escape(h)}</label>' for c, h, _, on, _ in RUN_COLUMNS if c != "run")
+    return (f'<section id="runs"><div class="wrap"><div class="eyebrow">Runs</div><h2>All runs</h2>\n'
+            '<p class="muted" style="margin:0">One row per run file. Click a column header to sort (again to reverse), filter by text or by column, '
+            'choose the columns, and click a run to see its charts below. A dash means the file has no single value for that field.</p>\n'
+            '<div class="rtools"><label class="flt grow">Filter <input type="search" id="runq" placeholder="text in a shown column" autocomplete="off"></label>'
+            f'{filters}<details class="colmenu"><summary>Columns</summary><div class="colbox">{colbox}</div></details>'
+            '<button type="button" id="runreset" class="pill">Reset</button>'
+            f'<span class="small" id="runcount" role="status" aria-live="polite">{len(rows)} of {len(rows)} runs</span></div>\n'
+            '<div class="tbl" tabindex="0" role="region" aria-label="All runs, scrolls sideways on a narrow screen"><table id="runs-table">'
+            f'<caption class="sr">All benchmark runs</caption><thead><tr>{ths}</tr></thead><tbody>\n' + "\n".join(trs) + "\n</tbody></table></div>\n"
+            '</div></section>')
+
 
 def blob(results):
     """The data the charts read: the loaded JSON files, unchanged, and the run order. Safe inside <script>."""
@@ -395,7 +484,7 @@ def render(results):
     banner = "" if results else ('<p class="muted"><b>No run recorded yet.</b> The charts and tables appear here after a person commits '
                                  'the numbers of a real run.</p>')
     return (PAGE.replace("@@STYLE@@", "<style>\n" + read("page.css") + "\n</style>").replace("@@TABLES@@", sections)
-            .replace("@@BANNER@@", banner).replace("@@GH@@", GH).replace("@@DATA@@", blob(results))
+            .replace("@@RUNS@@", runs_table(results)).replace("@@BANNER@@", banner).replace("@@GH@@", GH).replace("@@DATA@@", blob(results))
             .replace("@@SCRIPT@@", read("page.js")))
 
 
@@ -440,6 +529,7 @@ PAGE = """<!DOCTYPE html>
   <div class="wrap">
     <a class="brand" href="../">YANG-DB</a>
     <nav class="hnav" aria-label="Page">
+      <a class="opt" href="#runs">Runs</a>
       <a class="opt" href="#p-latency">Latency</a>
       <a class="opt" href="#p-bulk">Bulk load</a>
       <a class="opt" href="#p-multi">Several engines</a>
@@ -464,9 +554,10 @@ PAGE = """<!DOCTYPE html>
 </section>
 
 <div id="app">
-<div class="switch"><div class="wrap"><span class="lbl" id="switchlbl">Run</span><div class="seg" id="switch" role="group" aria-labelledby="switchlbl"></div></div></div>
+@@RUNS@@
+<div class="switch"><div class="wrap"><span class="lbl">Showing</span><b id="cur-run"></b><a class="small" href="#runs">All runs</a></div></div>
 
-<section>
+<section id="detail">
   <div class="wrap">
     <div class="eyebrow">Headline</div>
     <p class="muted" id="p-herosub" style="margin:8px 0 0"></p>
