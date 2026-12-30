@@ -20,10 +20,15 @@ package com.yangdb.fuse.executor.cursor.discrete;
  * #L%
  */
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.yangdb.fuse.executor.ontology.schema.ProjectionTransformer;
+import com.yangdb.fuse.executor.ontology.schema.load.GraphDataLoader;
 import com.yangdb.fuse.model.query.Rel;
 import com.yangdb.fuse.model.query.entity.EEntityBase;
 import com.yangdb.fuse.model.query.entity.ETyped;
 import com.yangdb.fuse.model.results.Assignment;
+import com.yangdb.fuse.model.results.AssignmentsQueryResult;
+import com.yangdb.fuse.model.results.Entity;
 import com.yangdb.fuse.model.results.Relationship;
 import javaslang.Tuple3;
 import org.apache.tinkerpop.gremlin.process.traversal.Path;
@@ -111,18 +116,37 @@ public class PathsTraversalCursorTest {
     public void testUndirectedRelationshipReachedByGoingBackToAnEarlierEntity() {
         Vertex a = dragon("1"), b = dragon("2"), c = dragon("3");
 
-        Relationship fromA = goingBack(a, b, c, fire("Fire:s", a, c));
+        Relationship fromA = goingBack(a, b, c, fire("Fire:s", a, c)).getRelationByTag("s").get();
         Assert.assertEquals("1", fromA.geteID1());
         Assert.assertEquals("A", fromA.geteTag1());
         Assert.assertEquals("C", fromA.geteTag2());
 
-        Relationship toA = goingBack(a, b, c, fire("Fire:s", c, a));
+        Relationship toA = goingBack(a, b, c, fire("Fire:s", c, a)).getRelationByTag("s").get();
         Assert.assertEquals("3", toA.geteID1());
         Assert.assertEquals("C", toA.geteTag1());
         Assert.assertEquals("A", toA.geteTag2());
     }
 
-    private static Relationship goingBack(Vertex a, Vertex b, Vertex c, DetachedEdge s) {
+    @Test
+    public void testASavedRowKeepsARelationshipReachedByGoingBack() {
+        Vertex a = dragon("1"), b = dragon("2"), c = dragon("3");
+        AssignmentsQueryResult.Builder<Entity, Relationship> results = AssignmentsQueryResult.Builder.instance();
+        AssignmentsQueryResult<Entity, Relationship> page = results
+                .withAssignments(Collections.singletonList(goingBack(a, b, c, fire("Fire:s", a, c)))).build();
+
+        JsonNode dragons = new ProjectionTransformer(null).transform(page, GraphDataLoader.Directive.INSERT)
+                .getEntities().get(0).getNode().get("Dragon");
+        Map<String, String> targets = new HashMap<>();
+        dragons.forEach(dragon -> dragon.path("Fire").forEach(fire ->
+                targets.put(fire.get("id").asText(), dragon.get("id").asText() + " to " + fire.get("entityB.id").asText())));
+
+        Map<String, String> expected = new HashMap<>();
+        expected.put("Fire:r", "1 to 2");
+        expected.put("Fire:s", "1 to 3");
+        Assert.assertEquals(expected, targets);
+    }
+
+    private static Assignment<Entity, Relationship> goingBack(Vertex a, Vertex b, Vertex c, DetachedEdge s) {
         PathsTraversalCursor cursor = Mockito.mock(PathsTraversalCursor.class, Mockito.CALLS_REAL_METHODS);
         ETyped eA = new ETyped(1, "A", "Dragon", 2);
         Map<String, Tuple3<EEntityBase, Rel, EEntityBase>> rels = new HashMap<>();
@@ -132,13 +156,12 @@ public class PathsTraversalCursorTest {
         cursor.includeEntities = true;
         cursor.includeRelationships = true;
 
-        Assignment<?, Relationship> row = cursor.toAssignment(ImmutablePath.make()
+        return cursor.toAssignment(ImmutablePath.make()
                 .extend(a, Collections.singleton("A"))
                 .extend(fire("Fire:r", a, b), Collections.singleton("A--B"))
                 .extend(b, Collections.singleton("B"))
                 .extend(s, Collections.singleton("A--C"))
                 .extend(c, Collections.singleton("C")));
-        return row.getRelationByTag("s").get();
     }
 
     private static Rel undirected(String tag) {
