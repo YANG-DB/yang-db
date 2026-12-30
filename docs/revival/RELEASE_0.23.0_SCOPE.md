@@ -1,0 +1,85 @@
+# Release 0.23.0 scope: business entities and scale (DRAFT)
+
+Status: **draft, 2026-12-29, for the owner to approve. Nothing here is decided, built or started.** Items and their status come from the
+[ROADMAP](ROADMAP.md) and [KNOWN_ISSUES](KNOWN_ISSUES.md).
+
+## Goal
+
+A business entity such as "Session" or "Service" can be kept as an index and queried like any other type (F51.3), standard mappings can be
+imported (F48), and answers stay right and fast at scale. **Wrong answers without an error are fixed first.**
+
+**How to read the tables.** Size is in units ([scale](agents/EFFICIENCY.md)). Cost is an estimate: from the
+[0.20.0 plan](RELEASE_0.20_PLAN.md) or the item's design note where one gives it, else units x $5-6 (Opus, known code) or $3 (Sonnet).
+A size marked ~ is this draft's own guess. Cloud bills are **not measured** and not included. **Cloud = yes: each run needs the owner's word.**
+
+## Must have
+
+| Item | Status today | Units | Model | Cost | Depends on | Cloud |
+|---|---|---|---|---|---|---|
+| Wrong answers without an error: table below, rows 1 to 6 | open bugs | ~9 | Opus | $45-54 | tests first | no |
+| **F51.3** materialized entities | not built; new territory | 5 | Opus | $37-75 | design note; F38 spike | no (a managed-domain check is open) |
+| **F48** R2RML/RML import, RDF export | not built | 3 | Opus import, Sonnet export | $12-25 | a written subset of R2RML; shares RDF code with F45 (not built) | no |
+| Release work | - | 2 | Sonnet | ~$6 | all of the above | no |
+
+**Total: about 19 units, about $100-160.** Reason for the line: it is the smallest set that delivers the theme and removes the known silent errors.
+
+## Should have, in this order
+
+| Item | Status today | Units | Model | Cost | Depends on | Cloud |
+|---|---|---|---|---|---|---|
+| Aggregation benchmark at 10M, then 100M (AWS); 1M, then 10M (Google Cloud) | harness built; only AWS 1M has run | not estimated | Sonnet, Haiku watches | not estimated | hop cases are skipped at 100M; 100M loaded rows plus 100M benchmark rows don't fit the default Google Cloud disk | **yes** |
+| **F35.3b** 8-check AWS verification | all 8 "not run"; keep sticky sessions until then | not estimated | Sonnet, Haiku watches | not estimated | two Fargate tasks behind a balancer | **yes** |
+| **F18** pushdown for hops with derived ends | not built | 3 | Opus | $15-18 | 0.22 slices (done) | no |
+| **F39** `RETURN` expressions | not built | 3 | Opus | $15-18 | design note; after the F18 pushdown | no |
+| **Q115** decimal `sum` / `avg` in OpenSearch | by design uses the slow way | ~2 | Opus | $10-12 | question 3 | no (a measurement: yes) |
+| **OpenTelemetry** step 1 | not built | 3 | Opus | $22-45 | new dependency; agent or SDK is open | no |
+| **F49** constraints for the planner | not built; changes plans | 5 | Opus | $37-75 | design note | no |
+| Join transfer, step 0: measure | not run | 3 | Sonnet; Opus reads | $15-18 | none | no |
+| Smaller bugs: table below, rows 7 to 12 | open | ~6 | Opus 3, Sonnet 3 | $24-27 | none | no |
+
+Reason: useful, but the release stands without them. The cloud checks come first because they are mostly built and test what is already released.
+
+## Later
+
+| Item | Status today | Units | Model | Cost | Depends on | Cloud |
+|---|---|---|---|---|---|---|
+| Split projection across engines | designed; row order A decided (#632); not built | 10 | Opus | $80-140 | re-estimate: the first run is done and favours one index with several shards | **yes** |
+| Terraform part 2 | part 1 merged, never applied | 3 | Sonnet | $7-14 | none to write | **yes** to apply |
+| The 1 TB run | sized, not run | 2 (agent side) | Sonnet, Haiku watches | ~$6 | Terraform part 2; [sizing questions](../benchmarks/SIZING_1TB.md) | **yes** |
+| Join transfer, steps 1 to 4 | research only | 5, 1, 8, 5 | Opus | $25-50, $5-6, $40-80, $25-50 | step 0's result; owner's approval | no |
+| **F56** sketches | idea | 3 | Opus | not estimated | design note; new dependency | no |
+| Google Cloud / EKS [parity gaps](../benchmarks/CLOUD_BENCHMARK_SPEC.md) G1-G10 | G4 built, not run; the rest open | G1, G6, G8, G9: 1 each; G2, G3, G7, G10: 3 each; G5: 8 | Sonnet | not estimated | G5 before G6 | **yes** to run |
+
+Reason: the largest cost and cloud time, and most wait for a measurement or a decision.
+
+## Bugs, ranked by how wrong the data can get
+
+"Reproduced" means someone saw it happen; "code" means it was only read.
+
+| # | Bug | Effect | Evidence | Units |
+|---|---|---|---|---|
+| 1 | Q90 range and prefix filters on `id` | no rows, no error | reproduced; cause unknown | ~2 |
+| 2 | Q109 ids shared across types | wrong rows in saved projections | code; the join step only suspected | ~2 |
+| 3 | Q112 failed read during a CSV load | copied fields missing, later filters miss rows | code | ~1 |
+| 4 | Q108 ISO dates with a zone | stored an hour off outside UTC | code; test it first | ~1 |
+| 5 | Q82 parallel Cypher requests | an error (seen twice); whether answers can be wrong is not checked | seen; cause likely | ~2 |
+| 6 | Q111 dashboard count | a failed type shows no number | code | ~1 |
+| 7 | Q114 `float` in the ontology, `double` in the index | sums differ from the 8th digit | code | ~1 |
+| 8 | Q110 promise controller | failed search looks empty; no shipped configuration | code | ~1 |
+| 9 | Q113 `SnifferFuseClient` | stops finding engines after one error | code | ~1 |
+| 10 | Q116 direct scripts | a test can be wrong about its expected value | code | ~1 |
+| 11 | Q117 Google Cloud harness | long wait, leftover file; 100M cause unknown | one part run, the rest code | ~1 |
+| 12 | Q118 test gap | none today | code | ~1 with Q117 |
+| - | Q115 decimal `sum` / `avg` | right but slow | code; decimals not measured | see above |
+
+Q88 is fixed for saved queries and cursors (0.21.0). KNOWN_ISSUES doesn't say what remains, while the ROADMAP still lists it as open: close it, or name the rest.
+
+## Questions for the owner
+
+1. **Cut line:** is "silent errors, F51.3 and F48" the right must-have, or is F49 or OpenTelemetry worth more than F48?
+2. **Cloud runs:** which are approved: aggregations at 10M / 100M on AWS, at 1M / 10M on Google Cloud, the 8-check verification? Each needs your word and its own estimate.
+3. **Q115:** may OpenSearch add decimals if the docs say the last digits can differ? For everyone, or opt-in?
+4. **Q110:** fix the promise controllers, or delete them?
+5. **Q108 and Q90:** if Q108's test shows wrong stored dates, or Q90 is easy to fix, do they go out earlier as 0.22.2?
+6. **Size:** is a must-have of about 19 units fine, and is there a target date or a budget cap?
+7. **1 TB run:** does it stay after 0.23.0?
