@@ -50,7 +50,7 @@ Cell: **done** (link to the result), **harness ready** (built, not run, or run w
 | SL | done: [SLICING_5M](SLICING_5M.md), [ec2-shards](aws/ec2-shards-standing.json) (1, 2 and 8 shards) | gap: `slice_test.py` signs with SigV4 | not run |
 | P100K | done: [ec2-20m](aws/ec2-20m-standing.json) and others | done: [gke-10m](gcp/gke-10m.json) (target 100,000, 100,010 rows saved) | not run |
 | P10M | done: [ec2-standing](aws/ec2-standing.json) (10,000,000 saved, write 455,238 ms), [large-10m-3](aws/large-10m-3-standing.json); at 1.4 billion rows: [ec2-100gb](aws/ec2-100gb-standing.json) (11,200,000 saved, write 405,237 ms, read-back 1,311,061 ms) | gap: `PROJECTION_SIZES` reaches 100,000 only in the runs; the 10M async write and its read-back are untried | not run |
-| AGG | harness ready: `agg_bench` ([PR 614](https://github.com/YANG-DB/yang-db/pull/614)); never run | gap: not built; `agg_bench.py` reads OpenSearch through SigV4 | not run |
+| AGG | harness ready: `agg_bench` ([PR 614](https://github.com/YANG-DB/yang-db/pull/614)); never run | harness ready: `AGG_BENCH=1` of `gke.sh` ([how to run](../deploy/gcp/smoke/README.md#aggregation-benchmark)); not run on Google Cloud | not run |
 | CNT | done at 10M: [large-10m-3](aws/large-10m-3-standing.json) (median 538,813 ms, 2 runs). Gap on the EC2 path: its result files hold no latency block (`latency_ms` empty), so L20 and L100 have no CNT figure | done at 1M and 10M: [gke-1m](gcp/gke-1m.json) (54,111 ms), [gke-10m](gcp/gke-10m.json) (484,800 ms); at 100M not measured: the full count is skipped above 10,000,000 rows ([gke-100m](gcp/gke-100m.json)) | not run |
 | ME | partial: 3 engines behind a balancer on one runner at small scale only ([small-multi-task](aws/small-multi-task.json)); the 2-engine disjoint split ran on a laptop only | gap: one engine pod | not run |
 | DISK | done: [ec2-20m](aws/ec2-20m-standing.json) (71.6 bytes per row); also 73.2 at 1M and 69.7 at 10M in the managed-domain runs; [ec2-100gb](aws/ec2-100gb-standing.json): 95.5 right after the 1.4-billion-row load with 6 shards, 76.8 at the later reading (not investigated) | done at 1M, 10M and 100M: [gke-100m](gcp/gke-100m.json) (90.4 bytes per row, 100,000,500 documents); [gke-10m](gcp/gke-10m.json) (69.7 at the end of the run; 86.1 right after the load, in the [run page](gcp/README.md#second-run-10000000-rows-2026-12-29)); the difference from AWS is not investigated | not run |
@@ -63,7 +63,8 @@ The same OpenSearch and engine manifests on a managed Kubernetes service: GKE to
 | Test | GKE (done: `gke.sh`) | EKS | OKE |
 |---|---|---|---|
 | L1, L10, L100, P100K, CNT, DISK | done, see section 3 (GCP column) | gap: G10 | gap: not run, no port |
-| L20, S, SL, P10M, AGG, ME | gap: G1 to G7 | gap: G10, then the same items as GKE | gap |
+| AGG | harness ready, not run | gap: G10 | gap |
+| L20, S, SL, P10M, ME | gap: G1 to G7 | gap: G10, then the same items as GKE | gap |
 
 Nothing in this table is a measurement; the EKS and OKE cells say only that the port does not exist.
 
@@ -114,9 +115,9 @@ Not implemented here. Each is a follow-up item; sizes are guesses (S under a day
 | Item | What | Size |
 |---|---|---|
 | G1 streams and shards sweep | pass `--load-streams`, `--index-shards`, `--load-sweep` from `run_checks.py`; `gke.sh` inputs; shards need the engine config line the AWS `engine_conf` appends | S |
-| G2 slicing with basic auth | `slice_test.py` (and `agg_bench.py`) call OpenSearch through `sigv4_call.py`; add a call path that sends the OpenSearch user and password, as `run_checks.py` `sign_in` does for the smoke | M |
+| G2 slicing with basic auth | `slice_test.py` calls OpenSearch through `sigv4_call.py`; add a call path that sends the OpenSearch user and password, as `run_checks.py` `sign_in` does for the smoke | M |
 | G3 10M projection | `PROJECTION_SIZES` with a 10,000,000 target: async write polled to done, read-back, and a `CHECK_MINUTES` that fits; a way to run it apart from the checks | M |
-| G4 aggregation benchmark | run `agg_bench.py` against GKE once G2 exists; needs the same rows and the calibration step | M |
+| G4 aggregation benchmark | **built, not run**: `AGG_BENCH=1` of `gke.sh`, through `run_agg.py`; it did not need G2 (`agg_bench.py` takes a plain OpenSearch URL and `run_checks.py` `sign_in` adds the password) | done |
 | G5 three data nodes | a StatefulSet of 3 OpenSearch pods (or 3 VMs) with `pd-ssd` volumes and the `vm.max_map_count` init; records `cluster` truthfully; prerequisite of L100, S at 6 shards and SL on several shards. See the operator note below | L |
 | G6 above 10M | lift the `BULK_ROWS` cap of 10,000,000 in `gke.sh` after G5, with the size cap of LOAD_100GB_PLAN | S |
 | G7 two engines | second engine pod and the client-side split | M |
