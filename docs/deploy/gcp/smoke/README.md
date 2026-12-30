@@ -28,7 +28,7 @@ export GCP_PROJECT=your-project-id        # the ID, not the name: gcloud project
 ```
 
 `run` checks the quota, creates the cluster, deploys, runs the checks and **always deletes the cluster**, also when a step
-fails. The results are in `gcp-smoke-results/`: `results.json` (numbers only, no project id), `checks.log`, `engine.log`.
+fails. The results are in `gcp-smoke-results/`: `results.json` (numbers only, no project id), `checks.log`, `engine.log`, and the pods' state: `pods.txt`, `events.txt`, `engine-previous.log` ([below](#when-the-engine-is-lost)).
 
 **If Cloud Shell disconnects,** the cleanup may not have run. Open it again and run this; it is safe to repeat:
 
@@ -75,7 +75,8 @@ function that deletes the cluster). That is an option, **not built**, and it nee
 | `BULK_ROWS` | `1000000` | 1 to 100,000,000. Above 2,000,000 the engine's traversal budgets are raised, see [10 million rows](#10-million-rows) and [100 million rows](#100-million-rows) |
 | `PROJECTION_SIZES` | `1000,100000` | sizes of the saved results |
 | `ENGINE_IMAGE` | `ghcr.io/yang-db/yang.db:0.20.0`; `0.22.0` with `AGG_BENCH=1` | |
-| `ENGINE_HEAP`, `OS_HEAP` | `2g` | |
+| `ENGINE_HEAP`, `OS_HEAP` | `2g` | the AWS aggregation run used an 8g engine heap: set `ENGINE_HEAP=8g ENGINE_MEM=11Gi` |
+| `ENGINE_MEM` | `4Gi` | the engine pod's memory limit, in `Mi` or `Gi` (`ENGINE_HEAP` takes JVM sizes: `k`, `m`, `g`). Its request is 3Gi, or the limit itself when that is smaller or the heap is above 2g, so a node too small leaves the pod Pending. `ENGINE_HEAP` may be at most 75% of it (the JVM needs the rest); a larger heap stops the script with a message before anything is created. Defaults are unchanged for runs that do not set it |
 | `OS_VERSION` | `3.10.1` | |
 | `CHECK_MINUTES` | `90`; `180` above 2,000,000 rows; `360` above 10,000,000 | how long to wait for the checks (a limit, not a measured time) |
 | `READ_BACK_CAP` | `10000000` | above this many loaded rows the full count of every bulk row is skipped, with an info row "not measured: skipped above N rows" (the 100M run did not finish it) |
@@ -145,7 +146,7 @@ this wait. The run deletes the cluster however it ends: a failure, the wait runn
 
 **Results that survive.** The checks write `results.json` in the client pod after every check (marked `"partial": true` until the final
 write replaces it). `gke.sh` copies it and `checks.log` to `OUT` every minute and again at the end, with `engine.log`, before the cluster is deleted,
-also when the wait runs out; then it prints the last 40 lines of the log (addresses, e-mails and 12-digit numbers masked). Two minutes
+also when the wait runs out, with `pods.txt`, `events.txt` and `engine-previous.log` (the pods' state, masked; see [When the engine is lost](#when-the-engine-is-lost)); then it prints the last 40 lines of the log (addresses, e-mails and 12-digit numbers masked). Two minutes
 in which the client pod has no `checks.log` (the container was restarted, which empties `/work`) end the wait early with the pod's restart
 count and last state. A run cut off keeps the numbers so far.
 
@@ -159,7 +160,7 @@ count pass stays linear. The cost of the run is not measured either (Billing, Re
 
 ## Aggregation benchmark
 
-How fast, and how right, the Cypher aggregates are: the [plan](../../../benchmarks/AGG_BENCHMARK_PLAN.md) has the cases. **Not run on Google Cloud yet.**
+How fast, and how right, the Cypher aggregates are: the [plan](../../../benchmarks/AGG_BENCHMARK_PLAN.md) has the cases. **Run once on Google Cloud at 1,000,000 rows (2026-12-30): the engine stopped answering after 12 of 37 cases, [results](../../../benchmarks/gcp/README.md#aggregation-benchmark-1000000-rows-failed-2026-12-30); rerun pending with an 8g heap.**
 
 ```bash
 export GCP_PROJECT=your-project-id
@@ -178,10 +179,20 @@ OpenSearch's own aggregation. A wrong answer fails the run. The results are the 
 - **Disk.** `preflight` plans 13 documents a row up to 10,000,000 benchmark rows (the row, its edges, the saved rows of the projection cases), at the same 87 bytes and factor
   of 3 as the load; the real size of an edge or a saved row is **not measured**. `BULK_ROWS=10000000 AGG_BENCH=1` fits the default 50 GB; 100,000,000 of both does not.
 - **Memory.** The client pod (limit 3 GiB) keeps no rows. Its largest structure is the 1,000,000 groups of the `k1m` case: about 0.3 GB in a local test with made-up
-  answers, the same at every row count. The engine's memory during these cases (heap 2g, pod limit 4 GiB) is **not measured**.
+  answers, the same at every row count. The engine's memory during these cases is **not measured**. With the default heap of 2g in a pod limit of 4 GiB the 1,000,000-row run lost the engine in the hop cases (cause not established); the AWS run used an 8g heap. For a rerun set `ENGINE_HEAP=8g ENGINE_MEM=11Gi` on `MACHINE_TYPE=n2-standard-4` (16 GB a node).
 - **Time.** Not measured here. On AWS 10,000,000 rows with their edges took 41 minutes to load. When `AGG_MINUTES` runs out, the cases so far are in
   `results.json` with `"partial": true`, copied every minute like the checks' results; a run cut off during its load has only `agg.log`.
   A step cut off keeps running in the client pod: when you go step by step, run `down` and start again rather than repeating `checks`.
+
+### When the engine is lost
+
+A step that ends, in any way, and the moment `run_agg.py` finds the engine not answering (a failed case with "Connection refused"; it writes `engine-unreachable` in the pod, `gke.sh` sees it within a minute), save the pods' state to `OUT` before the cluster is deleted:
+
+- `pods.txt`: `kubectl get pods -o wide`; for each pod its restart count, last state (reason such as `OOMKilled`, exit code) and events, from `describe`; `kubectl top pods` when the metrics API is there.
+- `events.txt`: the namespace's events, oldest first.
+- `engine-previous.log`: the log of the engine's container before its last restart (or kubectl's message that there was none).
+
+All three pass through the same masking as the logs (12-digit numbers, e-mail and IP addresses) and also the project id and the signed-in account. The capture is best effort: a failed call never fails the run, and a call that gets only a refused connection keeps the earlier file. After the first lost case (a transport error confirmed by a failed health check, so a refusal from OpenSearch alone does not count), `run_agg.py` waits up to 5 minutes (`ENGINE_RECOVERY_SECONDS`) for the engine, then tries a later case only when the engine answers its health check; a case it does not try is a failed case with the message "engine unreachable since case X; see pods.txt", and the log says so once. `results.json` keeps its format.
 
 ## Rehearse without Google Cloud
 

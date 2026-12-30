@@ -32,7 +32,7 @@ class GcpReport(unittest.TestCase):
         self.assertEqual((0, 59), (d["checks"]["failed"], d["checks"]["passed"]))
         for want in ("GKE, 10,000,000 rows", "22,870", "484,800 ms", "130 ms", "6,152 ms", "n2-standard-4"):
             self.assertIn(want, self.page)
-        self.assertIn("3 runs so far", self.page)
+        self.assertIn("4 runs so far", self.page)
 
     def test_the_100m_run_is_on_the_page_with_its_numbers(self):
         d = self.runs["gke-100m"]
@@ -99,6 +99,24 @@ class GcpReport(unittest.TestCase):
         self.assertNotIn("Aggregation", want)
         for agg in (None, {"cases": []}):
             self.assertEqual(want, g.render({"gke-1m": dict(self.run_, agg_bench=agg)}))
+
+    def test_the_failed_1m_aggregation_run_is_on_the_page_as_failed_with_its_12_cases(self):
+        d = self.runs["agg-1m-failed"]
+        cases = d["agg_bench"]["cases"]
+        self.assertEqual((12, 25, 37), (sum(c["status"] == "ok" for c in cases), sum(c["status"] == "failed" for c in cases), len(cases)))
+        for want in ("FAILED, 12 of 37 cases", "Failed run.", "cause is not established", "not saved", "Aggregation cases right</div><div class=\"v\">12 of 37",
+                     "Failed: 25 cases, from compare/hop2-projection.", "Connection refused", "Not measured: compare/hop2-projection, compare/hop2-paths"):
+            self.assertIn(want, self.page)
+        self.assertIn("Total time and cost: not measured", self.page)
+        self.assertEqual(1, self.page.count("Failed: 25 cases"))   # told once, not 25 times
+
+    def test_failures_for_the_same_reason_are_told_once_and_a_single_failure_as_before(self):
+        cases = [{"id": f"c{i}", "title": f"t{i}", "status": "failed", "message": "engine unreachable since case c0; see pods.txt", "groups_returned": None, "wall_ms": None}
+                 for i in range(3)] + [{"id": "x", "title": "single", "status": "failed", "message": "other", "groups_returned": None, "wall_ms": None}]
+        _, card = g.agg_section(dict(self.AGG, cases=cases))
+        self.assertEqual(1, card.count("Failed: 3 cases, from c0."))
+        self.assertIn("Not measured: c0, c1, c2.", card)
+        self.assertIn("<b>Failed: single.</b> other", card)
 
     def test_no_run_is_said_plainly(self):
         self.assertIn("No run recorded yet", g.render({}))

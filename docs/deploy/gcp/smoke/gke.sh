@@ -5,7 +5,8 @@
 #   gke.sh preflight   read only: the project, its quota, the tools (needs the Compute Engine API on)
 #   gke.sh up          create the cluster (this costs credit until `down`)
 #   gke.sh deploy      OpenSearch, the engine and the client pod
-#   gke.sh checks      run the checks in the client pod; results.json and checks.log land in OUT. With AGG_BENCH=1 (set it for
+#   gke.sh checks      run the checks in the client pod; results.json, checks.log and the pods' state (pods.txt, events.txt,
+#                      engine-previous.log) land in OUT. With AGG_BENCH=1 (set it for
 #                      deploy too) the aggregation benchmark follows when they passed; its log is agg.log
 #   gke.sh down        delete the cluster and its disks, then list what is left; DELAY_MINUTES=n (0 to 270) does it n minutes later
 #
@@ -34,6 +35,32 @@ case "$AGG_BENCH" in
     *) echo "AGG_BENCH must be 0 or 1" >&2; exit 2 ;;
 esac
 ENGINE_HEAP="${ENGINE_HEAP:-2g}"
+# The engine pod's memory limit (its request is 3Gi; the limit itself when that is smaller or the heap is above 2g). The default holds the default heap. The AWS
+# aggregation run used an 8g heap: for it set ENGINE_HEAP=8g ENGINE_MEM=11Gi on nodes with room (MACHINE_TYPE=n2-standard-4).
+ENGINE_MEM="${ENGINE_MEM:-4Gi}"
+# mem_mb 2g: a JVM or Kubernetes memory size (k, m, g, t, also Ki Mi Gi Ti, a whole number) in MiB, rounded down; fails for anything else.
+mem_mb() {
+    local n="${1%%[!0-9]*}" u="${1#"${1%%[!0-9]*}"}"
+    [ -n "$n" ] || return 1
+    case "$u" in
+        k | K | Ki | ki) echo $((n / 1024)) ;; m | M | Mi | mi) echo "$n" ;; g | G | Gi | gi) echo $((n * 1024)) ;;
+        t | T | Ti | ti) echo $((n * 1048576)) ;; *) return 1 ;;
+    esac
+}
+# The heap is only part of what the JVM uses (metaspace, threads, buffers): it must stay within 75% of the pod's limit, or the
+# kernel kills the pod ("OOMKilled") when the heap fills. Checked before anything is created.
+# JVM sizes (heap) are k, m or g; Kubernetes quantities (limit) are Mi or Gi: the two are not interchangeable (2Gi breaks -Xmx, 4g is no quantity)
+[[ "$ENGINE_HEAP" =~ ^[1-9][0-9]*[kKmMgG]$ ]] || { echo "ENGINE_HEAP must be a JVM size like 2g or 512m" >&2; exit 2; }
+[[ "$ENGINE_MEM" =~ ^[1-9][0-9]*(Mi|Gi)$ ]] || { echo "ENGINE_MEM must be a Kubernetes size like 4Gi or 11Gi (Mi or Gi)" >&2; exit 2; }
+heap_mb="$(mem_mb "$ENGINE_HEAP")" || { echo "ENGINE_HEAP must be a size like 2g or 512m" >&2; exit 2; }
+mem_mb_limit="$(mem_mb "$ENGINE_MEM")" || { echo "ENGINE_MEM must be a size like 4Gi or 11Gi" >&2; exit 2; }
+if [ $((heap_mb * 4)) -gt $((mem_mb_limit * 3)) ]; then
+    echo "ENGINE_HEAP=$ENGINE_HEAP does not fit the engine pod's limit ENGINE_MEM=$ENGINE_MEM: the heap may be at most 75% of it (the JVM needs the rest)." >&2
+    echo "Raise ENGINE_MEM to at least $(( (heap_mb * 4 + 2) / 3 ))Mi (and use a MACHINE_TYPE with room), or lower ENGINE_HEAP." >&2
+    exit 2
+fi
+# a heap above the default needs its memory reserved (the JVM takes the whole heap at start): the request is the limit, so a node that is too small leaves the pod Pending
+if [ "$heap_mb" -gt 2048 ] || [ "$mem_mb_limit" -lt 3072 ]; then ENGINE_MEM_REQUEST="$ENGINE_MEM"; else ENGINE_MEM_REQUEST=3Gi; fi
 BULK_ROWS="${BULK_ROWS:-1000000}"
 PROJECTION_SIZES="${PROJECTION_SIZES:-1000,100000}"
 OUT="${OUT:-$PWD/gcp-smoke-results}"
@@ -167,6 +194,7 @@ cmd_deploy() {
     fi
     sed -e "s|__OS_VERSION__|$OS_VERSION|g" -e "s|__OS_HEAP__|$OS_HEAP|g" -e "s|__VOLUME_GB__|$VOLUME_GB|g" \
         -e "s|__ENGINE_IMAGE__|$ENGINE_IMAGE|g" -e "s|__ENGINE_HEAP__|$ENGINE_HEAP|g" \
+        -e "s|__ENGINE_MEM__|$ENGINE_MEM|g" -e "s|__ENGINE_MEM_REQUEST__|$ENGINE_MEM_REQUEST|g" \
         -e "s|__MAX_NODES_LINE__|$(budget_line fuse.traversal.budget.maxNodes maxNodes)|g" \
         -e "s|__TIMEOUT_MS_LINE__|$(budget_line fuse.traversal.budget.timeoutMs timeoutMs)|g" \
         -e "s|__SCAN_LIMIT_LINE__|$(budget_line opensearch.default_search_size opensearch.default_search_size)|g" \
@@ -190,6 +218,52 @@ diagnose() {
 # Masks 12-digit numbers, e-mail addresses and IPv4 addresses, then cuts each line at 300 characters.
 redact() { sed -E 's/[0-9]{12}/[removed]/g; s/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+/[removed]/g; s/[0-9]{1,3}(\.[0-9]{1,3}){3}/[removed]/g' | cut -c1-300; }
 
+# redact_state: redact (above), plus the project id and the signed-in account, which a pod description may carry.
+redact_state() {
+    local account="" needle script="s/^/&/"
+    if [ -z "$KUBE_CONTEXT" ]; then account="$(gcloud config get-value account 2>/dev/null || true)"; fi
+    for needle in "${GCP_PROJECT:-}" "$account"; do
+        [ -z "$needle" ] || script="$script;s|$(printf '%s' "$needle" | sed 's/[][\.*^$|+?(){}\/&]/\\&/g')|[removed]|g"
+    done
+    sed -E "$script" | redact
+}
+
+# capture_state: the pods' state, saved to OUT as pods.txt, events.txt and engine-previous.log, masked as the other logs are. A run can end
+# with an engine that was restarted or killed (OOMKilled and the like) and the cluster is deleted next: the restart count, last state and
+# exit code are gone then. Best effort: a failed call leaves what the earlier capture saved, and the run never fails because of it.
+# Called when a step ends, when the benchmark reports a lost engine (the marker file of run_agg.py) and before a run deletes the cluster.
+capture_state() {
+    # never ask the user's own cluster: without KUBE_CONTEXT only the kubeconfig of this script (credentials) is used
+    [ -n "$KUBE_CONTEXT" ] || case "${KUBECONFIG:-}" in *yangdb-smoke-*) ;; *) return 0 ;; esac
+    mkdir -p "$OUT" 2>/dev/null || return 0
+    local f tmp="$OUT/.state.$$" pod
+    if kc --request-timeout=15s get pods -o wide > "$tmp.raw" 2>&1; then
+        {
+            echo "== kubectl get pods -o wide"; cat "$tmp.raw"
+            echo; echo "== per pod: restart count, last state (reason, exit code) and events, from kubectl describe pod"
+            for pod in $(kc --request-timeout=15s get pods -o name 2>/dev/null); do
+                echo; echo "--- $pod"
+                kc --request-timeout=15s describe "$pod" 2>&1 | sed -n '/^Name:/p;/^Node:/p;/^Status:/p;/Containers:/,/Conditions:/p;/^Events:/,$p'
+            done
+            echo; echo "== kubectl top pods"; kc --request-timeout=15s top pods 2>&1 || echo "(not available)"
+        } 2>&1 | redact_state > "$tmp.pods" || true
+    fi
+    if kc --request-timeout=15s get events --sort-by=.lastTimestamp > "$tmp.raw" 2>&1; then redact_state < "$tmp.raw" > "$tmp.events" || true; fi
+    # without a previous container (the pod never restarted) kubectl says so: that is worth keeping too
+    # only a successful read replaces an earlier file; kubectl's message ("no previous container") is kept only when there is none yet
+    if kc --request-timeout=15s logs deployment/yangdb --previous > "$tmp.raw" 2>&1; then redact_state < "$tmp.raw" > "$tmp.prev" || true
+    elif [ ! -f "$OUT/engine-previous.log" ]; then redact_state < "$tmp.raw" > "$tmp.prev" || true; fi
+    rm -f "$tmp.raw"
+    # events.txt and engine-previous.log: a refused connection is no evidence; pods.txt is already gated by get pods succeeding
+    for f in pods:pods.txt events:events.txt prev:engine-previous.log; do
+        # keep the file only when the call produced real output (not just a refused connection to a cluster that is already gone)
+        if [ -s "$tmp.${f%%:*}" ] && { [ "${f%%:*}" = pods ] || ! grep -q -E '^(The connection to the server|Unable to connect to the server)' "$tmp.${f%%:*}"; }; then
+            mv "$tmp.${f%%:*}" "$OUT/${f#*:}" || rm -f "$tmp.${f%%:*}"
+        else rm -f "$tmp.${f%%:*}"; fi
+    done
+    return 0
+}
+
 # fetch_progress POD NAME: copies NAME.log and the results file of the client pod to OUT; a copy that fails leaves the earlier one.
 fetch_progress() {
     local f
@@ -201,7 +275,7 @@ fetch_progress() {
 cmd_checks() {
     credentials
     mkdir -p "$OUT"
-    rm -f "${OUT:?}"/{checks.log,agg.log,results.json}{,.new}   # nothing of an earlier run is reported as this one's
+    rm -f "${OUT:?}"/{checks.log,agg.log,results.json,pods.txt,events.txt,engine-previous.log}{,.new}   # nothing of an earlier run is reported as this one's
     local client provider=gcp service="self-managed OpenSearch on GKE" zone="$ZONE" budget=""
     [ -z "$(budget_overrides)" ] || budget=" --engine-budget $(budget_overrides | tr ' ' ',')"
     [ -z "$KUBE_CONTEXT" ] || { provider=kind; service="rehearsal on kind"; zone=none; }
@@ -229,7 +303,7 @@ cmd_checks() {
 # run_in_client POD NAME WHAT MINUTES COMMAND: the command runs detached in the client pod and is polled, so a dropped connection does
 # not end it. Its output goes to NAME.log; its exit code is this function's. A command still running after MINUTES is a failure.
 run_in_client() {
-    local client="$1" name="$2" what="$3" minutes="$4" i code="" lost=0 miss=0
+    local client="$1" name="$2" what="$3" minutes="$4" i code="" lost=0 miss=0 seen_lost=0
     # shellcheck disable=SC2016  # the pod's shell expands these, not this one
     kc exec "$client" -- sh -c 'cd /work && nohup sh -c "$1; echo \$? > $2.exit" > "$2.log" 2>&1 &' sh "$5" "$name"
     for i in $(seq 1 $((minutes * 4))); do
@@ -239,6 +313,10 @@ run_in_client() {
         [ $((i % 4)) -ne 0 ] || {
             echo "$((i / 4)) min: $(kc exec "$client" -- tail -n 1 "/work/$name.log" 2>/dev/null | redact | cut -c1-150 || true)"
             fetch_progress "$client" "$name"   # a copy every minute: a pod that is lost takes its files with it
+            # run_agg.py writes this file when the engine stops answering: save the pods' state now, once, while the restart is fresh
+            if [ "$name" = agg ] && [ "$seen_lost" -eq 0 ] && kc exec "$client" -- test -f /work/engine-unreachable 2>/dev/null; then
+                seen_lost=1; echo "the engine stopped answering: saving the pods' state"; capture_state || true
+            fi
             # the 100M run's pod lost /work and the wait went on for 4 hours: two minutes without the log end the wait
             # only the pod's own "no" counts: a failed exec (API server, connection) says nothing about the files
             case "$(kc exec "$client" -- sh -c "test -f /work/$name.log && echo yes || echo no" 2>/dev/null || true)" in
@@ -250,6 +328,7 @@ run_in_client() {
     done
     fetch_progress "$client" "$name"
     kc logs deployment/yangdb > "$OUT/engine.log" 2>&1 || true
+    capture_state || true   # whatever the end: success, failure or a wait that ran out; before the caller deletes the cluster
     if [ -z "$code" ]; then
         # cut off: what the step wrote so far, before the caller deletes the cluster
         if [ "$lost" -eq 1 ]; then
@@ -308,9 +387,11 @@ cmd_run() {
         echo "the cluster $CLUSTER already exists: use deploy and checks, or down first" >&2; exit 1
     fi
     # through bash: the cleanup must not depend on this file's executable bit
-    trap 'code=$?; trap - EXIT; DELAY_MINUTES=0 bash "$HERE/gke.sh" down || code=1; exit $code' EXIT
+    # the pods' state is saved first (best effort, a few seconds): a deploy that failed or an interrupt has no other record of it
+    trap 'code=$?; trap - EXIT; trap "" INT TERM HUP; capture_state || true; trap "exit 130" INT TERM HUP; DELAY_MINUTES=0 bash "$HERE/gke.sh" down || code=1; exit $code' EXIT
     trap 'exit 130' INT TERM HUP
     [ "$DELAY_MINUTES" -eq 0 ] || echo "DELAY_MINUTES does not apply to run: it deletes the cluster as soon as it ends" >&2
+    rm -f "${OUT:?}"/{pods.txt,events.txt,engine-previous.log}   # nothing of an earlier run is reported as this one's
     cmd_up
     cmd_deploy
     cmd_checks
@@ -318,5 +399,5 @@ cmd_run() {
 
 case "${1:-}" in
     preflight | up | deploy | checks | down | run) "cmd_$1" ;;
-    *) sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+    *) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
 esac

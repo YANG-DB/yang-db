@@ -1,6 +1,6 @@
 # Google Cloud benchmark
 
-Three completed runs so far (1M, 10M and 100M rows; a first 100M attempt failed, see below). The first, on 2026-12-27: YANG-DB 0.20.0 and a self-managed OpenSearch 3.10.1 on GKE. **All 78 checks passed**: 59
+Three completed runs so far (1M, 10M and 100M rows; a first 100M attempt failed, see below), and one failed aggregation run at 1M rows ([below](#aggregation-benchmark-1000000-rows-failed-2026-12-30)). The first, on 2026-12-27: YANG-DB 0.20.0 and a self-managed OpenSearch 3.10.1 on GKE. **All 78 checks passed**: 59
 of the smoke test and the 19 of the fraud showcase. The numbers are from [gke-1m.json](gke-1m.json);
 the same run with charts: [report page](https://yang-db.github.io/yang-db/benchmarks/gcp.html).
 
@@ -121,3 +121,41 @@ Saved results (projections):
 ## 100,000,000 rows: first attempt, failed (2026-12-28/29)
 
 Incomplete, no results file. On 3 x `n2-standard-4` with one OpenSearch pod (OpenSearch 3.10.1), the load of 100,000,500 documents finished in about 74 minutes (about 22,500 rows/s; checkpoints at 10M and 50M matched between the domain and the engine, no FAIL lines). The checks (count-all-rows read-backs) did not finish within the harness limit of 360 minutes and the run exited 1. No checks log was written, so there is no pass or fail list and no latency figure. Cost not measured. Cause not known; details and follow-up in [the plan](../GCP_BENCHMARK_PLAN.md#first-run-failed-2026-12-2829).
+
+## Aggregation benchmark, 1,000,000 rows: failed (2026-12-30)
+
+The first Google Cloud run of the [aggregation benchmark](../AGG_BENCHMARK_PLAN.md#on-google-cloud) (`AGG_BENCH=1`, the run started on the evening of 2026-12-29; the file says 2026-12-30). **It failed: 12 of its 37 cases ran and were right; the other 25 failed with "Connection refused".** Results file: [agg-1m-failed.json](agg-1m-failed.json); with charts: the [report page](https://yang-db.github.io/yang-db/benchmarks/gcp.html#agg-1m-failed).
+
+| Item | Value |
+|---|---|
+| Cluster | 3 x `n2-standard-4`, `us-central1-a`, OpenSearch 3.10.1 (self-managed, one node), engine image 0.22.1 |
+| Engine pod | 4 GiB limit, **2g heap** |
+| Rows | `BULK_ROWS` 1,000,000 and `AGG_ROWS` 1,000,000 |
+| Smoke and fraud showcase | SMOKE PASS, FRAUD PASS, 0 failed (59 smoke checks) |
+| Benchmark load | 462.3 s: Horse 55.8 s, Own 273.5 s, OriginatedIn 133.0 s |
+| Exit | 1 (the run's own exit code; the benchmark failed) |
+| Cases | 12 ok and correct; 25 failed |
+| Where it broke | from `compare/hop2-projection` (about 48 minutes into the benchmark) every case got "Connection refused"; the engine did not answer again |
+| Cost, total run time | **not measured** |
+| Cleanup | the harness printed that the cluster was deleted; **not checked in the console** |
+
+**Cause: not established.** The engine log holds no out-of-memory text. Its tail shows a fresh start, so the engine pod probably restarted, and the 2g heap with a 4 GiB pod limit is the first suspect for the hop cases over 1,000,000 rows. But the pod's state (restart count, last state, exit code) **was not saved** before the cluster was deleted, so the reason cannot be read from the run. That gap is [Q117](../../revival/KNOWN_ISSUES.md); the harness now saves it. **Rerun pending:** the same run with the engine at an 8g heap, as on AWS (`ENGINE_HEAP=8g ENGINE_MEM=11Gi`, see the [runbook](../../deploy/gcp/smoke/README.md#aggregation-benchmark)).
+
+**The 12 cases that ran** (median of 3 warm runs, ms) next to the [AWS run](../aws/agg-1m-standing.json) of the same data. **Not like-for-like:** the AWS engine had an 8g heap on a Graviton machine (`m7g.2xlarge`) against a managed OpenSearch 3.9 on `r8g.2xlarge.search`; this run had a 2g heap on `n2-standard-4` against a self-managed OpenSearch 3.10.1; the engine images are 0.22.0 and 0.22.1. One run each, so no spread. It does not rank the clouds.
+
+| Case | GCP (2g heap) | AWS (8g heap) |
+|---|---|---|
+| count(*) of the rows | 103 | 104 |
+| count by k10 | 98 | 104 |
+| count by k1k | 104 | 117 |
+| count by k10k | 152 | 179 |
+| count by kskew | 96 | 118 |
+| count by k1m (hits maxGroups) | 18,995 | 12,672 |
+| count with a selective filter | 82 | 101 |
+| count by k10 with the same filter | 86 | 103 |
+| fold over 1 hop | 72,217 | 40,029 |
+| fold over 2 hops | 133,683 | 62,740 |
+| compare, 1 hop, paths | 238,203 | 134,019 |
+| compare, 1 hop, projection | 145,943 | 70,550 |
+
+The 25 cases after the loss have no numbers: they are **not measured**, not slow.
