@@ -141,6 +141,29 @@ public class CypherReturnTranslatorTest {
     }
 
     @Test
+    public void testExpressionsInReturnAreRefused() {
+        for (String expression : Arrays.asList("toUpper(p.firstName)", "abs(d.age)", "size([1, 2])", "type(r)", "id(p)",
+                "CASE WHEN d.age > 1 THEN 'old' ELSE 'young' END", "[1, 2]", "{a: d.name}", "[x IN [1, 2] | x]", "$x")) {
+            assertReturnRefused("RETURN " + expression, "the expression '", "is not supported");
+        }
+    }
+
+    @Test
+    public void testWriteClausesAndProceduresAreRefused() {
+        assertRefused("CREATE (p:Person) RETURN p", "Unsupported Cypher clause", "CREATE");
+        assertRefused("MERGE (p:Person) RETURN p", "Unsupported Cypher clause", "MERGE");
+        assertRefused(PATTERN + "SET p.firstName = 'a' RETURN p", "Unsupported Cypher clause", "SET");
+        assertRefused(PATTERN + "DELETE r", "Unsupported Cypher clause", "DELETE");
+        assertRefused(PATTERN + "REMOVE p.firstName RETURN p", "Unsupported Cypher clause", "REMOVE");
+        assertRefused(PATTERN + "CALL db.labels() YIELD label RETURN p", "Unsupported Cypher clause", "CALL");
+    }
+
+    @Test
+    public void testPathVariableThatIsNotReturnedIsAccepted() {
+        assertEquals(Collections.singleton("d"), translate("MATCH x = (p:Person)-[r:own]->(d:Dragon) RETURN d").getReturnSpec().keySet());
+    }
+
+    @Test
     public void commaSeparatedPatternsStillWork() {
         assertTrue(translate("MATCH (p:Person), (d:Dragon) RETURN *").getReturnSpec().isEmpty());
     }

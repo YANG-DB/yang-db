@@ -39,6 +39,9 @@ A size marked ~ is this draft's own guess. Cloud bills are **not measured** and 
 
 Reason: useful, but the release stands without them. The cloud checks come first because they are mostly built and test what is already released.
 
+**Cypher candidates, no commitment.** The ranked list of missing read-only Cypher is in [CYPHER_GAPS_PLAN](CYPHER_GAPS_PLAN.md), and most of it is proposed for the next
+release, [0.24.0](RELEASE_0.24.0_SCOPE.md). For 0.23.0 it suggests one small bug, **Q119** (~1 unit, Opus, $5-6, no cloud): a `WHERE` value that isn't a literal, such as `$x`, is read as text without an error.
+
 ## Later
 
 | Item | Status today | Units | Model | Cost | Depends on | Cloud |
