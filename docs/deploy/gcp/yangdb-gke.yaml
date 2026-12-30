@@ -77,10 +77,12 @@ data:
     opensearch.index.codec = ""
     opensearch.index.projection_codec = ""
     fuse.resources.sweepMinutes = 1
-    # the traversal budgets of a load above 2,000,000 rows (smoke/gke.sh budget_overrides); an empty line up to that
+    # the traversal budgets of a load above 2,000,000 rows or of the aggregation benchmark (smoke/gke.sh budget_overrides); else empty lines
     __MAX_NODES_LINE__
     __TIMEOUT_MS_LINE__
     __SCAN_LIMIT_LINE__
+    __MAX_FRONTIER_LINE__
+    __MAX_EDGES_LINE__
 ---
 apiVersion: apps/v1
 kind: Deployment

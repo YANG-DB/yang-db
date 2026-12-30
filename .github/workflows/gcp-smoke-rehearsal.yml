@@ -8,6 +8,8 @@ on:
     paths:
       - "docs/deploy/gcp/**"
       - "docs/deploy/aws/smoke/smoke_checks.py"
+      - "docs/deploy/aws/smoke/agg_bench.py"
+      - "docker/e2e/register_animals.py"
       - ".github/scripts/test_gcp_smoke.py"
       - ".github/workflows/gcp-smoke-rehearsal.yml"
   workflow_dispatch:
@@ -23,7 +25,7 @@ jobs:
   rehearsal:
     name: GCP smoke rehearsal (kind)
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - name: Offline tests
@@ -40,10 +42,22 @@ jobs:
           BULK_ROWS: 20000
           PROJECTION_SIZES: "1000"
           CHECK_MINUTES: 30
+          # the aggregation benchmark after the checks: that it runs and every answer is right, not its speed
+          AGG_BENCH: 1
+          AGG_ROWS: 20000
+          AGG_MINUTES: 10
           OUT: ${{ github.workspace }}/smoke-out
         run: |
           docs/deploy/gcp/smoke/gke.sh deploy
           docs/deploy/gcp/smoke/gke.sh checks
+      - name: Every aggregation case ran (a skipped case does not fail the benchmark itself)
+        run: |
+          python3 - <<'EOF'
+          import json
+          a = json.load(open("smoke-out/results.json"))["agg_bench"]
+          print({c["id"]: c["status"] for c in a["cases"]})
+          assert a["cases"] and not a.get("partial") and all(c["status"] == "ok" for c in a["cases"])
+          EOF
       - uses: actions/upload-artifact@v4
         if: always()
         with:

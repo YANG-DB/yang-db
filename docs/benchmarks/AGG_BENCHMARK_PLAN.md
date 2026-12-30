@@ -1,7 +1,7 @@
 # Cypher aggregation benchmark: plan
 
 Status: **harness built 2026-12-28; two AWS attempts on 2026-12-29 failed before any case ran, the third pass measured 1,000,000 rows (37 cases, all correct)** ([results](#results-at-1000000-rows-aws-2026-12-29)).
-10,000,000 and 100,000,000 rows are **not run**; the Google Cloud harness is in progress. Times in the results section are measured; every other time and cost is an estimate, marked as one.
+10,000,000 and 100,000,000 rows are **not run**. **Google Cloud is supported by the harness and not yet run** ([below](#on-google-cloud)). Times in the results section are measured; every other time and cost is an estimate, marked as one.
 
 How fast, and how right, are the new Cypher aggregate functions ([F18](../revival/F18_AGGREGATIONS_DESIGN.md)) at large scale? The harness is
 [agg_bench.py](https://github.com/YANG-DB/yang-db/blob/main/docs/deploy/aws/smoke/agg_bench.py), an opt-in step of the engine-on-EC2 workflow (the same shape as
@@ -71,6 +71,13 @@ test, if that is on too), the instance runs `agg_bench.py --rows <scale_rows>` a
 `scale_rows` is both the smoke's bulk load and the benchmark's scale. The report [aws.html](aws.html) shows an "Aggregation" row per case when the committed
 result file has the key; files without it render as before. Locally: `python3 docs/deploy/aws/smoke/agg_bench.py --list`, or with `--local-opensearch` and `--fuse`
 against a Docker engine.
+
+### On Google Cloud
+
+`AGG_BENCH=1 ./gke.sh run` ([runbook](../deploy/gcp/smoke/README.md#aggregation-benchmark)) runs the same `agg_bench.py`, unchanged, in the client pod after the smoke
+checks and the fraud showcase passed, with `AGG_ROWS` rows (default: `BULK_ROWS`) and ids above the load's. A small wrapper, `run_agg.py`, only adds the OpenSearch
+password. The key `agg_bench` goes into the same `results.json`; [gcp.html](gcp.html) shows a tile, a chart and the table rows when a committed file has it. **Not run on
+Google Cloud yet:** no time, cost or answer has been recorded there. The setup differs from AWS (one self-managed OpenSearch node, engine heap 2g), so the two will not rank the clouds.
 
 ## Expected run time and cost (estimates, not measured)
 
