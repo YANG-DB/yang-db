@@ -13,6 +13,7 @@ open issue are the exception (XFAIL), see text_filter_check. Python 3 standard l
 """
 import argparse, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
 from collections import Counter, defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
 import load_tutorial
@@ -2933,6 +2934,24 @@ def run(fuse, query, cursor=None, language="cypher", page_size=100000, ontology=
     return {"ents": {k: len(v) for k, v in ents.items()}, "rels": len(rels), "rows": rows, "errors": errs, "raw": d}
 
 
+def parallel_queries_check(fuse, threads=8, repeats=3):
+    """Q82: requests in parallel get the rows they get alone. An error is not the only sign: a condition could be lost"""
+    def answer(query):
+        r = run(fuse, query)
+        return r.get("error") or r["errors"] or _rows(r)
+    queries = [cypher for _, _, cypher, _ in QUERIES]
+    alone = [answer(q) for q in queries]
+    jobs = list(range(len(queries))) * repeats
+    with ThreadPoolExecutor(threads) as pool:
+        together = list(pool.map(lambda i: answer(queries[i]), jobs))
+    wrong = [(queries[i], got) for i, got in zip(jobs, together) if got != alone[i]]
+    print(f"\nQueries in parallel\n  {'FAIL' if wrong else 'PASS':5} {len(jobs)} requests of {len(queries)} queries in {threads} threads: "
+          f"{len(wrong)} with another answer than alone (Q82)")
+    for query, got in wrong[:3]:
+        print(f"        {query}\n        got: {str(got)[:300]}")
+    return bool(wrong)
+
+
 # --- F2.1 shortestPath() (docs/revival/F2_PATHS.md section 8; lane A's cases) ---------------------------------------
 
 def _bfs(adj, source, limit=6):
@@ -3822,6 +3841,7 @@ def main(argv=None):
         bad = "error" in r or r["errors"]
         failed += bool(bad)
         print(f"  {'ERROR' if bad else 'ok':5} cursorType={ct:12} {r.get('error') or (r['errors'][:1] if r['errors'] else 'responds')}")
+    failed += parallel_queries_check(a.fuse)
     failed += projection_check(a.fuse, a.opensearch)
     failed += subgraph_check(a.fuse)
     failed += budget_check(a.fuse)

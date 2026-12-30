@@ -1,11 +1,11 @@
 package com.yangdb.fuse.asg.strategy;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.yangdb.fuse.asg.AsgQueryTransformer;
 import com.yangdb.fuse.asg.translator.cypher.CypherTranslator;
 import com.yangdb.fuse.asg.translator.cypher.M1CypherAsgStrategyRegistrar;
 import com.yangdb.fuse.dispatcher.ontology.OntologyProvider;
 import com.yangdb.fuse.model.asgQuery.AsgQuery;
-import com.yangdb.fuse.model.asgQuery.AsgStrategyContext;
 import com.yangdb.fuse.model.ontology.EntityType;
 import com.yangdb.fuse.model.ontology.Ontology;
 import com.yangdb.fuse.model.query.QueryInfo;
@@ -13,7 +13,6 @@ import com.yangdb.fuse.unipop.schemaProviders.GraphElementConstraint;
 import com.yangdb.fuse.unipop.schemaProviders.GraphElementPropertySchema;
 import com.yangdb.fuse.unipop.schemaProviders.GraphElementSchemaProvider;
 import com.yangdb.fuse.unipop.schemaProviders.GraphVertexSchema;
-import javaslang.collection.Stream;
 import org.apache.tinkerpop.gremlin.process.traversal.dsl.graph.__;
 
 import java.io.InputStream;
@@ -34,7 +33,7 @@ import static com.yangdb.fuse.model.transport.CreateQueryRequestMetadata.TYPE_CY
 public class M2CypherPipelineTestSupport {
     public final Ontology ontology;
     private final CypherTranslator translator;
-    private final M2AsgStrategyRegistrar registrar;
+    private final AsgQueryTransformer rewriter;
 
     public M2CypherPipelineTestSupport() throws Exception {
         this(ontology -> { });
@@ -76,22 +75,20 @@ public class M2CypherPipelineTestSupport {
         GraphElementSchemaProvider schemaProvider = new GraphElementSchemaProvider.Impl(vertexSchemas, Collections.emptyList());
 
         translator = new CypherTranslator(new M1CypherAsgStrategyRegistrar(ontologyProvider, null));
-        registrar = new M2AsgStrategyRegistrar(ontologyProvider, ont -> schemaProvider);
+        rewriter = new AsgQueryTransformer(new M2AsgStrategyRegistrar(ontologyProvider, ont -> schemaProvider), ontologyProvider);
     }
 
     public AsgQuery translate(String cypher) {
         return translator.translate(new QueryInfo<>(cypher, "q", TYPE_CYPHERQL, ontology.getOnt()));
     }
 
-    /** Translate, then apply every M2 strategy in registration order, like {@code AsgQueryTransformer}. */
+    /** Translate, then apply every M2 strategy in registration order, with the engine's one {@link AsgQueryTransformer}. */
     public AsgQuery rewrite(String cypher) {
         return rewrite(translate(cypher));
     }
 
     /** the same steps on a V1 query */
     public AsgQuery rewrite(AsgQuery query) {
-        AsgStrategyContext context = new AsgStrategyContext(new Ontology.Accessor(ontology));
-        Stream.ofAll(registrar.register()).forEach(strategy -> strategy.apply(query, context));
-        return query;
+        return rewriter.transform(query);
     }
 }

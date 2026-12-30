@@ -62,7 +62,7 @@ Reason: the largest cost and cloud time, and most wait for a measurement or a de
 | 2 | Q109 ids shared across types | wrong rows in saved projections | code; the join step only suspected | ~2 |
 | 3 | Q112 failed read during a CSV load | copied fields missing, later filters miss rows | code | ~1 |
 | 4 | Q108 ISO dates with a zone | stored an hour off outside UTC | code; test it first | ~1 |
-| 5 | Q82 parallel Cypher requests | an error (seen twice); whether answers can be wrong is not checked | seen; cause likely | ~2 |
+| 5 | Q82 parallel Cypher requests | errors, and wrong answers without an error | **fixed** 2026-12-30, with tests | done |
 | 6 | Q111 dashboard count | a failed type shows no number | code | ~1 |
 | 7 | Q114 `float` in the ontology, `double` in the index | sums differ from the 8th digit | code | ~1 |
 | 8 | Q110 promise controller | failed search looks empty; no shipped configuration | code | ~1 |

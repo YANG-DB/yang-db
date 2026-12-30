@@ -62,10 +62,14 @@ public class M1CypherAsgStrategyRegistrar implements CypherAsgStrategyRegistrar 
 
     //endregion
 
+    /**
+     * Builds new strategies on each call and keeps none: this registrar is a singleton, called by every request while
+     * others run (Q82).
+     */
     @Override
     public Iterable<CypherTranslatorStrategy> register() {
         //translators
-        translatorStrategies = Arrays.asList(
+        final List<CypherElementTranslatorStrategy> translatorStrategies = Arrays.asList(
                 new NodePatternCypherTranslatorStrategy(new EqualityExpression()),
                 new StepPatternCypherTranslatorStrategy(
                         new NodePatternCypherTranslatorStrategy(new EqualityExpression()),
@@ -74,7 +78,7 @@ public class M1CypherAsgStrategyRegistrar implements CypherAsgStrategyRegistrar 
         );
 
         //expressions
-        whereExpressionStrategies = new ArrayList<>();
+        final List<ExpressionStrategies> whereExpressionStrategies = new ArrayList<>();
         whereExpressionStrategies.add(new OrExpression(whereExpressionStrategies));
         whereExpressionStrategies.add(new AndExpression(whereExpressionStrategies));
         whereExpressionStrategies.add(new NotExpression(whereExpressionStrategies));
@@ -93,27 +97,19 @@ public class M1CypherAsgStrategyRegistrar implements CypherAsgStrategyRegistrar 
         whereExpressionStrategies.add(new KnnFunctionExpression());
         whereExpressionStrategies.add(new LikeExpression());
 
-        returnExpressionStrategies = new ArrayList<>();
+        final List<ExpressionStrategies> returnExpressionStrategies = new ArrayList<>();
         returnExpressionStrategies.add(new DistinctExpression());
         returnExpressionStrategies.add(new ReturnVariableExpression());
 
-        whereClause = new WhereClauseNodeCypherTranslator(whereExpressionStrategies);
-        returnClause = new ReturnClauseNodeCypherTranslator(returnExpressionStrategies,
+        final WhereClauseNodeCypherTranslator whereClause = new WhereClauseNodeCypherTranslator(whereExpressionStrategies);
+        final ReturnClauseNodeCypherTranslator returnClause = new ReturnClauseNodeCypherTranslator(returnExpressionStrategies,
                 name -> ontologyProvider == null ? java.util.Optional.empty()
                         : ontologyProvider.get(name).map(com.yangdb.fuse.model.ontology.Ontology.Accessor::new));
-        match = new MatchCypherTranslatorStrategy(translatorStrategies, whereClause, returnClause, shortestPathMaxHops, variableLengthMaxHops,
+        final MatchCypherTranslatorStrategy match = new MatchCypherTranslatorStrategy(translatorStrategies, whereClause, returnClause, shortestPathMaxHops, variableLengthMaxHops,
                 name -> ontologyProvider == null ? java.util.Optional.empty()
                         : ontologyProvider.get(name).map(com.yangdb.fuse.model.ontology.Ontology.Accessor::new));
 
 
         return Collections.singleton(match);
     }
-
-    private List<CypherElementTranslatorStrategy> translatorStrategies;
-    private List<ExpressionStrategies> whereExpressionStrategies;
-    private List<ExpressionStrategies> returnExpressionStrategies;
-
-    public MatchCypherTranslatorStrategy match;
-    private WhereClauseNodeCypherTranslator whereClause;
-    private ReturnClauseNodeCypherTranslator returnClause;
 }

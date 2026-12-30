@@ -196,7 +196,7 @@ def counted(fuse, query):
 
 def at_once(work, engines, queries):
     """Runs the queries at the same time, each on its engine; returns the seconds until the last ends, and the results.
-    A second query to one engine starts 0.1 s later: two translated at the same moment can answer 500 (KNOWN_ISSUES Q82)."""
+    A second query to one engine starts 0.1 s later: two translated at the same moment could answer 500 up to 0.22.1 (KNOWN_ISSUES Q82)."""
     def start_one(i):
         time.sleep(0.1 * engines[:i].count(engines[i]))
         return work(engines[i], queries[i])
