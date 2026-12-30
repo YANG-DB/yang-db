@@ -472,7 +472,7 @@ var PLANNED = [
   title:"Five fixes: parallel queries, dates with a zone, shared ids, CSV loads and id filters",
   img:"ghcr.io/yang-db/yang.db:0.22.2",
   f:[
-   {c:"fix", id:"Q82", t:"Queries in parallel keep their own conditions", d:"Queries sent at the same time could fail, lose a condition or run with another request's, without an error. Releases 0.8.0 to 0.22.1 are affected. Until you upgrade, send queries to an engine one at a time.",
+   {c:"fix", id:"Q82", t:"Queries in parallel keep their own conditions", d:"Queries sent at the same time could fail, lose a condition or run with another request's, without an error. Releases 0.8.0 to 0.22.1 are affected. Until you upgrade, send queries to an engine one at a time (not enough for SPARQL).",
     l:[["Release notes", NOTES("0.22.2")],["Known issue", G+"docs/revival/KNOWN_ISSUES.md"]]},
    {c:"fix", id:"Q108", t:"Dates with a zone are stored right in any engine time zone", d:"An engine started in daylight saving time outside UTC stored dates with a zone too early. Load the affected files again.",
     l:[["Release notes", NOTES("0.22.2")],["Known issue", G+"docs/revival/KNOWN_ISSUES.md"]]},
