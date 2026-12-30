@@ -12,7 +12,8 @@
   var RUNS = B.runs, DATA = B.data, GH = B.gh;
   var PROBES = B.probes;
   var state = { run: RUNS.length ? RUNS[0].key : null, metric: "rps", scale: {}, cmpRuns: null };
-  (function () { var m = /^#run=([\w-]+)$/.exec(location.hash); if (m && DATA[m[1]]) state.run = m[1]; })();
+  function hashRun() { var m = /^#run=([\w-]+)$/.exec(location.hash); return m && DATA[m[1]] ? m[1] : null; }
+  if (hashRun()) state.run = hashRun();
   var NM = '<span class="notm">not measured</span>';
   var SER = ["var(--s1)", "var(--s2)", "var(--s3)"];
 
@@ -311,27 +312,79 @@
     setHTML("p-hero", panels.hero(d)); setHTML("p-herosub", panels.herosub(d));
     ["latency", "bulk", "proj", "conc", "multi", "cluster", "compare"].forEach(drawPanel);
     setHTML("p-notmeasured", panels.notmeasured(d));
-    Array.prototype.forEach.call(document.querySelectorAll("#switch button"), function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-run") === state.run)); });
+    var cr = document.getElementById("cur-run"); if (cr) cr.textContent = runLabel(state.run);
+    var tb = document.getElementById("runs-table"); if (tb) tb.dispatchEvent(new Event("run-selected"));
   }
-  function buildSwitch() {
-    var el = document.getElementById("switch");
-    el.innerHTML = RUNS.map(function (r) { return '<button type="button" data-run="' + esc(r.key) + '" aria-pressed="' + (r.key === state.run) + '">' + esc(r.label) + "</button>"; }).join("");
+  function selectRun(key, scroll) {
+    if (!DATA[key]) return;
+    state.run = key; drawAll();
+    try { history.replaceState(null, "", "#run=" + key); } catch (e) {}
+    if (scroll) { var t = document.getElementById("detail"); if (t) t.scrollIntoView(); }
   }
   document.addEventListener("click", function (e) {
+    var a = e.target.closest && e.target.closest("#runs-table a[data-run]");
+    if (a) { e.preventDefault(); selectRun(a.getAttribute("data-run"), true); return; }
+    var tr = e.target.closest && e.target.closest("#runs-table tbody tr");
+    if (tr && !e.target.closest("a")) { selectRun(tr.getAttribute("data-key"), true); return; }
     var b = e.target.closest && e.target.closest("button"); if (!b) return;
-    if (b.hasAttribute("data-run")) { state.run = b.getAttribute("data-run"); drawAll(); var n = document.querySelector('#switch [data-run="' + state.run + '"]'); if (n && b.closest("#switch")) n.focus(); }
+    if (b.hasAttribute("data-run")) selectRun(b.getAttribute("data-run"), true);
     else if (b.hasAttribute("data-scale")) { state.scale[b.getAttribute("data-scale")] = b.getAttribute("data-v"); drawPanel({ lat: "latency", latb: "latency", proj: "proj" }[b.getAttribute("data-scale")]); }
     else if (b.hasAttribute("data-metric")) { state.metric = b.getAttribute("data-metric"); drawPanel("compare"); }
   });
-  document.getElementById("switch").addEventListener("keydown", function (e) {
-    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
-    var bs = Array.prototype.slice.call(this.querySelectorAll("button")), i = bs.indexOf(document.activeElement);
-    if (i < 0) return;
-    bs[(i + (e.key === "ArrowRight" ? 1 : bs.length - 1)) % bs.length].focus(); e.preventDefault();
-  });
+  window.addEventListener("hashchange", function () { var k = hashRun(); if (k && k !== state.run) selectRun(k, false); });
+
+  /* ---- the run table: sort, filter, columns (rows and numbers are rendered by the generator; this only reorders and hides) ---- */
+  (function () {
+    var table = document.getElementById("runs-table"); if (!table) return;
+    var body = table.tBodies[0], rows = Array.prototype.slice.call(body.rows), heads = Array.prototype.slice.call(table.tHead.rows[0].cells);
+    var q = document.getElementById("runq"), sels = Array.prototype.slice.call(document.querySelectorAll("[data-filter]")), boxes = Array.prototype.slice.call(document.querySelectorAll("[data-showcol]"));
+    var sort = { col: null, dir: 1 };
+    function cellOf(tr, col) { return tr.querySelector('[data-col="' + col + '"]'); }
+    function val(tr, col, num) { var v = cellOf(tr, col).getAttribute("data-v"); return v === null || v === "" ? null : num ? parseFloat(v) : v; }
+    function applySort() {
+      heads.forEach(function (h) { h.setAttribute("aria-sort", sort.col === h.getAttribute("data-col") ? (sort.dir > 0 ? "ascending" : "descending") : "none"); });
+      var num = sort.col && table.querySelector('th[data-col="' + sort.col + '"]').getAttribute("data-type") === "num";
+      rows.slice().sort(function (a, b) {
+        if (!sort.col) return a.getAttribute("data-i") - b.getAttribute("data-i");
+        var x = val(a, sort.col, num), y = val(b, sort.col, num);
+        if (x === null || y === null) return x === y ? 0 : x === null ? 1 : -1;
+        return (num ? x - y : String(x).localeCompare(String(y), "en", { numeric: true })) * sort.dir || a.getAttribute("data-i") - b.getAttribute("data-i");
+      }).forEach(function (tr) { body.appendChild(tr); });
+    }
+    function applyFilter() {
+      var text = q.value.trim().toLowerCase(), shown = 0;
+      rows.forEach(function (tr) {
+        var ok = !text || tr.textContent.toLowerCase().indexOf(text) >= 0;
+        sels.forEach(function (s) { if (ok && s.value && cellOf(tr, s.getAttribute("data-filter")).textContent !== s.value) ok = false; });
+        tr.hidden = !ok; if (ok) shown++;
+      });
+      document.getElementById("runcount").textContent = shown + " of " + rows.length + " runs";
+    }
+    function applyCols() {
+      boxes.forEach(function (b) {
+        var on = b.checked;
+        Array.prototype.forEach.call(table.querySelectorAll('[data-col="' + b.getAttribute("data-showcol") + '"]'), function (c) { c.hidden = !on; });
+      });
+    }
+    function mark() { rows.forEach(function (tr) { if (tr.getAttribute("data-key") === state.run) tr.setAttribute("aria-current", "true"); else tr.removeAttribute("aria-current"); }); }
+    heads.forEach(function (h) {
+      h.querySelector("button").addEventListener("click", function () {
+        var c = h.getAttribute("data-col"); sort = { col: c, dir: sort.col === c ? -sort.dir : 1 }; applySort();
+      });
+    });
+    q.addEventListener("input", applyFilter);
+    sels.forEach(function (s) { s.addEventListener("change", applyFilter); });
+    boxes.forEach(function (b) { b.addEventListener("change", applyCols); });
+    document.getElementById("runreset").addEventListener("click", function () {
+      q.value = ""; sels.forEach(function (s) { s.value = ""; }); sort = { col: null, dir: 1 }; applySort(); applyFilter();
+    });
+    table.addEventListener("run-selected", mark);
+    applyCols(); applyFilter(); mark();
+  })();
+
   if (RUNS.length) {
     var all = document.getElementById("all"); if (all) all.removeAttribute("open");
     document.getElementById("links-json").innerHTML = panels.links();
-    buildSwitch(); drawAll();
+    drawAll();
   } else { document.getElementById("app").hidden = true; }
 })();

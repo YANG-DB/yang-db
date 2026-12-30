@@ -114,6 +114,31 @@ details.all{margin-top:16px}details.all summary{cursor:pointer;font-weight:700;p
 @media (prefers-reduced-motion:no-preference){.bar,.cur .seg2{transition:flex .3s,width .3s}}
 
 .tile .v.long{font-size:20px;word-break:normal;overflow-wrap:anywhere}
+/* run table */
+#runs{padding-top:32px}
+.rtools{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:14px 0 0;font-size:14px}
+.rtools .flt{display:flex;align-items:center;gap:6px;color:var(--text-2)}.rtools .grow{flex:1 1 220px}.rtools .grow input{flex:1;min-width:0}
+.rtools input[type=search],.rtools select{font:inherit;font-size:14px;color:var(--text);background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:7px 10px}
+.rtools button.pill{cursor:pointer;background:none;font-size:12px;padding:8px 12px}.rtools button.pill:hover{color:var(--text);background:var(--surface-2)}
+.colmenu{position:relative}.colmenu summary{cursor:pointer;color:var(--text-2);border:1px solid var(--border);border-radius:8px;padding:7px 12px;background:var(--surface);list-style:none}
+.colmenu summary::-webkit-details-marker{display:none}
+.colbox{position:absolute;z-index:8;top:calc(100% + 6px);left:0;min-width:230px;max-height:320px;overflow:auto;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:10px 14px;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.colbox label{display:flex;gap:8px;align-items:center;padding:4px 0;white-space:nowrap}
+#runs-table{white-space:nowrap}
+#runs-table th.n,#runs-table td.n{text-align:right}
+#runs-table thead th{padding:0;position:sticky;top:0;background:var(--surface-2)}
+#runs-table thead th[data-type=num] .sortbtn{justify-content:flex-end}
+.sortbtn{width:100%}
+.sortbtn{display:flex;align-items:center;gap:6px;font:inherit;color:inherit;background:none;border:0;padding:10px 14px;cursor:pointer;text-align:inherit}
+.sortbtn:hover{color:var(--text)}
+th[aria-sort=ascending] .arrow:after{content:"\25B2"}th[aria-sort=descending] .arrow:after{content:"\25BC"}
+th[aria-sort=ascending],th[aria-sort=descending]{color:var(--text)}
+#runs-table tbody tr{cursor:pointer}#runs-table tbody tr:hover{background:var(--surface-2)}
+#runs-table tbody tr[aria-current=true]{background:var(--surface-2);box-shadow:inset 4px 0 0 var(--accent)}
+#runs-table tbody th{font-weight:600;white-space:normal;min-width:240px;max-width:460px}
+#runs-table [hidden]{display:none}
+#detail{scroll-margin-top:110px}
+.switch .wrap b{font-size:14px}
 </style>
 </head>
 <body>
