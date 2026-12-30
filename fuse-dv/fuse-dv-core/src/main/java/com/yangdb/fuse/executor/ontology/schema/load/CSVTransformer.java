@@ -44,6 +44,7 @@ import javaslang.Tuple2;
 import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVParser;
 import org.apache.commons.csv.CSVRecord;
+import org.opensearch.index.IndexNotFoundException;
 import org.opensearch.transport.client.Client;
 
 import java.io.IOException;
@@ -152,7 +153,7 @@ public class CSVTransformer implements DataTransformer<DataTransformerContext, C
         } else if (accessor.relation(label).isPresent()) {
             RelationshipType relType = accessor.relation$(label);
             // the declared redundant fields the rows don't carry, read from the entities already loaded (Q32)
-            Map<String, Map<String, Object>> sides = sideSources(relType, dataRecords);
+            SideSources sides = sideSources(relType, dataRecords);
             //store both sides
             //both sides take the same values from the row, so they fail together: the row is reported for the first
             dataRecords.forEach(r -> report(context, r, context.withRelation(translate(context, relType, r.toMap(), "in", sides))));
@@ -206,7 +207,7 @@ public class CSVTransformer implements DataTransformer<DataTransformerContext, C
      * @return
      */
     private DocumentBuilder translate(DataTransformerContext context, RelationshipType relType, Map<String, String> node, String direction,
-                                      Map<String, Map<String, Object>> sides) {
+                                      SideSources sides) {
         try {
             ObjectNode element = mapper.createObjectNode();
             Relation relation = indexProvider.getRelation(relType.getrType())
@@ -265,7 +266,7 @@ public class CSVTransformer implements DataTransformer<DataTransformerContext, C
      * @param direction
      */
     private void populatePropertyFields(DataTransformerContext context, Map<String, String> node, Relation relation, ObjectNode element, String direction,
-                                        Map<String, Map<String, Object>> sides) {
+                                        SideSources sides) {
         node.entrySet()
                 .stream()
                 .filter(m -> accessor.$relation$(relation.getType()).containsProperty(m.getKey()))
@@ -313,7 +314,7 @@ public class CSVTransformer implements DataTransformer<DataTransformerContext, C
      * @return
      */
     private ObjectNode populateSide(String side, DataTransformerContext context, String sideId, String sideType, Relation relation, Map<String, String> node,
-                                    Map<String, Map<String, Object>> sides) {
+                                    SideSources sides) {
         ObjectNode entitySide = mapper.createObjectNode();
 
         //get type (label) of the side node
@@ -325,39 +326,57 @@ public class CSVTransformer implements DataTransformer<DataTransformerContext, C
         entitySide.put(TYPE, entity.getType());
 
         List<Redundant> redundant = relation.getRedundant(side);
-        Map<String, Object> source = sides.getOrDefault(sideKey(entity.getType(), sideId), Collections.emptyMap());
-        redundant.forEach(r -> populateRedundantField(r, node, side, entitySide, source));
+        redundant.forEach(r -> populateRedundantField(r, node, side, entitySide, sides, entity.getType(), sideId));
         return entitySide;
     }
 
     /**
      * A redundant field: from the row's {@code entityA.<name>} column when it has one, else from the side entity's
      * stored document (KNOWN_ISSUES Q32: the tutorial CSVs carry ids only, so the declared fields were never written
-     * and a filter the planner moved onto them matched nothing).
+     * and a filter the planner moved onto them matched nothing). An entity that could not be read fails the row (Q112).
      */
     private void populateRedundantField(Redundant redundant, Map<String, String> node, String sideName, ObjectNode map,
-                                        Map<String, Object> source) {
+                                        SideSources sides, String sideType, String sideId) {
         String key = String.format("%s.%s", sideName, redundant.getRedundantName());
         if (node.containsKey(key)) {
             map.put(redundant.getRedundantName(), parseValue(redundant.getType(), node.get(key), sdf.get()).toString());
-        } else if (source.get(redundant.getName()) != null) {
-            map.set(redundant.getRedundantName(), mapper.valueToTree(source.get(redundant.getName())));
+        } else {
+            Object value = sides.source(sideType, sideId).get(redundant.getName());
+            if (value != null)
+                map.set(redundant.getRedundantName(), mapper.valueToTree(value));
         }
     }
 
-    private static String sideKey(String type, String id) {
-        return type + "\u0000" + id;
+    /** the stored documents of side entities, and why the ones that could not be read were not */
+    private static class SideSources {
+        private final Map<String, Map<String, Object>> found = new HashMap<>();
+        private final Map<String, String> failed = new HashMap<>();
+
+        private static String key(String type, String id) {
+            return type + "\u0000" + id;
+        }
+
+        /** empty for an entity that is not stored (yet) */
+        private Map<String, Object> source(String type, String id) {
+            String key = key(type, id);
+            // an entity type can have several indices: the one that has the entity is enough
+            if (!found.containsKey(key) && failed.containsKey(key))
+                throw new FuseError.FuseErrorException(new FuseError("CSV Transformation Error",
+                        String.format("the stored %s %s could not be read for the fields copied from it: %s", type, id, failed.get(key))));
+            return found.getOrDefault(key, Collections.emptyMap());
+        }
     }
 
     /**
-     * The stored documents of the side entities whose redundant fields the rows don't carry, keyed by
-     * {@link #sideKey}: one real-time multi-get per 1000 ids, so entities loaded just before are seen without a refresh.
-     * Entities not found (not loaded yet) are left out, and their redundant fields stay empty.
+     * The stored documents of the side entities whose redundant fields the rows don't carry: one real-time multi-get
+     * per 1000 ids, so entities loaded just before are seen without a refresh. Entities not found (not loaded yet, or
+     * their index isn't there yet) are left out, and their redundant fields stay empty.
      */
-    private Map<String, Map<String, Object>> sideSources(RelationshipType relType, List<CSVRecord> records) {
+    private SideSources sideSources(RelationshipType relType, List<CSVRecord> records) {
+        SideSources out = new SideSources();
         Optional<Relation> relation = indexProvider.getRelation(relType.getrType());
         if (!relation.isPresent() || relation.get().getRedundant() == null || relation.get().getRedundant().isEmpty() || client == null) {
-            return Collections.emptyMap();
+            return out;
         }
         Map<String, Set<String>> wanted = new HashMap<>();      // side type -> ids
         Map<String, Set<String>> fields = new HashMap<>();      // side type -> entity fields to read
@@ -372,7 +391,6 @@ public class CSVTransformer implements DataTransformer<DataTransformerContext, C
             want(relation.get(), node, ENTITY_A, pair.geteTypeA(), node.get(pair.getSideAIdField()), wanted, fields);
             want(relation.get(), node, ENTITY_B, pair.geteTypeB(), node.get(pair.getSideBIdField()), wanted, fields);
         }
-        Map<String, Map<String, Object>> out = new HashMap<>();
         wanted.forEach((type, ids) -> {
             List<String> indices = new ArrayList<>();
             schema.getPartitions(type).forEach(partition -> partition.getIndices().forEach(indices::add));
@@ -390,8 +408,11 @@ public class CSVTransformer implements DataTransformer<DataTransformerContext, C
                     }
                 }
                 for (org.opensearch.action.get.MultiGetItemResponse item : get.get().getResponses()) {
-                    if (!item.isFailed() && item.getResponse().isExists() && item.getResponse().getSourceAsMap() != null) {
-                        out.put(sideKey(type, item.getId()), item.getResponse().getSourceAsMap());
+                    if (item.isFailed()) {
+                        if (!(item.getFailure().getFailure() instanceof IndexNotFoundException))
+                            out.failed.put(SideSources.key(type, item.getId()), item.getFailure().getMessage());
+                    } else if (item.getResponse().isExists() && item.getResponse().getSourceAsMap() != null) {
+                        out.found.put(SideSources.key(type, item.getId()), item.getResponse().getSourceAsMap());
                     }
                 }
             }

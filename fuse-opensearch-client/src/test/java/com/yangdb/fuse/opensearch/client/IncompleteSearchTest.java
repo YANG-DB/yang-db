@@ -5,10 +5,12 @@ import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.opensearch.OpenSearchStatusException;
+import org.opensearch.action.get.MultiGetItemResponse;
 import org.opensearch.action.search.SearchResponse;
 import org.opensearch.common.settings.Settings;
 import org.opensearch.common.unit.TimeValue;
 import org.opensearch.core.rest.RestStatus;
+import org.opensearch.index.IndexNotFoundException;
 import org.opensearch.transport.client.Client;
 
 import java.io.IOException;
@@ -18,6 +20,7 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
@@ -129,6 +132,23 @@ public class IncompleteSearchTest {
     public void testASearchThatAllowsPartialResultsGetsThem() {
         answer = answer(true, shards(5, 4, 0, 1), "");
         assertEquals(1, client.prepareSearch().setAllowPartialSearchResults(true).get().getHits().getHits().length);
+    }
+
+    /** Q112: a multi-get answers 200 too; its caller tells an index that isn't there yet from a read that failed */
+    @Test
+    public void testAFailedItemOfAMultiGetHasTheTypeOfItsError() {
+        answer = "{\"docs\":[" + failedGet("index_not_found_exception", "no such index [idx]") + ","
+                + failedGet("no_shard_available_action_exception", "no shard available") + "]}";
+        MultiGetItemResponse[] items = client.prepareMultiGet().add("idx", "1").add("idx", "1").get().getResponses();
+        assertEquals("idx", ((IndexNotFoundException) items[0].getFailure().getFailure()).getIndex().getName());
+        assertEquals("1", items[0].getFailure().getId());
+        assertFalse(items[1].getFailure().getFailure() instanceof IndexNotFoundException);
+        assertTrue(items[1].getFailure().getMessage(), items[1].getFailure().getMessage().contains("no shard available"));
+    }
+
+    private static String failedGet(String type, String reason) {
+        String error = "\"type\":\"" + type + "\",\"reason\":\"" + reason + "\"";
+        return "{\"_index\":\"idx\",\"_id\":\"1\",\"error\":{\"root_cause\":[{" + error + "}]," + error + "}}";
     }
 
     private static void assertIncomplete(Runnable search, String... said) {

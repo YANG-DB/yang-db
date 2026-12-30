@@ -69,7 +69,9 @@ import org.opensearch.action.fieldcaps.FieldCapabilitiesRequest;
 import org.opensearch.action.get.GetAction;
 import org.opensearch.action.get.GetRequest;
 import org.opensearch.action.get.MultiGetAction;
+import org.opensearch.action.get.MultiGetItemResponse;
 import org.opensearch.action.get.MultiGetRequest;
+import org.opensearch.action.get.MultiGetResponse;
 import org.opensearch.action.index.IndexAction;
 import org.opensearch.action.index.IndexRequest;
 import org.opensearch.action.search.CreatePitAction;
@@ -123,6 +125,7 @@ import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -235,7 +238,8 @@ public class RestBridgeClient extends AbstractClient {
         h.put(CreatePitAction.INSTANCE, (c, r, l) -> c.rest.createPitAsync((CreatePitRequest) r, c.options, l(l)));
         h.put(DeletePitAction.INSTANCE, (c, r, l) -> c.rest.deletePitAsync((DeletePitRequest) r, c.options, l(l)));
         h.put(GetAction.INSTANCE, (c, r, l) -> c.rest.getAsync((GetRequest) r, c.options, l(l)));
-        h.put(MultiGetAction.INSTANCE, (c, r, l) -> c.rest.mgetAsync((MultiGetRequest) r, c.options, l(l)));
+        h.put(MultiGetAction.INSTANCE, (c, r, l) -> c.rest.mgetAsync((MultiGetRequest) r, c.options, ActionListener.wrap(
+                response -> l.onResponse(translateItems(response)), l::onFailure)));
         h.put(ExplainAction.INSTANCE, (c, r, l) -> c.rest.explainAsync((ExplainRequest) r, c.options, l(l)));
         h.put(FieldCapabilitiesAction.INSTANCE, (c, r, l) -> c.rest.fieldCapsAsync((FieldCapabilitiesRequest) r, c.options, l(l)));
         // writes
@@ -554,7 +558,7 @@ public class RestBridgeClient extends AbstractClient {
      * Anything else is passed through unchanged.
      */
     static Exception translate(Exception e) {
-        if (!(e instanceof OpenSearchStatusException)) {
+        if (!(e instanceof OpenSearchException)) {
             return e;
         }
         OpenSearchException ose = (OpenSearchException) e;
@@ -581,6 +585,13 @@ public class RestBridgeClient extends AbstractClient {
             default:
                 return e;
         }
+    }
+
+    /** a multi-get answers 200 with an error per item it could not read (KNOWN_ISSUES Q112) */
+    private static MultiGetResponse translateItems(MultiGetResponse response) {
+        return new MultiGetResponse(Arrays.stream(response.getResponses()).map(item -> !item.isFailed() ? item
+                : new MultiGetItemResponse(null, new MultiGetResponse.Failure(item.getIndex(), item.getId(),
+                        translate(item.getFailure().getFailure())))).toArray(MultiGetItemResponse[]::new));
     }
 
     private static String indexName(OpenSearchException e, String reason) {
