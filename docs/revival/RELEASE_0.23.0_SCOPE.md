@@ -6,7 +6,7 @@ Status: **draft, 2026-12-29, for the owner to approve. Nothing here is decided, 
 ## Goal
 
 A business entity such as "Session" or "Service" can be kept as an index and queried like any other type (F51.3), standard mappings can be
-imported (F48), and answers stay right and fast at scale. **Wrong answers without an error are fixed first.**
+imported (F48), and answers stay right and fast at scale. **The worst wrong answers without an error are fixed first.**
 
 **How to read the tables.** Size is in units ([scale](agents/EFFICIENCY.md)). Cost is an estimate: from the
 [0.20.0 plan](RELEASE_0.20_PLAN.md) or the item's design note where one gives it, else units x $5-6 (Opus, known code) or $3 (Sonnet).
@@ -16,12 +16,12 @@ A size marked ~ is this draft's own guess. Cloud bills are **not measured** and 
 
 | Item | Status today | Units | Model | Cost | Depends on | Cloud |
 |---|---|---|---|---|---|---|
-| Wrong answers without an error: table below, rows 1 to 6 | open bugs | ~9 | Opus | $45-54 | tests first | no |
+| The worst bugs, table below, rows 1 to 6 | open bugs | ~9 | Opus | $45-54 | tests first | no |
 | **F51.3** materialized entities | not built; new territory | 5 | Opus | $37-75 | design note; F38 spike | no (a managed-domain check is open) |
 | **F48** R2RML/RML import, RDF export | not built | 3 | Opus import, Sonnet export | $12-25 | a written subset of R2RML; shares RDF code with F45 (not built) | no |
 | Release work | - | 2 | Sonnet | ~$6 | all of the above | no |
 
-**Total: about 19 units, about $100-160.** Reason for the line: it is the smallest set that delivers the theme and removes the known silent errors.
+**Total: about 19 units, about $100-160.** Reason for the line: it is the smallest set that starts the theme and removes the worst known silent errors. Rows 7 and 8 are silent too, but need an unusual mapping or a configuration we don't ship.
 
 ## Should have, in this order
 
@@ -72,11 +72,13 @@ Reason: the largest cost and cloud time, and most wait for a measurement or a de
 | 12 | Q118 test gap | none today | code | in row 11 |
 | - | Q115 decimal `sum` / `avg` | right but slow | code; decimals not measured | see above |
 
+**Not ranked here, older and still open:** Q94 (`mapping/register` says "registered" when the ontology was not written) and the SPARQL part of Q36 (goes with F45, which isn't in this draft).
+
 Q88 is fixed for saved queries and cursors (0.21.0). KNOWN_ISSUES doesn't say what remains, while the ROADMAP still lists it as open: close it, or name the rest.
 
 ## Questions for the owner
 
-1. **Cut line:** is "silent errors, F51.3 and F48" the right must-have, or is F49 or OpenTelemetry worth more than F48?
+1. **Cut line:** is "silent errors, F51.3 and F48" the right must-have, or is F49 or OpenTelemetry worth more than F48? Should Q94, Q36 or F45 (SPARQL) come in?
 2. **Cloud runs:** which are approved: aggregations at 10M / 100M on AWS, at 1M / 10M on Google Cloud, the 8-check verification? Each needs your word and its own estimate.
 3. **Q115:** may OpenSearch add decimals if the docs say the last digits can differ? For everyone, or opt-in?
 4. **Q110:** fix the promise controllers, or delete them?
