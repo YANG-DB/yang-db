@@ -1,6 +1,7 @@
 package com.yangdb.fuse.asg.strategy.constraint;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.yangdb.fuse.asg.ParallelRequests;
 import com.yangdb.fuse.asg.strategy.AsgNamedParametersStrategy;
 import com.yangdb.fuse.dispatcher.asg.QueryToAsgTransformer;
 import com.yangdb.fuse.dispatcher.asg.QueryToCompositeAsgTransformer;
@@ -204,6 +205,20 @@ public class AsgNamedParametersStrategyTest {
                 .map(p->p.getCon().getExpr().toString())
                 .collect(Collectors.toList());
         Assert.assertTrue(expressions.containsAll(words));
+    }
+
+    /** the strategy is one instance for all requests: each keeps its own query and values (Q82) */
+    @Test
+    public void testParallelQueriesKeepTheirOwnPatternAndParameterValues() throws Exception {
+        List<String> requests = Arrays.asList("one hop, a and b", "one hop, c and d", "two hops, e and f", "no parameters");
+        ParallelRequests.assertAnsweredAsAlone(AsgNamedParametersStrategy::new, requests, (strategy, request) -> {
+            AsgQuery query = asgSupplier.transform(request.startsWith("two") ? Q1() : Q3());
+            if (request.contains(","))
+                query.setParameters(Collections.singletonList(new NamedParameter(request.startsWith("two") ? "P1.creationTime" : "P.creationTime",
+                        Arrays.asList(request.split(", ")[1].split(" and ")))));
+            strategy.apply(query, new AsgStrategyContext(ont, query.getOrigin()));
+            return ParallelRequests.describe(query);
+        });
     }
 
     //region Fields

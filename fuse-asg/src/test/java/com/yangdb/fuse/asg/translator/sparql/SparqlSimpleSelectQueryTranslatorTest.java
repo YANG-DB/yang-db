@@ -31,7 +31,7 @@ import static org.junit.Assert.assertEquals;
  */
 public class SparqlSimpleSelectQueryTranslatorTest {
     private static AsgSparQLTransformer sparQLTransformer;
-
+    private static Ontology foaf;
 
     @BeforeClass
     public static void setUp() throws Exception {
@@ -53,6 +53,7 @@ public class SparqlSimpleSelectQueryTranslatorTest {
         sparQLTransformer = new AsgSparQLTransformer(new SparqlTranslator(new InMemoryOntologyProvider(ontology), new M1SparqlAsgStrategyRegistrar()));
         // transformer
         Assert.assertNotNull(ontology);
+        foaf = ontology;
     }
 
     @Test
@@ -1370,5 +1371,25 @@ public class SparqlSimpleSelectQueryTranslatorTest {
         assertEquals(Collections.emptySet(), query.getProjectedFields().keySet());
         // the pattern itself is translated: the selected variable is a tag of the query
         assertEquals(true, AsgQueryUtil.getByTag(query.getStart(), "homepage").isPresent());
+    }
+
+    /** every query request, of any language, registers the strategies once more (Q82): they must not add up */
+    @Test
+    public void testRegisteringTheStrategiesAgainLeavesTheTranslationAsItIs() throws Exception {
+        String s = "PREFIX foaf:  <http://xmlns.com/foaf/0.1/>\n" +
+                "SELECT ?name\n" +
+                "WHERE {\n" +
+                "    ?person foaf:firstName ?name .\n" +
+                "    ?person rdf:type foaf:Person .\n" +
+                "}";
+        QueryInfo<String> query = new QueryInfo<>(s, "q", TYPE_SPARQL, OntologyNameSpace.defaultNameSpace + "foaf");
+        M1SparqlAsgStrategyRegistrar registrar = new M1SparqlAsgStrategyRegistrar();
+        SparqlTranslator first = new SparqlTranslator(new InMemoryOntologyProvider(foaf), registrar);
+        String expected = print(first.translate(query));
+
+        SparqlTranslator second = new SparqlTranslator(new InMemoryOntologyProvider(foaf), registrar);
+
+        assertEquals(expected, print(second.translate(query)));
+        assertEquals(expected, print(first.translate(query)));
     }
 }
