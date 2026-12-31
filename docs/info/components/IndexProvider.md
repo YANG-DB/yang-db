@@ -445,4 +445,4 @@ such as one field for the id. What to know when you query them:
 - **Answers are as old as the last run.** A document whose entity isn't built yet has no relationship to it, and an entity
   whose documents are gone stays until you rebuild its index.
 - **Map the index by its own name.** With an alias or a pattern, a query for the type works, but an untyped `(n)` fails
-  ([Q121](../../revival/KNOWN_ISSUES.md)).
+  ([Q129](../../revival/KNOWN_ISSUES.md)).

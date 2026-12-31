@@ -81,7 +81,7 @@ deletions stay unseen there too, and a date window with a `format` fails.
 - **Not by the engine:**
   - A relationship document with two foreign ids, `(Airport)-[:Route]->(Airport)`, without an entity between them.
   - An untyped pattern (`(n)`) when an entity is mapped by an alias or a pattern
-    ([Q121](KNOWN_ISSUES.md)). Swapping an alias after a rebuild needs that fixed first.
+    ([Q129](KNOWN_ISSUES.md)). Swapping an alias after a rebuild needs that fixed first.
 - **Not checked:** what a transform costs the cluster; transforms on a managed domain with the engine's role.
 
 ## 5. Tests
@@ -89,7 +89,7 @@ deletions stay unseen there too, and a date window with a `format` fails.
 - **Docker e2e** (`materialized_entities_check` in `doc_queries.py`): the three entities from the 200-flight fixture on a
   real OpenSearch, with expected values computed from the fixture. Ids, every computed property, conditions, hops between
   materialized entities and to raw flights, counts, and each row of the table in section 3 except the changed definition.
-- **Java:** `FlightSummariesSchemaTest` (the example's mapping), and a test in `VertexLabelResolutionTest` that records Q121.
+- **Java:** `FlightSummariesSchemaTest` (the example's mapping), and a test in `VertexLabelResolutionTest` that records Q129.
 - The embedded OpenSearch of the Java tests has no transform plugin, so only the Docker suite can run one.
 
 ## 6. Decisions for the owner
@@ -107,10 +107,10 @@ Nothing below is built. Each has a recommendation.
 4. **The API.** *Recommended: four admin calls* (build, refresh, status, drop) next to the index provider's routes, and
    nothing at registration: registering a mapping should never start work on the cluster.
 5. **Refresh.** *Recommended: on request first; a schedule later.* For deletions: a full rebuild into a new index and an
-   alias swap, which needs Q121. Until then, the stale entities of section 3 stay documented.
+   alias swap, which needs Q129. Until then, the stale entities of section 3 stay documented.
 6. **Does an answer say how old it is?** *Recommended: yes,* the time of the last run in the query's profile first.
 7. **Direct relationships** (`(Airport)-[:Route]->(Airport)`) need a new relationship kind. *Recommended: its own item,*
    shared with F38's edge indices.
 
 **Next slice, if 1 to 4 are accepted:** the definition block with its checks, and the four calls. Refresh by swap follows
-Q121.
+Q129.

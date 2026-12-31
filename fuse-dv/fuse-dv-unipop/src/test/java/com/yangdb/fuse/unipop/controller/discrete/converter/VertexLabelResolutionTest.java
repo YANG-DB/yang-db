@@ -94,7 +94,7 @@ public class VertexLabelResolutionTest {
         Assert.assertFalse(labels.schemaOf(null, "unknown").isPresent());
     }
 
-    /** KNOWN_ISSUES Q121: a hit names its concrete index, the mapping an alias or a pattern */
+    /** KNOWN_ISSUES Q129: a hit names its concrete index, the mapping an alias or a pattern */
     @Test
     public void testAnIndexMappedByAnAliasIsResolvedOnlyWhenItsTypeWasSearched() {
         GraphElementSchemaProvider schema = new GraphElementSchemaProvider.Impl(
