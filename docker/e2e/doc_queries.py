@@ -2261,6 +2261,49 @@ def hop_properties_check(fuse, os_url):
     return failed
 
 
+def id_filter_check(fuse, os_url):
+    """KNOWN_ISSUES Q90: every filter form on id finds the elements whose stored id matches, compared as text."""
+    print("\nFilters on id (Q90)")
+    def scan(index, query):
+        return http("POST", f"{os_url}/{index}/_search?size=10000", {"query": query})["hits"]["hits"]
+    horses = {h["_id"] for h in scan("horse", {"match_all": {}})}
+    # some of the sample's relationships name a person or a dragon it does not have
+    people, dragons = ({h["_id"] for h in scan(index, {"match_all": {}})} for index in ("person", "dragon"))
+    ends = [(h["_source"]["entityA"]["id"], h["_source"]["entityB"]["id"]) for h in scan("own", {"bool": {"filter": [
+        {"term": {"direction": "out"}}, {"term": {"entityA.type": "Person"}}, {"term": {"entityB.type": "Dragon"}}]}})]
+    owned = {d for p, d in ends if p in people and d in dragons}
+    forms = (("{} = '12'", lambda i: i == "12"), ("{} <> '12'", lambda i: i != "12"),
+             ("{} IN ['12', '30']", lambda i: i in ("12", "30")), ("NOT {} IN ['12', '30']", lambda i: i not in ("12", "30")),
+             ("{} < '2'", lambda i: i < "2"), ("{} <= '2'", lambda i: i <= "2"),
+             ("{} > '40'", lambda i: i > "40"), ("{} >= '40'", lambda i: i >= "40"),
+             ("{0} >= '12' AND {0} < '30'", lambda i: "12" <= i < "30"),
+             ("{0} < '12' OR {0} = '30'", lambda i: i < "12" or i == "30"),
+             ("{} STARTS WITH '1'", lambda i: i.startswith("1")), ("NOT {} STARTS WITH '1'", lambda i: not i.startswith("1")),
+             ("{} ENDS WITH '2'", lambda i: i.endswith("2")), ("{} CONTAINS '2'", lambda i: "2" in i))
+    failed = 0
+    def check(q, tag, want):
+        nonlocal failed
+        status, body = post_cypher(fuse, q, page_size=10000)
+        got = None
+        if status == 201:
+            page = body["data"]["cursorResourceInfos"][0]["pageResourceInfos"][0]["data"]
+            got = {str(e["id"]) for row in page.get("assignments") or [] for e in row["entities"] if e["eTag"] == [tag]}
+        ok = got == want and len(want) > 0
+        failed += not ok
+        print(f"  {'PASS' if ok else 'FAIL':5} {q}: {len(want)} ids" + ("" if ok else f", got {got and len(got)}, status {status}"))
+    for where, test in forms:
+        check(f"MATCH (h:Horse) WHERE {where.format('h.id')} RETURN h", "h", {i for i in horses if test(i)})
+    for where, test in forms[4:]:
+        check(f"MATCH (p:Person)-[o:Own]->(d:Dragon) WHERE {where.format('d.id')} RETURN *", "d", {d for d in owned if test(d)})
+    # a relationship's stored id field and document id differ, so the engine refuses the filter instead of guessing
+    q = "MATCH (p:Person)-[o:Own]->(d:Dragon) WHERE o.id STARTS WITH 'dragon' RETURN *"
+    status, body = post_cypher(fuse, q)
+    ok = status == 400 and "Unsupported filter on id" in json.dumps(body)
+    failed += not ok
+    print(f"  {'PASS' if ok else 'FAIL':5} {q}: refused" + ("" if ok else f", status {status}, {str(body)[:200]}"))
+    return failed
+
+
 def text_filter_check(fuse, os_url):
     """Text filters (string operators, full-text operators) alone and combined with hops, through Cypher and V1.
 
@@ -3870,6 +3913,7 @@ def main(argv=None):
     failed += mapping_golden_check(a.fuse, a.opensearch)
     failed += redundant_fields_check(a.opensearch)
     failed += hop_properties_check(a.fuse, a.opensearch)
+    failed += id_filter_check(a.fuse, a.opensearch)
     failed += text_filter_check(a.fuse, a.opensearch)
     failed += return_projection_check(a.fuse)
     failed += cypher_return_page_check(a.fuse)

@@ -23,8 +23,14 @@ package com.yangdb.fuse.unipop.controller.search.translation;
 import com.yangdb.fuse.model.GlobalConstants;
 import com.yangdb.fuse.unipop.controller.search.AggregationBuilder;
 import com.yangdb.fuse.unipop.controller.search.QueryBuilder;
+import org.apache.tinkerpop.gremlin.process.traversal.Compare;
 import org.apache.tinkerpop.gremlin.process.traversal.P;
+import org.apache.tinkerpop.gremlin.process.traversal.util.ConnectiveP;
 import org.apache.tinkerpop.gremlin.structure.Graph;
+import org.unipop.process.predicate.Text;
+
+import java.util.EnumSet;
+import java.util.Set;
 
 /**
  * Created by Roman on 18/05/2017.
@@ -48,7 +54,7 @@ public class HiddenQueryTranslator extends CompositeQueryTranslator {
 
         switch (plainKey) {
             case "id":
-                newKey = GlobalConstants._ID;
+                newKey = comparesWholeIds(predicate) ? GlobalConstants._ID : GlobalConstants.ID;
                 break;
 
             case "label":
@@ -61,5 +67,27 @@ public class HiddenQueryTranslator extends CompositeQueryTranslator {
 
         return super.translate(queryBuilder, aggregationBuilder, newKey, predicate);
     }
+    //endregion
+
+    //region Private Methods
+    /**
+     * KNOWN_ISSUES Q90: OpenSearch finds whole ids (=, IN, match) and existence on the document {@code _id}, but refuses
+     * range, prefix, wildcard, regular-expression and fuzzy queries there. Those search the {@code id} field, where the
+     * loaders store the same value.
+     */
+    private static boolean comparesWholeIds(P<?> predicate) {
+        if (predicate instanceof ConnectiveP) {
+            return ((ConnectiveP<?>) predicate).getPredicates().stream().allMatch(HiddenQueryTranslator::comparesWholeIds);
+        }
+        Object operator = predicate == null ? null : predicate.getBiPredicate();
+        return !(operator instanceof Text.TextPredicate && PARTIAL.contains(operator))
+                && !(operator instanceof Compare && operator != Compare.eq && operator != Compare.neq);
+    }
+    //endregion
+
+    //region Fields
+    private static final Set<Text.TextPredicate> PARTIAL = EnumSet.of(
+            Text.TextPredicate.PREFIX, Text.TextPredicate.UNPREFIX, Text.TextPredicate.LIKE, Text.TextPredicate.UNLIKE,
+            Text.TextPredicate.REGEXP, Text.TextPredicate.UNREGEXP, Text.TextPredicate.FUZZY, Text.TextPredicate.UNFUZZY);
     //endregion
 }
