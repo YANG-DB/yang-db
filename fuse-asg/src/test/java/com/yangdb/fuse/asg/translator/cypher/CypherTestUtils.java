@@ -32,8 +32,7 @@ class CypherTestUtils {
         translatorStrategies = Arrays.asList(
                 new NodePatternCypherTranslatorStrategy(new EqualityExpression()),
                 new StepPatternCypherTranslatorStrategy(
-                        new NodePatternCypherTranslatorStrategy(new EqualityExpression()),
-                        new EqualityExpression()
+                        new NodePatternCypherTranslatorStrategy(new EqualityExpression())
                 ));
 
         //expressions

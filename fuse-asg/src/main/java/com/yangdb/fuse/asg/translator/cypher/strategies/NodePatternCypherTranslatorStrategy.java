@@ -28,6 +28,7 @@ import com.yangdb.fuse.model.asgQuery.AsgQueryUtil;
 import com.yangdb.fuse.model.query.EBase;
 import com.yangdb.fuse.model.query.entity.ETyped;
 import com.yangdb.fuse.model.query.entity.EUntyped;
+import com.yangdb.fuse.model.resourceInfo.FuseError;
 import org.opencypher.v9_0.expressions.*;
 import org.opencypher.v9_0.util.InputPosition;
 import scala.Option;
@@ -88,14 +89,14 @@ public class NodePatternCypherTranslatorStrategy implements CypherElementTransla
 
                 final Option<Expression> properties = ((NodePattern) element).properties();
                 if (properties.nonEmpty()) {
-                    addProps(query, context, name, variable, properties);
+                    addProps(name, properties.get(), query, context);
                 }
             } else {
                 //todo validate same label on existing node
                 node = byTag.get();
                 final Option<Expression> properties = ((NodePattern) element).properties();
                 if (properties.nonEmpty()) {
-                    addProps(query, context, name, variable, properties);
+                    addProps(name, properties.get(), query, context);
                 }
 
             }
@@ -106,14 +107,20 @@ public class NodePatternCypherTranslatorStrategy implements CypherElementTransla
     }
 
     /**
-     * Each {@code {k: v}} entry of the pattern becomes {@code node.k = v}, translated exactly like the same equality in
-     * a WHERE clause: one EProp per entry on the node. An unnamed node is addressed by its generated tag.
+     * Each {@code {k: v}} entry of a node or a relationship of the pattern becomes {@code element.k = v}, translated
+     * exactly like the same equality in a WHERE clause: one property filter per entry. An unnamed element is addressed
+     * by its generated tag.
      */
-    protected void addProps(AsgQuery query, CypherStrategyContext context, String name, Option<LogicalVariable> variable, Option<Expression> properties) {
-        final LogicalVariable nodeVariable = variable.isEmpty() ? new Variable(name, InputPosition.NONE()) : variable.get();
-        Collection<Tuple2<PropertyKeyName, Expression>> items = asJavaCollectionConverter(((MapExpression) properties.get()).items()).asJavaCollection();
+    void addProps(String name, Expression properties, AsgQuery query, CypherStrategyContext context) {
+        if (!(properties instanceof MapExpression)) {
+            // Q119: the only other form the grammar has is a parameter, (p $props)
+            throw new FuseError.FuseErrorException("Unsupported Cypher pattern", new FuseError.Refusal("Unsupported Cypher pattern",
+                    "A parameter as the whole property map of '" + name + "' is not supported: write the properties in the "
+                            + "query, such as (p:Person {name: 'a'})"));
+        }
+        Collection<Tuple2<PropertyKeyName, Expression>> items = asJavaCollectionConverter(((MapExpression) properties).items()).asJavaCollection();
         for (Tuple2<PropertyKeyName, Expression> item : items) {
-            Property property = new Property(nodeVariable, item._1, InputPosition.NONE());
+            Property property = new Property(new Variable(name, InputPosition.NONE()), item._1, InputPosition.NONE());
             Equals equals = new Equals(property, item._2, InputPosition.NONE());
             equalityExpression.apply(Optional.empty(),
                     com.bpodgursky.jbool_expressions.Variable.of(CypherUtils.Wrapper.of(equals)), query, context);

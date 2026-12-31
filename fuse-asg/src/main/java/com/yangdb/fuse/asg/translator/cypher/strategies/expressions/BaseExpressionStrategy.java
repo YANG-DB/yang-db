@@ -39,7 +39,6 @@ import com.yangdb.fuse.model.query.properties.constraint.Constraint;
 
 import java.util.Collections;
 import java.util.Optional;
-import java.util.function.Supplier;
 
 public abstract class BaseExpressionStrategy implements ExpressionStrategies {
 
@@ -48,7 +47,7 @@ public abstract class BaseExpressionStrategy implements ExpressionStrategies {
      * to the relationship's. Fails when the variable isn't in the pattern, rather than dropping the filter (Q33).
      */
     protected void addFilter(Optional<Expression> parent, Expression expression, AsgQuery query, CypherStrategyContext context,
-                             String tag, String keyName, Supplier<Constraint> entityConstraint, Supplier<Constraint> relConstraint) {
+                             String tag, String keyName, Constraint constraint) {
         //first find the node element by its var name in the query
         Optional<AsgEBase<EBase>> byTag = AsgQueryUtil.getByTag(context.getScope(), tag);
         if (!byTag.isPresent())
@@ -73,7 +72,7 @@ public abstract class BaseExpressionStrategy implements ExpressionStrategies {
             }
 
             ((EPropGroup) AsgQueryUtil.nextAdjacentDescendant(quantAsg, EPropGroup.class).get().geteBase())
-                    .getProps().add(addPredicate(current, keyName, entityConstraint.get()));
+                    .getProps().add(addPredicate(current, keyName, constraint));
         }
 
         //when tag is of relation type
@@ -88,7 +87,7 @@ public abstract class BaseExpressionStrategy implements ExpressionStrategies {
 
             final int current = Math.max(byTag.get().getB().stream().mapToInt(p -> p.geteNum()).max().orElse(0), byTag.get().geteNum());
             ((RelPropGroup) AsgQueryUtil.bAdjacentDescendant(byTag.get(), RelPropGroup.class).get().geteBase())
-                    .getProps().add(addRelPredicate(current + 1, keyName, relConstraint.get()));
+                    .getProps().add(addRelPredicate(current + 1, keyName, constraint));
         }
     }
 

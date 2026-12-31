@@ -49,9 +49,13 @@ public class InExpression extends BaseEqualityExpression<In> {
     }
 
     @Override
-    protected org.opencypher.v9_0.expressions.Expression literal(org.opencypher.v9_0.expressions.Expression lhs, org.opencypher.v9_0.expressions.Expression rhs) {
-        return ListLiteral.class.isAssignableFrom(lhs.getClass()) ? ((ListLiteral) lhs) :
-                ListLiteral.class.isAssignableFrom(rhs.getClass()) ? ((ListLiteral) rhs) : null;
+    protected void checkValue(Expression expression, org.opencypher.v9_0.expressions.Expression value) {
+        if (!(value instanceof ListLiteral)) {
+            throw CypherUtils.unsupportedCondition(expression, "its right side " + text(value) + " is not a list written in "
+                    + "the query, as in p.name IN ['a', 'b']");
+        }
+        asJavaCollectionConverter(((ListLiteral) value).expressions()).asJavaCollection()
+                .forEach(item -> checkLiteral(expression, "the list item", item));
     }
 
     @Override

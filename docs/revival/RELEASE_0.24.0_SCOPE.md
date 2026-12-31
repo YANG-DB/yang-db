@@ -16,7 +16,7 @@ territory, or $3 (Sonnet). A size marked ~ is this draft's own guess. No item ne
 
 | Item | Plan | Status today | Units | Model | Cost | Depends on | Cloud |
 |---|--:|---|---|---|---|---|---|
-| **Q119** refuse `WHERE` values that aren't literals | 1 | open bug, silent | ~1 | Opus | $5-6 | drop here if it ships in 0.23.0 | no |
+| **Q119** refuse `WHERE` values that aren't literals | 1 | fixed 2026-12-30 | ~1 | Opus | $5-6 | drop here if it ships in 0.23.0 | no |
 | **Parameters** `$x` in `WHERE`, property maps, `IN`, `LIMIT` | 2 | only `knn()` reads them | ~2 | Opus | $10-12 | Q119 | no |
 | **F39** `RETURN` aliases, `DISTINCT`, then expressions | 4 | refused | 3 | Opus | $15-18 | design note; drop here if it ships in 0.23.0 | no |
 | **F34.4b** `ORDER BY`, `SKIP`, `LIMIT` on properties | 3 | refused without an aggregate | ~4 | Opus | $20-24 | F39 aliases | no |
@@ -60,7 +60,7 @@ Q41 (untyped relationships) on Dragons, and updates the Cypher tutorials and the
 ## Main risks
 
 - **New answers that are wrong without an error.** Ordering with missing values, a second `MATCH` rewritten as a comma, and `OPTIONAL MATCH` with `count` are the likely ones. Tests first, then an oracle.
-- **Queries that used to answer are refused** once Q119 is fixed. They gave wrong answers, but a client may notice: it needs a release note.
+- **Queries that used to answer are refused** now that Q119 is fixed. They gave wrong answers, but a client may notice: it needs a release note.
 - **Speed.** Ordering over hops reads every row. Budgets apply, and the answer must say when it is partial. Not measured.
 
 ## Questions for the owner

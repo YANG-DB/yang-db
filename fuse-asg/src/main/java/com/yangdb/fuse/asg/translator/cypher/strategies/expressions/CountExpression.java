@@ -33,6 +33,7 @@ import org.opencypher.v9_0.expressions.BinaryOperatorExpression;
 import org.opencypher.v9_0.expressions.Equals;
 import org.opencypher.v9_0.expressions.FunctionInvocation;
 import org.opencypher.v9_0.expressions.NotEquals;
+import org.opencypher.v9_0.expressions.NumberLiteral;
 import org.opencypher.v9_0.expressions.Variable;
 
 import java.util.Optional;
@@ -55,12 +56,21 @@ public class CountExpression extends BaseEqualityExpression<BinaryOperatorExpres
 
     @Override
     protected Optional<String> getKeyName(org.opencypher.v9_0.expressions.Expression prop) {
-        return Optional.of(((FunctionInvocation)prop.findAggregate().get()).name());
+        return Optional.of(((FunctionInvocation) prop).name());
     }
 
     @Override
     protected String getTagName(org.opencypher.v9_0.expressions.Expression prop) {
-        return ((Variable)prop.inputs().seq().last()._1).name();
+        return ((Variable) ((FunctionInvocation) prop).args().head()).name();
+    }
+
+    /** a number only: the value of a count filter is written into a script */
+    @Override
+    protected void checkValue(Expression expression, org.opencypher.v9_0.expressions.Expression value) {
+        super.checkValue(expression, value);
+        if (!(value instanceof NumberLiteral)) {
+            throw CypherUtils.unsupportedCondition(expression, "a count is compared with a number, not with " + text(value));
+        }
     }
 
     protected Constraint constraint(String operator, org.opencypher.v9_0.expressions.Expression literal) {
@@ -95,10 +105,12 @@ public class CountExpression extends BaseEqualityExpression<BinaryOperatorExpres
                 && isCount(cypher);
     }
 
-    /** true when the comparison is on a {@code count(...)} aggregate */
+    /** true when the left side of the comparison is {@code count(x)} of a variable */
     public static boolean isCount(org.opencypher.v9_0.expressions.Expression cypher) {
-        return !cypher.findAggregate().isEmpty()
-                && cypher.findAggregate().get() instanceof FunctionInvocation
-                && ((FunctionInvocation) cypher.findAggregate().get()).name().equalsIgnoreCase(COUNT);
+        org.opencypher.v9_0.expressions.Expression lhs = ((BinaryOperatorExpression) cypher).lhs();
+        return lhs instanceof FunctionInvocation
+                && ((FunctionInvocation) lhs).name().equalsIgnoreCase(COUNT)
+                && ((FunctionInvocation) lhs).args().size() == 1
+                && ((FunctionInvocation) lhs).args().head() instanceof Variable;
     }
 }

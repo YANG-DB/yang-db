@@ -196,6 +196,9 @@ architecture. How the modules work together, and the path of a query through the
 - `NOT` of a single condition is its negated filter: `NOT d.name CONTAINS 'rax'`, `NOT p.height > 180`,
   `NOT (a OR b)`. `NOT` of `=~`, of a label or of a count filter is refused, and so is any `WHERE` condition the
   translator can't express, such as an unknown function; before 0.13 they were dropped without an error (Q33).
+  A value in `WHERE` or in a property map must be a literal (`'a'`, `5`, `-5`, `true`, and a list of them after `IN`):
+  a parameter, another property, an expression or `null` is refused, and so is a `=~` pattern with any
+  regular-expression syntax but `.*`; up to 0.22.2 they were read as text without an error (Q119).
   Like `<>`, a negated filter also keeps the nodes that don't have the property.
 - A count filter (`WHERE count(r) > n`) counts all of the start node's relationships; row filters on the far end
   only restrict which neighbours are returned.

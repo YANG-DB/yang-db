@@ -22,7 +22,6 @@ package com.yangdb.fuse.asg.translator.cypher.strategies;
 
 
 
-import com.yangdb.fuse.asg.translator.cypher.strategies.expressions.EqualityExpression;
 import com.yangdb.fuse.model.asgQuery.AsgEBase;
 import com.yangdb.fuse.model.asgQuery.AsgQuery;
 import com.yangdb.fuse.model.asgQuery.AsgQueryUtil;
@@ -31,9 +30,7 @@ import com.yangdb.fuse.model.query.EBase;
 import com.yangdb.fuse.model.query.Rel;
 import com.yangdb.fuse.model.resourceInfo.FuseError;
 import org.opencypher.v9_0.expressions.*;
-import org.opencypher.v9_0.util.InputPosition;
 import scala.Option;
-import scala.Tuple2;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -48,10 +45,8 @@ import static scala.collection.JavaConverters.asJavaCollectionConverter;
 public class StepPatternCypherTranslatorStrategy implements CypherElementTranslatorStrategy<PatternElement> {
 
 
-    public StepPatternCypherTranslatorStrategy(NodePatternCypherTranslatorStrategy nodePattern, EqualityExpression equalityExpression) {
+    public StepPatternCypherTranslatorStrategy(NodePatternCypherTranslatorStrategy nodePattern) {
         this.nodePattern = nodePattern;
-        this.equalityExpression = equalityExpression;
-
     }
 
     @Override
@@ -164,26 +159,10 @@ public class StepPatternCypherTranslatorStrategy implements CypherElementTransla
 
         final Option<Expression> properties = element.properties();
         if (properties.nonEmpty()) {
-            addProps(variable.isEmpty() ? new Variable(name, InputPosition.NONE()) : variable.get(),
-                    (MapExpression) properties.get(), query, context);
+            nodePattern.addProps(name, properties.get(), query, context);
         }
 
         context.scope(rel);
-    }
-
-    /**
-     * Each {@code {k: v}} entry of the pattern becomes {@code rel.k = v}, translated exactly like the same equality in
-     * a WHERE clause: one RelProp per entry, in the relationship's RelPropGroup. An unnamed relationship is addressed
-     * by its generated tag.
-     */
-    private void addProps(LogicalVariable relVariable, MapExpression map, AsgQuery query, CypherStrategyContext context) {
-        Collection<Tuple2<PropertyKeyName, Expression>> items = asJavaCollectionConverter(map.items()).asJavaCollection();
-        for (Tuple2<PropertyKeyName, Expression> item : items) {
-            Property property = new Property(relVariable, item._1, InputPosition.NONE());
-            Equals equals = new Equals(property, item._2, InputPosition.NONE());
-            equalityExpression.apply(Optional.empty(),
-                    com.bpodgursky.jbool_expressions.Variable.of(CypherUtils.Wrapper.of(equals)), query, context);
-        }
     }
 
     private Rel.Direction resolve(SemanticDirection direction) {
@@ -195,6 +174,5 @@ public class StepPatternCypherTranslatorStrategy implements CypherElementTransla
     }
 
     private NodePatternCypherTranslatorStrategy nodePattern;
-    private final EqualityExpression equalityExpression;
 
 }

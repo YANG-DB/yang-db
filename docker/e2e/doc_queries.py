@@ -2581,7 +2581,14 @@ def text_filter_check(fuse, os_url):
               "MATCH (d:Dragon) WHERE text.match(d.name, 'rax') RETURN d",
               "MATCH (d:Dragon) WHERE NOT d:Dragon RETURN d",
               "MATCH (d:Dragon) WHERE search.matches(d.name, 'rax') RETURN d",
-              "MATCH (d:Dragon) WHERE search.fuzzy(d.name, 'rax', {fuzziness: 1}) RETURN d"):
+              "MATCH (d:Dragon) WHERE search.fuzzy(d.name, 'rax', {fuzziness: 1}) RETURN d",
+              # Q119: a value that isn't a literal used to be compared as text
+              "MATCH (d:Dragon) WHERE d.name <> $x RETURN d",
+              "MATCH (d:Dragon) WHERE NOT d.name IN $names RETURN d",
+              "MATCH (d:Dragon {name: toUpper('a')}) RETURN d",
+              "MATCH (p:Person)-[r:own]->(d:Dragon) WHERE r.startDate = $x RETURN d",
+              "MATCH (p:Person $x) RETURN p",
+              "MATCH (d:Dragon) WHERE d.name =~ '[A-T].*' RETURN d"):
         got = cypher(q)
         ok = "is not supported" in str(got.get("error"))
         failed += not ok

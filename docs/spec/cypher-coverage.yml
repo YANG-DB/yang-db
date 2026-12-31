@@ -39,7 +39,7 @@ rows:
     status: partial
     evidence: test:CypherWhereFormsTranslatorTest#testConditionsThatDoNotStartWithAPropertyAreRefused
     tck: "clauses/match-where"
-    note: "conditions on a property of a pattern variable, labels, count(...) and search.* joined with AND, OR and NOT; refused (F42): a pattern as a condition, ranges (1 < p.x < 5), type(r), id(n), a value on the left; a value that is not a literal is Q119"
+    note: "conditions on a property of a pattern variable, labels, count(...) and search.* joined with AND, OR and NOT; refused (F42): a pattern as a condition, ranges (1 < p.x < 5), type(r), id(n), a value on the left, a value that is not a literal"
   - id: return-vars
     feature: "RETURN whole variables, properties, *"
     group: clause
@@ -169,8 +169,8 @@ rows:
     feature: "node property map"
     group: pattern
     status: partial
-    evidence: test:CypherNodePropertiesTranslatorTest
-    note: "literals only; any other value is Q119"
+    evidence: test:CypherWhereFormsTranslatorTest#testPropertyMapTakesOnlyLiteralsQ119
+    note: "literals only; any other value (a parameter, a property, an expression, null) is refused"
   - id: pat-rel-directed
     feature: "directed relationship"
     group: pattern
@@ -193,8 +193,8 @@ rows:
     feature: "relationship property map"
     group: pattern
     status: partial
-    evidence: test:CypherRelationshipPropertiesTranslatorTest
-    note: "literals only; any other value is Q119"
+    evidence: test:CypherWhereFormsTranslatorTest#testPropertyMapTakesOnlyLiteralsQ119
+    note: "literals only; any other value (a parameter, a property, an expression, null) is refused"
   - id: pat-rel-typeunion
     feature: "relationship type union [:A|B]"
     group: pattern
@@ -267,37 +267,37 @@ rows:
     status: partial
     evidence: test:CypherMatchGreaterThanEqualWithWhereOrOpLabelTranslatorTest
     tck: "expressions/comparison"
-    note: "a property on the left and a literal on the right; a variable on the right is refused, any other value is read as text on a node and crashes on a relationship (Q119)"
+    note: "a property on the left and a literal on the right; any other value on the right is refused (Q119 fixed)"
   - id: op-in
     feature: "IN"
     group: operator
     status: partial
     evidence: test:CypherMatchHasLabelWithWhereOrOpLabelTranslatorTest
-    note: "a list of literals only; any other value is Q119"
+    note: "a list of literals only; any other list or item is refused"
   - id: op-starts
     feature: "STARTS WITH"
     group: operator
     status: partial
     evidence: test:CypherMatchHasLabelWithWhereOrOpLabelTranslatorTest
-    note: "literals only; any other value is Q119"
+    note: "literals only; any other value (a parameter, a property, an expression, null) is refused"
   - id: op-ends
     feature: "ENDS WITH"
     group: operator
     status: partial
     evidence: test:CypherMatchHasLabelWithWhereOrOpLabelTranslatorTest
-    note: "literals only; any other value is Q119"
+    note: "literals only; any other value (a parameter, a property, an expression, null) is refused"
   - id: op-contains
     feature: "CONTAINS"
     group: operator
     status: partial
     evidence: test:CypherMatchHasLabelWithWhereOrOpLabelTranslatorTest
-    note: "literals only; any other value is Q119"
+    note: "literals only; any other value (a parameter, a property, an expression, null) is refused"
   - id: op-regex
     feature: "=~ regular expression"
     group: operator
     status: partial
-    evidence: test:CypherWhereFormsTranslatorTest#testOnlyDotStarOfARegularExpressionIsUnderstood
-    note: "only .* is understood; other regular-expression syntax is accepted but compared as plain text (Q119); NOT of it is refused"
+    evidence: test:CypherWhereFormsTranslatorTest#testOnlyDotStarOfARegularExpressionIsAccepted
+    note: "only .* is accepted, and with several of them order and overlap are not checked on a node; other regular-expression syntax is refused, and so is NOT of it"
   - id: op-isnull
     feature: "IS NULL / IS NOT NULL"
     group: operator
@@ -308,9 +308,9 @@ rows:
   - id: op-arith
     feature: "arithmetic + - * / % ^"
     group: operator
-    status: wrong
-    evidence: test:CypherWhereFormsTranslatorTest#testValueThatIsNotALiteralIsReadAsTextQ119
-    note: "Q119: on the right of a WHERE comparison (p.x > 1 + 2) the expression is read as text; on the left, and in RETURN, it is refused (F39)"
+    status: refused
+    evidence: test:CypherWhereFormsTranslatorTest#testExpressionIsRefusedQ119
+    note: "F39 in RETURN, F42 on the left of a comparison in WHERE; on the right it is refused too (Q119 fixed)"
   - id: fn-count
     feature: "count() in WHERE on a relationship"
     group: function
@@ -360,24 +360,24 @@ rows:
   - id: fn-string
     feature: "string functions (toUpper, substring, ...)"
     group: function
-    status: wrong
-    evidence: test:CypherWhereFormsTranslatorTest#testValueThatIsNotALiteralIsReadAsTextQ119
+    status: refused
+    evidence: test:CypherWhereFormsTranslatorTest#testExpressionIsRefusedQ119
     tck: "expressions/string"
-    note: "Q119: on the right of a WHERE comparison (p.name = toUpper('a')) the call is read as text; on the left, and in RETURN, it is refused (F39)"
+    note: "in RETURN (F39) and in WHERE"
   - id: fn-math
     feature: "math functions (abs, round, ...)"
     group: function
-    status: wrong
-    evidence: test:CypherWhereFormsTranslatorTest#testValueThatIsNotALiteralIsReadAsTextQ119
+    status: refused
+    evidence: test:CypherWhereFormsTranslatorTest#testExpressionIsRefusedQ119
     tck: "expressions/mathematical"
-    note: "Q119: on the right of a WHERE comparison it is read as text; in RETURN it is refused (F39)"
+    note: "in RETURN (F39) and in WHERE"
   - id: fn-list
     feature: "list functions (size, head, range, ...)"
     group: function
-    status: wrong
-    evidence: test:CypherWhereFormsTranslatorTest#testValueThatIsNotALiteralIsReadAsTextQ119
+    status: refused
+    evidence: test:CypherWhereFormsTranslatorTest#testExpressionIsRefusedQ119
     tck: "expressions/list"
-    note: "Q119: on the right of a WHERE comparison it is read as text; in RETURN it is refused (F39)"
+    note: "in RETURN (F39) and in WHERE"
   - id: fn-element
     feature: "element functions (id, type, labels)"
     group: function
@@ -387,16 +387,16 @@ rows:
   - id: expr-case
     feature: "CASE expression"
     group: expression
-    status: wrong
-    evidence: test:CypherWhereFormsTranslatorTest#testValueThatIsNotALiteralIsReadAsTextQ119
+    status: refused
+    evidence: test:CypherWhereFormsTranslatorTest#testExpressionIsRefusedQ119
     tck: "expressions/conditional"
-    note: "Q119: on the right of a WHERE comparison it is read as text; in RETURN it is refused (F39)"
+    note: "in RETURN (F39) and in WHERE"
   - id: expr-param
     feature: "parameters ($x)"
     group: expression
-    status: wrong
-    evidence: test:CypherWhereFormsTranslatorTest#testParameterIsReadAsTextQ119
-    note: "Q119: in WHERE and in property maps of a node $x is read as text, and IN $list as an empty list, without an error; on a relationship it crashes; it works as the vector of knn(); in LIMIT, search.* and RETURN it is refused"
+    status: refused
+    evidence: test:CypherWhereFormsTranslatorTest#testParameterIsRefusedQ119
+    note: "in WHERE, property maps, LIMIT, search.* and RETURN (Q119 fixed: it used to be read as text); it works as the vector of knn()"
   - id: expr-listmap
     feature: "list and map literals, comprehensions"
     group: expression
