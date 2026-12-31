@@ -46,7 +46,7 @@ index provider's blocks, and for each entity a file with the transform, index an
 **The id.** `Event` needs one field that holds the id (`idField`). With one key, that is the key (`carrier`). With more,
 the pipeline joins them: `shift:{carrier}:{start}`. The id depends on the key only, so it survives refreshes and rebuilds.
 
-**Rules for the OpenSearch part.** The engine and the example follow all of them:
+**Rules for the OpenSearch part.** The engine follows all of them, the example all but the last:
 
 | Rule | Why |
 |---|---|
@@ -56,6 +56,7 @@ the pipeline joins them: `shift:{carrier}:{start}`. The id depends on the key on
 | Name one source index, not an alias or a pattern, to keep a first or last date | from the plugin's source (2.19 branch), not tried: it finds date fields by the index's own name, else it writes the date as a decimal |
 | Create the target index first, with its field types | dates are written as numbers, and an index made by the transform would guess the types |
 | Join string keys with a character none of them contains | `a:b` + `c` and `a` + `b:c` would be the same id |
+| With two or more text keys, set the document's `_id` in the pipeline too (the engine does; the example's keys have no `:`) | the transform's own `_id` is a hash of the keys joined by `:`, so those two would overwrite each other |
 
 ## 3. How it is built and refreshed
 
@@ -63,8 +64,7 @@ By the four calls of IndexProvider.md, or by `materialize.py build | refresh | d
 
 **A refresh deletes the transform and creates it again**, under the same name, instead of OpenSearch's `_start`. From the plugin's
 source (2.19 branch): a run that failed half-way records the last key it read, and `_start` goes on from there, so the
-entities before it would keep their old values under a "finished". The documents' ids depend on the transform's name and the
-key only, so they are still updated in place. The price is one small leftover record per run in OpenSearch's own
+entities before it would keep their old values under a "finished". The documents' ids depend on the key only, so they are still updated in place. The price is one small leftover record per run in OpenSearch's own
 `.opendistro-ism-config` index: the plugin doesn't delete a transform's run record with it.
 
 | Case | What happens |
@@ -77,8 +77,9 @@ key only, so they are still updated in place. The price is one small leftover re
 So **mixing raw and materialized types in one query can lose rows** between two runs, and nothing in the answer says so.
 A `Derived` entity (F21) has no such gap, but also no computed numbers. During a rebuild the entities are missing.
 
-**A run can't be broken off.** A transform's `_stop` lets the run under way go on to its end, and deleting the transform or the index
-then would leave a lock (30 minutes by default) and a bare index created by the run (2.19 source). So a drop waits for the end.
+**A run can't be broken off.** `_stop` doesn't end the run under way (2.19 source), and deleting the transform or the index
+then would leave a lock (30 minutes by default) and a bare index created by the run (2.19 source). So a drop is refused until the end. Don't
+`_stop` the engine's transforms by hand: the status is then `stopped`, and a drop can't know that a run is still under way.
 
 **Continuous transforms** (OpenSearch re-runs them and recomputes changed groups) are not used in this slice. From the
 plugin's source (index-management, 2.19 branch), not tried here: a run looks for *added or changed* documents, so

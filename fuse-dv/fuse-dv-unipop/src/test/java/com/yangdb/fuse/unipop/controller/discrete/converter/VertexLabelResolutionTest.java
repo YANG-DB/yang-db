@@ -144,6 +144,14 @@ public class VertexLabelResolutionTest {
     }
 
     @Test
+    public void testAnIndexTwoTypesNameIsNotGuessedThroughTheCluster() {
+        GraphElementSchemaProvider schema = new GraphElementSchemaProvider.Impl(
+                Arrays.asList(event("Span", "spans"), loader("Dragon", "spans")), Collections.emptyList());
+        VertexSchemaLabels labels = new VertexSchemaLabels(schema, Collections::singleton);
+        Assert.assertFalse(labels.schemaOf(null, "spans").isPresent());
+    }
+
+    @Test
     public void testAnIndexTwoTypesCoverIsNotGuessed() {
         GraphElementSchemaProvider schema = new GraphElementSchemaProvider.Impl(
                 Arrays.asList(event("Span", "spans-*"), event("Error", "errors")), Collections.emptyList());

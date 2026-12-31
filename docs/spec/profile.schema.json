@@ -26,7 +26,7 @@
     "materialized": { "type": "object", "required": ["entity", "index", "status"],
       "properties": { "entity": { "type": "string" }, "index": { "type": "string" },
         "status": { "enum": ["none", "running", "finished", "failed", "stopped", "unknown"] },
-        "lastRun": { "type": "string", "format": "date-time" }, "failure": { "type": "string" } } },
+        "lastRun": { "type": "string", "format": "date-time" } } },
     "ms": { "type": "number", "minimum": 0 },
     "requests": { "type": "object", "propertyNames": { "enum": ["search", "scroll", "clearScroll", "msearch", "count", "pit"] },
       "additionalProperties": { "type": "integer", "minimum": 0 } },

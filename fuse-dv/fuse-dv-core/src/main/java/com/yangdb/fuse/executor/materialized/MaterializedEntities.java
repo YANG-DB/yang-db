@@ -93,6 +93,7 @@ public class MaterializedEntities {
         if (mappingOf(definition.getIndex()).isPresent()) {
             throw conflict("the index " + definition.getIndex() + " exists already: drop the entity first, or give \"index\" a new name");
         }
+        refuseWhileRunning(definition); // of an index that was deleted by hand
         JsonNode source = check(ontology, definition);
         boolean aliased = !definition.getReadAs().equals(definition.getIndex()) && !mappingOf(definition.getReadAs()).isPresent();
         call("PUT", "/" + definition.getIndex(), index(ontology, definition, source, aliased));
@@ -131,7 +132,6 @@ public class MaterializedEntities {
             throw conflict("the types of the source's fields have changed" + rebuild);
         }
         call("PUT", PIPELINES + id(definition), pipeline(definition, source));
-        delete(TRANSFORMS + id(definition));
         startTransform(definition, source);
         return status(definition, MaterializedStatus.RUNNING);
     }
@@ -197,7 +197,9 @@ public class MaterializedEntities {
     /** what decides the entities' content: a change of it needs a new build */
     private static ObjectNode asWritten(MaterializedDefinition definition) {
         ObjectNode written = JSON.createObjectNode().put("idField", definition.getIdField());
-        written.set(MaterializedDefinition.MATERIALIZED, JSON.valueToTree(definition.getBlock()));
+        ObjectNode block = JSON.valueToTree(definition.getBlock());
+        block.remove("index"); // where it is, not what it is
+        written.set(MaterializedDefinition.MATERIALIZED, block);
         return written;
     }
 
@@ -336,6 +338,7 @@ public class MaterializedEntities {
     }
 
     private void startTransform(MaterializedDefinition definition, JsonNode source) {
+        delete(TRANSFORMS + id(definition));
         ObjectNode body = JSON.createObjectNode();
         ObjectNode transform = body.with("transform")
                 .put("description", "YANG-DB: the materialized entity " + definition.getEntity())
@@ -411,6 +414,8 @@ public class MaterializedEntities {
                 parts.add(part[0] != null ? quoted(part[0]) : "ctx." + part[1]);
             }
             script.append("ctx.").append(definition.getIdField()).append(" = ").append(String.join(" + ", parts)).append("; ");
+            // the transform's own document id is a hash of the keys joined by ':', the same for "a:b", "c" and "a", "b:c"
+            script.append("ctx._id = ctx.").append(definition.getIdField()).append("; ");
         }
         script.append("ctx.remove('_doc_count');");
         ObjectNode pipeline = JSON.createObjectNode().put("description", "YANG-DB: the materialized entity " + definition.getEntity());

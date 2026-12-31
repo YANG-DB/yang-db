@@ -63,7 +63,7 @@ the same tags, and the same relationship ends). It also checks these on the samp
 queries them next to the flights (ontology `FlightSummaries`): `Carrier` and `Route` with their number of flights and
 average price, and `Shift`, a carrier's flights in one 6-hour window. The script runs the transforms. The engine can do it
 instead, from the `materialized` blocks in `FlightSummaries-indexProvider.json`
-([how](../../docs/info/components/IndexProvider.md#materialized-entities)): then don't run the script's `build`.
+([how](../../docs/info/components/IndexProvider.md#materialized-entities)): then run `materialize.py register`, not `build`.
 
 ```
 python3 materialized/materialize.py            # build the indices and register the graph (takes up to a few minutes)

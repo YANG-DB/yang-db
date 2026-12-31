@@ -84,7 +84,7 @@ public final class VertexSchemaLabels {
         GraphVertexSchema schema = type == null ? null : byType.get(type.toString());
         if (schema == null && index != null) {
             schema = byIndex.get(index);
-            if (schema == null) {
+            if (schema == null && !schemasPerIndex.containsKey(index)) {
                 return behind.computeIfAbsent(index, this::mappedByPatternOrAlias);
             }
         }

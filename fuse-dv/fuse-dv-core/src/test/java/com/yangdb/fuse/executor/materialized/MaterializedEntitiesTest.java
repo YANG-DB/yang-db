@@ -75,6 +75,7 @@ public class MaterializedEntitiesTest {
     private final List<JsonNode> searches = new CopyOnWriteArrayList<>();
     private String hits = "";
     private String failing;
+    private String answerLost;
     private String explain = "null";
     private IndexProvider provider;
     private HttpServer server;
@@ -133,13 +134,13 @@ public class MaterializedEntitiesTest {
             String id = at.split("/")[3];
             return "200 {\"" + id + "\":" + explain + "}";
         }
-        if (at.endsWith("/_stop")) {
-            return "200 {\"acknowledged\":true}";
+        if (method.equals("PUT") && at.contains("/_transform/") && stored.containsKey(at)) {
+            return "409 {\"error\":{\"reason\":\"version conflict, document already exists\"}}";
         }
         switch (method) {
             case "PUT":
                 stored.put(at, JSON.readTree(body));
-                return "200 {}";
+                return at.equals(answerLost) ? "504 {}" : "200 {}";
             case "DELETE":
                 return stored.remove(at) == null ? "404 {}" : "200 {}";
             default:
@@ -371,7 +372,7 @@ public class MaterializedEntitiesTest {
         ended("finished", 1L, null);
         register(SHIFT.replace("6h", "1h"));
         assertError(FuseError.Conflict.class, "its definition has changed", () -> entities.refresh("Shifts", "Shift"));
-        register(SHIFT);
+        register("\"index\":\"shifts\"," + SHIFT);
         hits = "{\"_id\":\"f8\"}";
         assertError(FuseError.Refusal.class, "document f8", () -> entities.refresh("Shifts", "Shift"));
     }
@@ -403,11 +404,26 @@ public class MaterializedEntitiesTest {
     }
 
     @Test
-    public void testABuildWhoseLastCallTimedOutHereDeletesTheTransformToo() {
-        failing = "PUT " + TRANSFORM;
-        assertError(FuseError.class, "403", () -> entities.build("Shifts", "Shift"));
-        Assert.assertTrue(calls.toString(), calls.indexOf("DELETE " + TRANSFORM + "?force=true") < calls.indexOf("DELETE /shifts")
-                && calls.contains("DELETE " + TRANSFORM + "?force=true"));
+    public void testABuildWhoseLastAnswerIsLostDeletesTheTransformItMade() {
+        answerLost = TRANSFORM;
+        assertError(FuseError.class, "504", () -> entities.build("Shifts", "Shift"));
+        Assert.assertEquals(Set.of("/flights"), stored.keySet());
+    }
+
+    @Test
+    public void testABuildAfterTheIndexWasDeletedByHandReplacesTheTransform() {
+        built();
+        stored.remove("/shifts");
+        Assert.assertEquals(MaterializedStatus.RUNNING, entities.build("Shifts", "Shift").getStatus());
+        stored.remove("/shifts");
+        assertError(FuseError.Conflict.class, "a run is under way", () -> entities.build("Shifts", "Shift"));
+    }
+
+    /** a transform's document id joins the keys by ':', whatever the template's separator is */
+    @Test
+    public void testTheDocumentIdIsTheEntitysId() {
+        entities.build("Shifts", "Shift");
+        Assert.assertTrue(script(), script().contains("ctx._id = ctx.shiftId; "));
     }
 
     @Test

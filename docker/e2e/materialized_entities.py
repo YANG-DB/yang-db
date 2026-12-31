@@ -164,7 +164,10 @@ def pairs_check(fuse, os_url):
         check("a refresh adds the new pair", set(got) == set(want) | {"pair:x:3"}, got)
         want["pair:x:3"] = (1, None, None, None)
 
-        # a rebuild next to the index that is read, then the alias swap
+        # a rebuild next to the index that is read, then the alias swap. With another separator ':' may be in a key, and the
+        # transform's own document ids for these two are the same
+        store(5, {"a": "p:1", "b": "2"})
+        store(6, {"a": "p", "b": "1:2"})
         http("DELETE", f"{os_url}/{SOURCE}/_doc/3?refresh=true")  # the only event of pair:y:1
         register("f51_3_pairs_2", "*")
         status, body = call("POST", f"{pair}/refresh")
@@ -185,7 +188,7 @@ def pairs_check(fuse, os_url):
         http("POST", f"{os_url}/_aliases", {"actions": [{"remove": {"index": "f51_3_pairs_1", "alias": READ_AS}}, {"add": {"index": "f51_3_pairs_2", "alias": READ_AS}}]})
         got = found("MATCH (n) RETURN *")
         check("after the swap: the new ids, and the entity whose events are gone is gone", not isinstance(got, str)
-              and {i for i, p in got.items() if p["type"] == "Pair"} == {"pair:x*1", "pair:x*2", "pair:x*3"}, got)
+              and {i for i, p in got.items() if p["type"] == "Pair"} == {"pair:x*1", "pair:x*2", "pair:x*3", "pair:p:1*2", "pair:p*1:2"}, got)
         after = profile()
         check("... and the profile follows", after["Pair"]["index"] == "f51_3_pairs_2" and after["Pair"]["lastRun"] > before["Pair"]["lastRun"], after)
 

@@ -467,7 +467,7 @@ The block goes on the `Event` entity whose index the engine should build (ROADMA
 | `index` | optional: the index to build, when it is not the name in `props` ([a rebuild without a gap](#a-rebuild-without-a-gap)) |
 | `query` | optional: which documents take part, with the clauses a [`Filter` entity](#filter-entities-since-0190) may use |
 | `key` | the fields that make one entity, and the property each becomes: a `keyword`, a whole number, or a `date` with an `interval` (`ms`, `s`, `m`, `h`, `d`; fixed windows in UTC). Documents without one of them are left out |
-| `idTemplate` | the id, written to `idField`. It names every key once, with the same single character between any two. Not needed for one `keyword` key named as the `idField` |
+| `idTemplate` | the id, written to `idField`. It names every key once, with the same single character between any two. Not needed for one `keyword` key named as the `idField`. Also the document's `_id`, so keep it under 512 bytes |
 | `values` | the numbers: `count` (no `field`), `sum`, `avg`, `min`, `max`. `min` and `max` also take a `date`. A property is absent where no document has a value (a `sum` is then 0). A whole number above 2^53 is rounded: transforms compute in decimals |
 
 The entity has no `fields`: the names in the block are the property names. A provider that breaks these rules is refused when
@@ -481,7 +481,7 @@ engine's configuration (off by default: 403). The engine's role needs [more perm
 | `POST` | builds: creates the index, an ingest pipeline and a transform, and starts one run (202). Refused when the index exists (409) |
 | `POST .../refresh` | runs it again (202). Refused before a build, during a run, and when the block, or the type of a source field, has changed since the build (409) |
 | `GET` | the status: `none`, `running`, `finished` with `lastRun`, `failed` with `failure`, `stopped` or `unknown` |
-| `DELETE` | drops the transform, the index and the pipeline. Refused during a run (409): OpenSearch can't break one off |
+| `DELETE` | drops the transform, the index and the pipeline. Refused during a run (409): OpenSearch can't break one off safely. A run cut short by a lost node can stay `running` for 30 minutes or more; if it never ends, delete the transform `yangdb-<index>` in OpenSearch with `?force=true` |
 
 ```bash
 curl -X POST http://localhost:8888/fuse/catalog/indexProvider/FlightSummaries/materialized/Shift
@@ -497,12 +497,13 @@ default is 1 second).
 
 ### How old the answers are
 
-- **Answers are as old as the last run,** and there is no schedule yet: call `refresh`. With `profile=true` a query's
+- **Answers are as old as the last run,** and what was written to the source while it ran may be missing: `lastRun` is its end.
+  There is no schedule yet: call `refresh`. With `profile=true` a query's
   [profile](../profile.md) has the last run of each of the ontology's materialized entities.
 - **A refresh adds and updates entities, and never deletes one.** An entity whose documents are gone stays until a rebuild.
 - **A document whose entity isn't built yet** has no relationship to it, so a pattern over that relationship leaves it out.
 - **During a run** a query can see some entities updated and others not. The status and the profile have no
-  `lastRun` then, nor after a failed run: only a finished run gives the entities one age.
+  `lastRun` then, nor after a failed run: some entities may be newer than others.
 - **An index another program built**, such as the example's `materialize.py`, has the status `none` in the profile.
 
 ### A rebuild without a gap
