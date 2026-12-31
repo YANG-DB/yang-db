@@ -3,6 +3,7 @@
 Status: **draft, 2026-12-30, for the owner to approve. Nothing here is decided, built or started; no date and no budget is set.**
 **The version number is a default the owner can change:** 0.23.0 keeps [business entities and bug fixes](RELEASE_0.23.0_SCOPE.md), and this
 is the next release after it. Details of every item: [CYPHER_GAPS_PLAN](CYPHER_GAPS_PLAN.md).
+**SPARQL (F45) is not in this release:** the owner decided on 2026-12-31 that it gets its own, [0.25.0](RELEASE_0.25.0_SCOPE.md).
 
 ## Goal
 
