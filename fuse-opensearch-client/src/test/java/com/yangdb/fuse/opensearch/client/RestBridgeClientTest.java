@@ -438,7 +438,7 @@ public class RestBridgeClientTest {
         assertNotNull(response.getState().getMetadata().index("person"));
         assertEquals("keyword", ((java.util.Map<?, ?>) ((java.util.Map<?, ?>) response.getState().getMetadata()
                 .index("person").mapping().sourceAsMap().get("properties")).get("name")).get("type"));
-        assertTrue(RestBridgeClient.supportedActions().contains(ClusterStateAction.INSTANCE));
+        assertTrue(RestBridgeClient.supportedActions().contains(ClusterStateAction.INSTANCE, RestCallAction.INSTANCE));
     }
     //endregion
 
@@ -475,7 +475,7 @@ public class RestBridgeClientTest {
                 GetSettingsAction.INSTANCE, UpdateSettingsAction.INSTANCE, ForceMergeAction.INSTANCE,
                 PutMappingAction.INSTANCE, GetMappingsAction.INSTANCE,
                 PutIndexTemplateAction.INSTANCE, GetIndexTemplatesAction.INSTANCE, DeleteIndexTemplateAction.INSTANCE,
-                ClusterStateAction.INSTANCE)), RestBridgeClient.supportedActions());
+                ClusterStateAction.INSTANCE, RestCallAction.INSTANCE)), RestBridgeClient.supportedActions());
     }
 
     @Test

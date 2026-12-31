@@ -100,8 +100,9 @@ public class MaterializedEntities {
             call("PUT", PIPELINES + id(definition), pipeline(definition, source));
             startTransform(definition, source);
         } catch (RuntimeException e) {
-            // so that the next build isn't refused for the index of this one
-            for (String created : Arrays.asList(PIPELINES + id(definition), "/" + definition.getIndex())) {
+            // so that the next build isn't refused for the index of this one. The transform too: its call may have timed out
+            // here and succeeded there
+            for (String created : Arrays.asList(TRANSFORMS + id(definition) + "?force=true", PIPELINES + id(definition), "/" + definition.getIndex())) {
                 try {
                     delete(created);
                 } catch (RuntimeException left) {
@@ -120,36 +121,35 @@ public class MaterializedEntities {
     public MaterializedStatus refresh(String ontology, String entity) {
         MaterializedDefinition definition = definition(ontology, entity);
         JsonNode built = builtFrom(ontology, definition).orElseThrow(() -> conflict("it is not built: build it first"));
-        if (!built.path("definition").equals(asWritten(ontology, definition))) {
-            throw conflict("its definition has changed since the index " + definition.getIndex()
-                    + " was built: drop it and build it again, or give \"index\" a new name and build that");
+        String rebuild = " since the index " + definition.getIndex() + " was built: drop it and build it again, or give \"index\" a new name and build that";
+        if (!built.at("/_meta/yangdb/definition").equals(asWritten(definition))) {
+            throw conflict("its definition has changed" + rebuild);
         }
         refuseWhileRunning(definition);
         JsonNode source = check(ontology, definition);
+        if (!built.path("properties").equals(index(ontology, definition, source, false).at("/mappings/properties"))) {
+            throw conflict("the types of the source's fields have changed" + rebuild);
+        }
+        call("PUT", PIPELINES + id(definition), pipeline(definition, source));
         delete(TRANSFORMS + id(definition));
         startTransform(definition, source);
         return status(definition, MaterializedStatus.RUNNING);
     }
 
     public MaterializedStatus status(String ontology, String entity) {
-        return read(definition(ontology, entity));
+        MaterializedDefinition definition = definition(ontology, entity);
+        return builtFrom(ontology, definition).isPresent() ? read(entity, definition.getIndex()) : status(definition, MaterializedStatus.NONE);
     }
 
     /**
-     * deletes the transform, the index and the pipeline
-     *
-     * @param force also while the transform runs
+     * deletes the transform, the index and the pipeline. Not during a run, which OpenSearch can't break off: it would
+     * create the index again, and hold the transform's lock against the next build.
      */
-    public MaterializedStatus drop(String ontology, String entity, boolean force) {
+    public MaterializedStatus drop(String ontology, String entity) {
         MaterializedDefinition definition = definition(ontology, entity);
         builtFrom(ontology, definition);
-        if (force) {
-            // a run that goes on after its index is deleted would create the index again
-            answer("POST", TRANSFORMS + id(definition) + "/_stop", null);
-        } else {
-            refuseWhileRunning(definition);
-        }
-        delete(TRANSFORMS + id(definition) + (force ? "?force=true" : ""));
+        refuseWhileRunning(definition);
+        delete(TRANSFORMS + id(definition));
         delete("/" + definition.getIndex());
         delete(PIPELINES + id(definition));
         return status(definition, MaterializedStatus.NONE);
@@ -174,8 +174,9 @@ public class MaterializedEntities {
                 Iterator<String> indices = mappingOf(definition.getReadAs()).map(JsonNode::fieldNames)
                         .orElseThrow(() -> new IllegalStateException("no index " + definition.getReadAs()));
                 while (indices.hasNext()) {
-                    String index = indices.next();
-                    read.add(explain(definition.getEntity(), index));
+                    MaterializedStatus status = read(definition.getEntity(), indices.next());
+                    // without the failure: a profile's reader need not be an admin
+                    read.add(new MaterializedStatus(status.getEntity(), status.getIndex(), status.getStatus(), status.getLastRun(), null));
                 }
             } catch (RuntimeException e) {
                 logger.warn("the last run of {} {} is not known: {}", ontology, definition.getEntity(), message(e));
@@ -193,16 +194,10 @@ public class MaterializedEntities {
                 .orElseThrow(() -> notFound("the index provider of " + ontology + " has no materialized entity " + entity));
     }
 
-    private Entity entity(String ontology, MaterializedDefinition definition) {
-        return providers.get(ontology).flatMap(provider -> provider.getEntity(definition.getEntity()))
-                .orElseThrow(() -> notFound("no index provider is registered for " + ontology));
-    }
-
     /** what decides the entities' content: a change of it needs a new build */
-    private ObjectNode asWritten(String ontology, MaterializedDefinition definition) {
+    private static ObjectNode asWritten(MaterializedDefinition definition) {
         ObjectNode written = JSON.createObjectNode().put("idField", definition.getIdField());
-        written.set(MaterializedDefinition.MATERIALIZED,
-                JSON.valueToTree(entity(ontology, definition).getAdditionalProperties().get(MaterializedDefinition.MATERIALIZED)));
+        written.set(MaterializedDefinition.MATERIALIZED, JSON.valueToTree(definition.getBlock()));
         return written;
     }
 
@@ -305,12 +300,12 @@ public class MaterializedEntities {
         return "yangdb-" + index;
     }
 
-    private ObjectNode index(String ontology, MaterializedDefinition definition, JsonNode source, boolean aliased) {
+    private static ObjectNode index(String ontology, MaterializedDefinition definition, JsonNode source, boolean aliased) {
         ObjectNode index = JSON.createObjectNode();
         index.with("settings").put("index.default_pipeline", id(definition));
         ObjectNode mapping = index.with("mappings").put("dynamic", false);
         mapping.with("_meta").with("yangdb").put("ontology", ontology).put("entity", definition.getEntity())
-                .set("definition", asWritten(ontology, definition));
+                .set("definition", asWritten(definition));
         ObjectNode fields = mapping.with("properties");
         fields.with(definition.getIdField()).put("type", "keyword");
         for (MaterializedDefinition.Key key : definition.getKeys()) {
@@ -430,15 +425,15 @@ public class MaterializedEntities {
     //endregion
 
     //region The cluster
-    private MaterializedStatus read(MaterializedDefinition definition) {
-        RestCallAction.Answer transform = answer("GET", TRANSFORMS + id(definition), null);
+    private MaterializedStatus read(String entity, String index) {
+        RestCallAction.Answer transform = answer("GET", TRANSFORMS + id(index), null);
         if (isMissing(transform)) {
-            return status(definition, MaterializedStatus.NONE);
+            return new MaterializedStatus(entity, index, MaterializedStatus.NONE, null, null);
         }
         // a run's end is recorded first, then the transform is disabled: enabled means that a run is due or under way,
         // also when _explain still tells of the one before
-        return ok(transform, "GET", TRANSFORMS + id(definition)).path("transform").path("enabled").asBoolean()
-                ? status(definition, MaterializedStatus.RUNNING) : explain(definition.getEntity(), definition.getIndex());
+        return ok(transform, "GET", TRANSFORMS + id(index)).path("transform").path("enabled").asBoolean()
+                ? new MaterializedStatus(entity, index, MaterializedStatus.RUNNING, null, null) : explain(entity, index);
     }
 
     /** the last run of the index's transform, as OpenSearch recorded it */
@@ -466,21 +461,21 @@ public class MaterializedEntities {
     }
 
     private void refuseWhileRunning(MaterializedDefinition definition) {
-        if (MaterializedStatus.RUNNING.equals(read(definition).getStatus())) {
+        if (MaterializedStatus.RUNNING.equals(read(definition.getEntity(), definition.getIndex()).getStatus())) {
             throw conflict("a run is under way: wait until its status is finished or failed");
         }
     }
 
     /**
-     * what the entity's index was built from, or empty when there is no such index
+     * the mapping of the entity's index, which says what it was built from, or empty when there is no such index
      *
      * @throws FuseError.FuseErrorException when the index is not this entity's: it is never written or deleted
      */
     private Optional<JsonNode> builtFrom(String ontology, MaterializedDefinition definition) {
         Optional<JsonNode> built = mappingOf(definition.getIndex())
-                .map(found -> found.path(definition.getIndex()).path("mappings").path("_meta").path("yangdb"));
-        if (built.isPresent() && !(ontology.equals(built.get().path("ontology").asText())
-                && definition.getEntity().equals(built.get().path("entity").asText()))) {
+                .map(found -> found.path(definition.getIndex()).path("mappings"));
+        if (built.isPresent() && !(ontology.equals(built.get().at("/_meta/yangdb/ontology").asText())
+                && definition.getEntity().equals(built.get().at("/_meta/yangdb/entity").asText()))) {
             throw conflict("the index " + definition.getIndex() + " was not built for this entity, so it is left alone");
         }
         return built;

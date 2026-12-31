@@ -77,6 +77,9 @@ key only, so they are still updated in place. The price is one small leftover re
 So **mixing raw and materialized types in one query can lose rows** between two runs, and nothing in the answer says so.
 A `Derived` entity (F21) has no such gap, but also no computed numbers. During a rebuild the entities are missing.
 
+**A run can't be broken off.** A transform's `_stop` lets the run under way go on to its end, and deleting the transform or the index
+then would leave a lock (30 minutes by default) and a bare index created by the run (2.19 source). So a drop waits for the end.
+
 **Continuous transforms** (OpenSearch re-runs them and recomputes changed groups) are not used in this slice. From the
 plugin's source (index-management, 2.19 branch), not tried here: a run looks for *added or changed* documents, so
 deletions stay unseen there too, and a date window with a `format` fails.

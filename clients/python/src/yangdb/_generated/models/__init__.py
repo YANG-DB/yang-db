@@ -475,6 +475,9 @@ from .get_materialized_entity_response_403_type_1_error import GetMaterializedEn
 from .get_materialized_entity_response_404_type_1 import GetMaterializedEntityResponse404Type1
 from .get_materialized_entity_response_404_type_1_data_type_1 import GetMaterializedEntityResponse404Type1DataType1
 from .get_materialized_entity_response_404_type_1_error import GetMaterializedEntityResponse404Type1Error
+from .get_materialized_entity_response_409_type_1 import GetMaterializedEntityResponse409Type1
+from .get_materialized_entity_response_409_type_1_data_type_1 import GetMaterializedEntityResponse409Type1DataType1
+from .get_materialized_entity_response_409_type_1_error import GetMaterializedEntityResponse409Type1Error
 from .get_materialized_entity_response_500_type_1 import GetMaterializedEntityResponse500Type1
 from .get_materialized_entity_response_500_type_1_data_type_1 import GetMaterializedEntityResponse500Type1DataType1
 from .get_materialized_entity_response_500_type_1_error import GetMaterializedEntityResponse500Type1Error
@@ -1631,6 +1634,9 @@ __all__ = (
     "GetMaterializedEntityResponse404Type1",
     "GetMaterializedEntityResponse404Type1DataType1",
     "GetMaterializedEntityResponse404Type1Error",
+    "GetMaterializedEntityResponse409Type1",
+    "GetMaterializedEntityResponse409Type1DataType1",
+    "GetMaterializedEntityResponse409Type1Error",
     "GetMaterializedEntityResponse500Type1",
     "GetMaterializedEntityResponse500Type1DataType1",
     "GetMaterializedEntityResponse500Type1Error",

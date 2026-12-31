@@ -358,7 +358,7 @@ public class MaterializedEntitiesTest {
     public void testARefreshRunsTheTransformAnewAndKeepsTheIndex() {
         built();
         Assert.assertEquals(MaterializedStatus.RUNNING, entities.refresh("Shifts", "Shift").getStatus());
-        Assert.assertEquals(List.of("DELETE " + TRANSFORM, "PUT " + TRANSFORM),
+        Assert.assertEquals(List.of("PUT " + PIPELINE, "DELETE " + TRANSFORM, "PUT " + TRANSFORM),
                 calls.stream().filter(call -> !call.startsWith("GET") && !call.startsWith("POST")).collect(Collectors.toList()));
         Assert.assertTrue(stored.get(TRANSFORM).at("/transform/enabled").asBoolean());
     }
@@ -379,19 +379,42 @@ public class MaterializedEntitiesTest {
     @Test
     public void testADropDeletesWhatTheBuildCreatedAndCanBeRepeated() {
         built();
-        Assert.assertEquals(MaterializedStatus.NONE, entities.drop("Shifts", "Shift", false).getStatus());
+        Assert.assertEquals(MaterializedStatus.NONE, entities.drop("Shifts", "Shift").getStatus());
         Assert.assertEquals(Set.of("/flights"), stored.keySet());
-        entities.drop("Shifts", "Shift", false);
+        entities.drop("Shifts", "Shift");
     }
 
     @Test
-    public void testADropWhileRunningNeedsForceAndStopsTheRunFirst() {
+    public void testADropWaitsForTheRunToEnd() {
         entities.build("Shifts", "Shift");
-        assertError(FuseError.Conflict.class, "a run is under way", () -> entities.drop("Shifts", "Shift", false));
-        calls.clear();
-        entities.drop("Shifts", "Shift", true);
-        Assert.assertEquals(List.of("POST " + TRANSFORM + "/_stop", "DELETE " + TRANSFORM + "?force=true", "DELETE /shifts", "DELETE " + PIPELINE),
-                calls.stream().filter(call -> !call.startsWith("GET")).collect(Collectors.toList()));
+        assertError(FuseError.Conflict.class, "a run is under way", () -> entities.drop("Shifts", "Shift"));
+        Assert.assertTrue(stored.containsKey("/shifts"));
+        ended("failed", 1L, "why");
+        entities.drop("Shifts", "Shift");
+        Assert.assertFalse(stored.containsKey("/shifts"));
+    }
+
+    @Test
+    public void testARefreshIsRefusedWhenAFieldOfTheSourceHasAnotherType() throws Exception {
+        built();
+        stored.put("/flights", JSON.readTree("{\"mappings\":" + FLIGHTS.replace("integer", "float") + "}"));
+        assertError(FuseError.Conflict.class, "types of the source's fields have changed", () -> entities.refresh("Shifts", "Shift"));
+        Assert.assertTrue("the entity stays as it was", stored.containsKey(TRANSFORM));
+    }
+
+    @Test
+    public void testABuildWhoseLastCallTimedOutHereDeletesTheTransformToo() {
+        failing = "PUT " + TRANSFORM;
+        assertError(FuseError.class, "403", () -> entities.build("Shifts", "Shift"));
+        Assert.assertTrue(calls.toString(), calls.indexOf("DELETE " + TRANSFORM + "?force=true") < calls.indexOf("DELETE /shifts")
+                && calls.contains("DELETE " + TRANSFORM + "?force=true"));
+    }
+
+    @Test
+    public void testAnIndexDeletedByHandIsNotReportedAsFinished() {
+        built();
+        stored.remove("/shifts");
+        Assert.assertEquals(MaterializedStatus.NONE, entities.status("Shifts", "Shift").getStatus());
     }
 
     /** an index of the same name that someone else made, or that another entity's build made */
@@ -401,7 +424,7 @@ public class MaterializedEntitiesTest {
                 "{\"mappings\":{\"_meta\":{\"yangdb\":{\"ontology\":\"Other\",\"entity\":\"Shift\"}}}}"};
         for (String other : others) {
             stored.put("/shifts", JSON.readTree(other));
-            assertError(FuseError.Conflict.class, "was not built for this entity", () -> entities.drop("Shifts", "Shift", true));
+            assertError(FuseError.Conflict.class, "was not built for this entity", () -> entities.drop("Shifts", "Shift"));
             assertError(FuseError.Conflict.class, "was not built for this entity", () -> entities.refresh("Shifts", "Shift"));
         }
         Assert.assertTrue(calls.toString(), calls.stream().allMatch(call -> call.equals("GET /shifts/_mapping")));
@@ -411,7 +434,7 @@ public class MaterializedEntitiesTest {
     public void testAnUnknownOntologyOrEntityIsNotFound() {
         assertError(FuseError.NotFound.class, "no index provider", () -> entities.build("Other", "Shift"));
         assertError(FuseError.NotFound.class, "no materialized entity Nope", () -> entities.status("Shifts", "Nope"));
-        assertError(FuseError.NotFound.class, "no materialized entity Flight", () -> entities.drop("Shifts", "Flight", true));
+        assertError(FuseError.NotFound.class, "no materialized entity Flight", () -> entities.drop("Shifts", "Flight"));
     }
 
     @Test
@@ -419,11 +442,16 @@ public class MaterializedEntitiesTest {
         register("\"index\":\"shifts-1\"," + SHIFT);
         entities.build("Shifts", "Shift");
         register("\"index\":\"shifts-2\"," + SHIFT);
+        Assert.assertEquals(MaterializedStatus.RUNNING, entities.read("Shifts").get(0).getStatus());
+        ((ObjectNode) stored.get("/_plugins/_transform/yangdb-shifts-1").path("transform")).put("enabled", false);
         explain = "{\"transform_metadata\":{\"status\":\"finished\",\"last_updated_at\":1735689600000}}";
         List<MaterializedStatus> read = entities.read("Shifts");
         Assert.assertEquals(1, read.size());
         Assert.assertEquals("shifts-1", read.get(0).getIndex());
         Assert.assertEquals("2025-01-01T00:00:00Z", read.get(0).getLastRun());
+        explain = "{\"transform_metadata\":{\"status\":\"failed\",\"failure_reason\":\"internals\"}}";
+        Assert.assertEquals(MaterializedStatus.FAILED, entities.read("Shifts").get(0).getStatus());
+        Assert.assertNull("the profile's reader need not be an admin", entities.read("Shifts").get(0).getFailure());
     }
 
     @Test

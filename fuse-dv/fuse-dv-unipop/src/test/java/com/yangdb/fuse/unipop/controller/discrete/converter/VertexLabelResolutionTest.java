@@ -116,8 +116,9 @@ public class VertexLabelResolutionTest {
         Set<String> both = new HashSet<>(Arrays.asList("Flight", "Dragon"));
         Assert.assertEquals("Flight", labels.schemaOf(null, FLIGHTS + "-000002", both).get().getLabel());
         Assert.assertEquals("Flight", labels.schemaOf(null, FLIGHTS + "-000002", Collections.emptySet()).get().getLabel());
-        Assert.assertEquals("one question per index, and none about the loader's", Collections.singletonList(FLIGHTS), asked);
+        Assert.assertEquals("one question per name, and none about the loader's", Collections.singletonList(FLIGHTS), asked);
         Assert.assertFalse(labels.schemaOf(null, FLIGHTS + "-000001", both).isPresent());
+        Assert.assertEquals("not asked again for another index", Collections.singletonList(FLIGHTS), asked);
     }
 
     @Test

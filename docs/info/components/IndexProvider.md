@@ -468,7 +468,7 @@ The block goes on the `Event` entity whose index the engine should build (ROADMA
 | `query` | optional: which documents take part, with the clauses a [`Filter` entity](#filter-entities-since-0190) may use |
 | `key` | the fields that make one entity, and the property each becomes: a `keyword`, a whole number, or a `date` with an `interval` (`ms`, `s`, `m`, `h`, `d`; fixed windows in UTC). Documents without one of them are left out |
 | `idTemplate` | the id, written to `idField`. It names every key once, with the same single character between any two. Not needed for one `keyword` key named as the `idField` |
-| `values` | the numbers: `count` (no `field`), `sum`, `avg`, `min`, `max`. `min` and `max` also take a `date`. A property is absent where no document has a value (a `sum` is then 0) |
+| `values` | the numbers: `count` (no `field`), `sum`, `avg`, `min`, `max`. `min` and `max` also take a `date`. A property is absent where no document has a value (a `sum` is then 0). A whole number above 2^53 is rounded: transforms compute in decimals |
 
 The entity has no `fields`: the names in the block are the property names. A provider that breaks these rules is refused when
 it is registered (400). **Registering one starts nothing.** An older engine ignores the block and can still read the index.
@@ -479,9 +479,9 @@ engine's configuration (off by default: 403). The engine's role needs [more perm
 | Call, under `/fuse/catalog/indexProvider/{ontology}/materialized/{entity}` | What it does |
 |---|---|
 | `POST` | builds: creates the index, an ingest pipeline and a transform, and starts one run (202). Refused when the index exists (409) |
-| `POST .../refresh` | runs it again (202). Refused before a build, during a run, and when the block has changed since the build (409) |
+| `POST .../refresh` | runs it again (202). Refused before a build, during a run, and when the block, or the type of a source field, has changed since the build (409) |
 | `GET` | the status: `none`, `running`, `finished` with `lastRun`, `failed` with `failure`, `stopped` or `unknown` |
-| `DELETE` | drops the transform, the index and the pipeline. Refused during a run (409) unless `?force=true` |
+| `DELETE` | drops the transform, the index and the pipeline. Refused during a run (409): OpenSearch can't break one off |
 
 ```bash
 curl -X POST http://localhost:8888/fuse/catalog/indexProvider/FlightSummaries/materialized/Shift
@@ -490,7 +490,8 @@ curl -H 'Accept: application/json' http://localhost:8888/fuse/catalog/indexProvi
 
 A build is also refused (400) when the source lacks a field or its type doesn't fit, when the ontology gives the entity a
 property the block doesn't compute, and when a text key contains the separator of the `idTemplate`: `a:b` + `c` and `a` +
-`b:c` would be one id. If such a document arrives during a run, the run fails and its status says why. The engine writes and
+`b:c` would be one id. If such a document arrives during a run, the run fails. The status then says only that documents could not be indexed; a new
+`refresh` names the document. The engine writes and
 deletes only an index it built for that entity. After `finished`, new rows are visible at the index's next refresh (OpenSearch's
 default is 1 second).
 
@@ -500,7 +501,9 @@ default is 1 second).
   [profile](../profile.md) has the last run of each of the ontology's materialized entities.
 - **A refresh adds and updates entities, and never deletes one.** An entity whose documents are gone stays until a rebuild.
 - **A document whose entity isn't built yet** has no relationship to it, so a pattern over that relationship leaves it out.
-- **During a run** a query can see some entities updated and others not.
+- **During a run** a query can see some entities updated and others not. The status and the profile have no
+  `lastRun` then, nor after a failed run: only a finished run gives the entities one age.
+- **An index another program built**, such as the example's `materialize.py`, has the status `none` in the profile.
 
 ### A rebuild without a gap
 
@@ -518,5 +521,5 @@ For deletions, or a changed block:
 4. Delete what the first build left, in OpenSearch: `DELETE _plugins/_transform/yangdb-flight_shifts_1`,
    `DELETE flight_shifts_1` and `DELETE _ingest/pipeline/yangdb-flight_shifts_1`. The engine's calls now mean the second.
 
-An alias or a pattern can also name any other `Event` entity's index. Two entities must not cover the same index: an untyped
-`(n)` could not tell their documents apart, and fails.
+An alias or a pattern can also name any other `Event` entity's index. Two entities should not cover the same index:
+an untyped `(n)` can't tell their documents apart. It fails, or, when one of them has the index's own name, takes them all for that one.

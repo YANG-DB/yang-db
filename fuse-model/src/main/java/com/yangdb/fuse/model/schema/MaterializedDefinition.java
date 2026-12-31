@@ -94,6 +94,7 @@ public final class MaterializedDefinition {
         this.index = block.containsKey("index") ? string(block, "index", MATERIALIZED) : readAs;
         check(matches(INDEX, source) && matches(INDEX, index), "\"source\" and \"index\" are each the name of one index, without wildcards");
         check(!source.equals(index) && !source.equals(readAs), "\"source\" can't be the entity's own index");
+        this.block = block;
         this.query = block.get("query");
         if (query != null) {
             FilterQuery.fields(query);
@@ -228,6 +229,11 @@ public final class MaterializedDefinition {
         return idField;
     }
 
+    /** the block as it was written */
+    public Map<String, Object> getBlock() {
+        return block;
+    }
+
     /** which source documents take part ({@link FilterQuery}), or null: all */
     public Object getQuery() {
         return query;
@@ -257,6 +263,7 @@ public final class MaterializedDefinition {
     private final String index;
     private final String source;
     private final String idField;
+    private final Map<String, Object> block;
     private final Object query;
     private final List<Key> keys = new ArrayList<>();
     private final List<Value> values = new ArrayList<>();

@@ -36,9 +36,6 @@ public class MaterializedStatus {
     /** OpenSearch could not be asked, or did not say */
     public static final String UNKNOWN = "unknown";
 
-    public MaterializedStatus() {
-    }
-
     public MaterializedStatus(String entity, String index, String status, String lastRun, String failure) {
         this.entity = entity;
         this.index = index;
@@ -69,9 +66,9 @@ public class MaterializedStatus {
         return failure;
     }
 
-    private String entity;
-    private String index;
-    private String status;
-    private String lastRun;
-    private String failure;
+    private final String entity;
+    private final String index;
+    private final String status;
+    private final String lastRun;
+    private final String failure;
 }

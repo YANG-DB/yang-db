@@ -76,7 +76,7 @@ class Engine:
 
     def drop(self, os_url):
         # 404: before the first registration
-        self.each("DELETE", "?force=true", (200, 404))
+        self.each("DELETE", "", (200, 404))
 
 
 def ontology():
@@ -158,6 +158,11 @@ def pairs_check(fuse, os_url):
         check("a second build is refused (409)", status == 409 and "exists already" in str(body), (status, body))
         status, body = call("PUT", f"{os_url}/f51_3_pairs_1/_doc/z", {"a": "x:1", "b": "1", "_doc_count": 1})
         check("the pipeline refuses a separator that arrives during a run", status == 400 and "separator" in str(body), (status, body))
+        store(4, {"a": "x", "b": "3", "k": 8})
+        engine.refresh(os_url)
+        got = found("MATCH (p:Pair) RETURN *")
+        check("a refresh adds the new pair", set(got) == set(want) | {"pair:x:3"}, got)
+        want["pair:x:3"] = (1, None, None, None)
 
         # a rebuild next to the index that is read, then the alias swap
         http("DELETE", f"{os_url}/{SOURCE}/_doc/3?refresh=true")  # the only event of pair:y:1
@@ -180,14 +185,14 @@ def pairs_check(fuse, os_url):
         http("POST", f"{os_url}/_aliases", {"actions": [{"remove": {"index": "f51_3_pairs_1", "alias": READ_AS}}, {"add": {"index": "f51_3_pairs_2", "alias": READ_AS}}]})
         got = found("MATCH (n) RETURN *")
         check("after the swap: the new ids, and the entity whose events are gone is gone", not isinstance(got, str)
-              and {i for i, p in got.items() if p["type"] == "Pair"} == {"pair:x*1", "pair:x*2"}, got)
+              and {i for i, p in got.items() if p["type"] == "Pair"} == {"pair:x*1", "pair:x*2", "pair:x*3"}, got)
         after = profile()
         check("... and the profile follows", after["Pair"]["index"] == "f51_3_pairs_2" and after["Pair"]["lastRun"] > before["Pair"]["lastRun"], after)
 
         call("DELETE", f"{os_url}/_plugins/_transform/yangdb-f51_3_numbers?force=true")
         http("DELETE", f"{os_url}/f51_3_numbers")
         http("PUT", f"{os_url}/f51_3_numbers", {})
-        status, body = call("DELETE", f"{engine.url}/Number?force=true")
+        status, body = call("DELETE", f"{engine.url}/Number")
         check("an index the engine didn't build is not dropped (409)", status == 409 and call("GET", f"{os_url}/f51_3_numbers")[0] == 200, (status, body))
         only_pair.drop(os_url)
         left = [url for url in ("f51_3_pairs_2", "_ingest/pipeline/yangdb-f51_3_pairs_2", "_plugins/_transform/yangdb-f51_3_pairs_2")

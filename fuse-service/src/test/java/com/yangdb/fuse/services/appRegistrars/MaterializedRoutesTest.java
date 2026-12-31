@@ -89,8 +89,8 @@ public class MaterializedRoutesTest {
         }
 
         @Override
-        public MaterializedStatus drop(String ontology, String entity, boolean force) {
-            return called("drop " + ontology + " " + entity + " " + force, "none");
+        public MaterializedStatus drop(String ontology, String entity) {
+            return called("drop " + ontology + " " + entity, "none");
         }
     };
 
@@ -156,9 +156,7 @@ public class MaterializedRoutesTest {
         Assert.assertEquals("running", call(202, "POST", SHIFT + "/refresh").at("/data/status").asText());
         Assert.assertEquals("finished", call(200, "GET", SHIFT).at("/data/status").asText());
         Assert.assertEquals("none", call(200, "DELETE", SHIFT).at("/data/status").asText());
-        call(200, "DELETE", SHIFT + "?force=true");
-        Assert.assertEquals(List.of("build Shifts Shift", "refresh Shifts Shift", "status Shifts Shift", "drop Shifts Shift false",
-                "drop Shifts Shift true"), CALLS);
+        Assert.assertEquals(List.of("build Shifts Shift", "refresh Shifts Shift", "status Shifts Shift", "drop Shifts Shift"), CALLS);
     }
 
     @Test

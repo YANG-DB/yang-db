@@ -15,7 +15,6 @@ from ...models.drop_materialized_entity_response_409_type_1 import DropMateriali
 from ...models.drop_materialized_entity_response_500_type_1 import DropMaterializedEntityResponse500Type1
 from ...models.error import Error
 from ...models.materialized_status_response import MaterializedStatusResponse
-from ...types import UNSET, Unset
 from typing import cast
 
 
@@ -23,26 +22,17 @@ from typing import cast
 def _get_kwargs(
     id: str,
     entity: str,
-    *,
-    force: bool | Unset = False,
 
 ) -> dict[str, Any]:
     
 
     
 
-    params: dict[str, Any] = {}
-
-    params["force"] = force
-
-
-    params = {k: v for k, v in params.items() if v is not UNSET and v is not None}
-
+    
 
     _kwargs: dict[str, Any] = {
         "method": "delete",
         "url": "/catalog/indexProvider/{id}/materialized/{entity}".format(id=quote(str(id), safe=""),entity=quote(str(entity), safe=""),),
-        "params": params,
     }
 
 
@@ -198,19 +188,17 @@ def sync_detailed(
     entity: str,
     *,
     client: AuthenticatedClient | Client,
-    force: bool | Unset = False,
 
 ) -> Response[DropMaterializedEntityResponse401Type1 | Error | DropMaterializedEntityResponse403Type1 | Error | DropMaterializedEntityResponse404Type1 | Error | DropMaterializedEntityResponse409Type1 | Error | DropMaterializedEntityResponse500Type1 | Error | MaterializedStatusResponse]:
     """ Drop a materialized entity's index
 
      Deletes the transform, the index and the pipeline. An index the engine did not build for this entity
-    is left alone (409). Needs `fuse.materialized.enabled = true` in the engine's configuration, else
-    403.
+    is left alone, and a run must have ended first (409). Needs `fuse.materialized.enabled = true` in
+    the engine's configuration, else 403.
 
     Args:
         id (str):
         entity (str):
-        force (bool | Unset):  Default: False.
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -224,7 +212,6 @@ def sync_detailed(
     kwargs = _get_kwargs(
         id=id,
 entity=entity,
-force=force,
 
     )
 
@@ -239,19 +226,17 @@ def sync(
     entity: str,
     *,
     client: AuthenticatedClient | Client,
-    force: bool | Unset = False,
 
 ) -> DropMaterializedEntityResponse401Type1 | Error | DropMaterializedEntityResponse403Type1 | Error | DropMaterializedEntityResponse404Type1 | Error | DropMaterializedEntityResponse409Type1 | Error | DropMaterializedEntityResponse500Type1 | Error | MaterializedStatusResponse | None:
     """ Drop a materialized entity's index
 
      Deletes the transform, the index and the pipeline. An index the engine did not build for this entity
-    is left alone (409). Needs `fuse.materialized.enabled = true` in the engine's configuration, else
-    403.
+    is left alone, and a run must have ended first (409). Needs `fuse.materialized.enabled = true` in
+    the engine's configuration, else 403.
 
     Args:
         id (str):
         entity (str):
-        force (bool | Unset):  Default: False.
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -266,7 +251,6 @@ def sync(
         id=id,
 entity=entity,
 client=client,
-force=force,
 
     ).parsed
 
@@ -275,19 +259,17 @@ async def asyncio_detailed(
     entity: str,
     *,
     client: AuthenticatedClient | Client,
-    force: bool | Unset = False,
 
 ) -> Response[DropMaterializedEntityResponse401Type1 | Error | DropMaterializedEntityResponse403Type1 | Error | DropMaterializedEntityResponse404Type1 | Error | DropMaterializedEntityResponse409Type1 | Error | DropMaterializedEntityResponse500Type1 | Error | MaterializedStatusResponse]:
     """ Drop a materialized entity's index
 
      Deletes the transform, the index and the pipeline. An index the engine did not build for this entity
-    is left alone (409). Needs `fuse.materialized.enabled = true` in the engine's configuration, else
-    403.
+    is left alone, and a run must have ended first (409). Needs `fuse.materialized.enabled = true` in
+    the engine's configuration, else 403.
 
     Args:
         id (str):
         entity (str):
-        force (bool | Unset):  Default: False.
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -301,7 +283,6 @@ async def asyncio_detailed(
     kwargs = _get_kwargs(
         id=id,
 entity=entity,
-force=force,
 
     )
 
@@ -316,19 +297,17 @@ async def asyncio(
     entity: str,
     *,
     client: AuthenticatedClient | Client,
-    force: bool | Unset = False,
 
 ) -> DropMaterializedEntityResponse401Type1 | Error | DropMaterializedEntityResponse403Type1 | Error | DropMaterializedEntityResponse404Type1 | Error | DropMaterializedEntityResponse409Type1 | Error | DropMaterializedEntityResponse500Type1 | Error | MaterializedStatusResponse | None:
     """ Drop a materialized entity's index
 
      Deletes the transform, the index and the pipeline. An index the engine did not build for this entity
-    is left alone (409). Needs `fuse.materialized.enabled = true` in the engine's configuration, else
-    403.
+    is left alone, and a run must have ended first (409). Needs `fuse.materialized.enabled = true` in
+    the engine's configuration, else 403.
 
     Args:
         id (str):
         entity (str):
-        force (bool | Unset):  Default: False.
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -343,6 +322,5 @@ async def asyncio(
         id=id,
 entity=entity,
 client=client,
-force=force,
 
     )).parsed

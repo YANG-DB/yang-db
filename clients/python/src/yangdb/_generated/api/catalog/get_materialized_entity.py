@@ -12,6 +12,7 @@ from ...models.error import Error
 from ...models.get_materialized_entity_response_401_type_1 import GetMaterializedEntityResponse401Type1
 from ...models.get_materialized_entity_response_403_type_1 import GetMaterializedEntityResponse403Type1
 from ...models.get_materialized_entity_response_404_type_1 import GetMaterializedEntityResponse404Type1
+from ...models.get_materialized_entity_response_409_type_1 import GetMaterializedEntityResponse409Type1
 from ...models.get_materialized_entity_response_500_type_1 import GetMaterializedEntityResponse500Type1
 from ...models.materialized_status_response import MaterializedStatusResponse
 from typing import cast
@@ -39,7 +40,7 @@ def _get_kwargs(
 
 
 
-def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Error | GetMaterializedEntityResponse401Type1 | Error | GetMaterializedEntityResponse403Type1 | Error | GetMaterializedEntityResponse404Type1 | Error | GetMaterializedEntityResponse500Type1 | MaterializedStatusResponse | None:
+def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Error | GetMaterializedEntityResponse401Type1 | Error | GetMaterializedEntityResponse403Type1 | Error | GetMaterializedEntityResponse404Type1 | Error | GetMaterializedEntityResponse409Type1 | Error | GetMaterializedEntityResponse500Type1 | MaterializedStatusResponse | None:
     if response.status_code == 200:
         response_200 = MaterializedStatusResponse.from_dict(response.json())
 
@@ -119,6 +120,30 @@ def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Re
 
         return response_404
 
+    if response.status_code == 409:
+        def _parse_response_409(data: object) -> Error | GetMaterializedEntityResponse409Type1:
+            try:
+                if not isinstance(data, dict):
+                    raise TypeError()
+                response_409_type_0 = Error.from_dict(data)
+
+
+
+                return response_409_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            if not isinstance(data, dict):
+                raise TypeError()
+            response_409_type_1 = GetMaterializedEntityResponse409Type1.from_dict(data)
+
+
+
+            return response_409_type_1
+
+        response_409 = _parse_response_409(response.json())
+
+        return response_409
+
     if response.status_code == 500:
         def _parse_response_500(data: object) -> Error | GetMaterializedEntityResponse500Type1:
             try:
@@ -149,7 +174,7 @@ def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Re
         return None
 
 
-def _build_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Response[Error | GetMaterializedEntityResponse401Type1 | Error | GetMaterializedEntityResponse403Type1 | Error | GetMaterializedEntityResponse404Type1 | Error | GetMaterializedEntityResponse500Type1 | MaterializedStatusResponse]:
+def _build_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Response[Error | GetMaterializedEntityResponse401Type1 | Error | GetMaterializedEntityResponse403Type1 | Error | GetMaterializedEntityResponse404Type1 | Error | GetMaterializedEntityResponse409Type1 | Error | GetMaterializedEntityResponse500Type1 | MaterializedStatusResponse]:
     return Response(
         status_code=HTTPStatus(response.status_code),
         content=response.content,
@@ -164,7 +189,7 @@ def sync_detailed(
     *,
     client: AuthenticatedClient | Client,
 
-) -> Response[Error | GetMaterializedEntityResponse401Type1 | Error | GetMaterializedEntityResponse403Type1 | Error | GetMaterializedEntityResponse404Type1 | Error | GetMaterializedEntityResponse500Type1 | MaterializedStatusResponse]:
+) -> Response[Error | GetMaterializedEntityResponse401Type1 | Error | GetMaterializedEntityResponse403Type1 | Error | GetMaterializedEntityResponse404Type1 | Error | GetMaterializedEntityResponse409Type1 | Error | GetMaterializedEntityResponse500Type1 | MaterializedStatusResponse]:
     """ The status of a materialized entity
 
      The last run of its transform. Needs `fuse.materialized.enabled = true` in the engine's
@@ -179,7 +204,7 @@ def sync_detailed(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[Error | GetMaterializedEntityResponse401Type1 | Error | GetMaterializedEntityResponse403Type1 | Error | GetMaterializedEntityResponse404Type1 | Error | GetMaterializedEntityResponse500Type1 | MaterializedStatusResponse]
+        Response[Error | GetMaterializedEntityResponse401Type1 | Error | GetMaterializedEntityResponse403Type1 | Error | GetMaterializedEntityResponse404Type1 | Error | GetMaterializedEntityResponse409Type1 | Error | GetMaterializedEntityResponse500Type1 | MaterializedStatusResponse]
      """
 
 
@@ -201,7 +226,7 @@ def sync(
     *,
     client: AuthenticatedClient | Client,
 
-) -> Error | GetMaterializedEntityResponse401Type1 | Error | GetMaterializedEntityResponse403Type1 | Error | GetMaterializedEntityResponse404Type1 | Error | GetMaterializedEntityResponse500Type1 | MaterializedStatusResponse | None:
+) -> Error | GetMaterializedEntityResponse401Type1 | Error | GetMaterializedEntityResponse403Type1 | Error | GetMaterializedEntityResponse404Type1 | Error | GetMaterializedEntityResponse409Type1 | Error | GetMaterializedEntityResponse500Type1 | MaterializedStatusResponse | None:
     """ The status of a materialized entity
 
      The last run of its transform. Needs `fuse.materialized.enabled = true` in the engine's
@@ -216,7 +241,7 @@ def sync(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Error | GetMaterializedEntityResponse401Type1 | Error | GetMaterializedEntityResponse403Type1 | Error | GetMaterializedEntityResponse404Type1 | Error | GetMaterializedEntityResponse500Type1 | MaterializedStatusResponse
+        Error | GetMaterializedEntityResponse401Type1 | Error | GetMaterializedEntityResponse403Type1 | Error | GetMaterializedEntityResponse404Type1 | Error | GetMaterializedEntityResponse409Type1 | Error | GetMaterializedEntityResponse500Type1 | MaterializedStatusResponse
      """
 
 
@@ -233,7 +258,7 @@ async def asyncio_detailed(
     *,
     client: AuthenticatedClient | Client,
 
-) -> Response[Error | GetMaterializedEntityResponse401Type1 | Error | GetMaterializedEntityResponse403Type1 | Error | GetMaterializedEntityResponse404Type1 | Error | GetMaterializedEntityResponse500Type1 | MaterializedStatusResponse]:
+) -> Response[Error | GetMaterializedEntityResponse401Type1 | Error | GetMaterializedEntityResponse403Type1 | Error | GetMaterializedEntityResponse404Type1 | Error | GetMaterializedEntityResponse409Type1 | Error | GetMaterializedEntityResponse500Type1 | MaterializedStatusResponse]:
     """ The status of a materialized entity
 
      The last run of its transform. Needs `fuse.materialized.enabled = true` in the engine's
@@ -248,7 +273,7 @@ async def asyncio_detailed(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[Error | GetMaterializedEntityResponse401Type1 | Error | GetMaterializedEntityResponse403Type1 | Error | GetMaterializedEntityResponse404Type1 | Error | GetMaterializedEntityResponse500Type1 | MaterializedStatusResponse]
+        Response[Error | GetMaterializedEntityResponse401Type1 | Error | GetMaterializedEntityResponse403Type1 | Error | GetMaterializedEntityResponse404Type1 | Error | GetMaterializedEntityResponse409Type1 | Error | GetMaterializedEntityResponse500Type1 | MaterializedStatusResponse]
      """
 
 
@@ -270,7 +295,7 @@ async def asyncio(
     *,
     client: AuthenticatedClient | Client,
 
-) -> Error | GetMaterializedEntityResponse401Type1 | Error | GetMaterializedEntityResponse403Type1 | Error | GetMaterializedEntityResponse404Type1 | Error | GetMaterializedEntityResponse500Type1 | MaterializedStatusResponse | None:
+) -> Error | GetMaterializedEntityResponse401Type1 | Error | GetMaterializedEntityResponse403Type1 | Error | GetMaterializedEntityResponse404Type1 | Error | GetMaterializedEntityResponse409Type1 | Error | GetMaterializedEntityResponse500Type1 | MaterializedStatusResponse | None:
     """ The status of a materialized entity
 
      The last run of its transform. Needs `fuse.materialized.enabled = true` in the engine's
@@ -285,7 +310,7 @@ async def asyncio(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Error | GetMaterializedEntityResponse401Type1 | Error | GetMaterializedEntityResponse403Type1 | Error | GetMaterializedEntityResponse404Type1 | Error | GetMaterializedEntityResponse500Type1 | MaterializedStatusResponse
+        Error | GetMaterializedEntityResponse401Type1 | Error | GetMaterializedEntityResponse403Type1 | Error | GetMaterializedEntityResponse404Type1 | Error | GetMaterializedEntityResponse409Type1 | Error | GetMaterializedEntityResponse500Type1 | MaterializedStatusResponse
      """
 
 

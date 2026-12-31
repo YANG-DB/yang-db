@@ -761,8 +761,8 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 
 ### Q129 — An untyped node failed when an `Event` entity is mapped by an alias or an index pattern · **fixed** on `main` (filed and fixed 2026-12-31, found with F51.3)
 - **Seen:** a search hit names its concrete index (`flights-000002`), but `VertexSchemaLabels` looked it up under the name in the index provider (`flights`, `flights-*`). It found no type, and `DiscreteVertexConverter` threw "No vertex schema for document ...". It affected a node without a type, or with several, whose documents have no `type` field.
-- **Fix:** a pattern is matched by name. For an alias the engine asks OpenSearch which indices it holds (a mappings request), at most once per name for each index a search's hits come from. The answer is kept for that search only, because an alias can move. It asks only when no other rule names the type, so other queries send nothing more.
-- **Unchanged:** an index that two entities cover, by any of these names, is still not guessed, and fails as before.
+- **Fix:** a pattern is matched by name. For an alias the engine asks OpenSearch which indices it holds (a mappings request), at most once per name in a search. The answer is kept for that search only, because an alias can move. It asks only when no other rule names the type, so other queries send nothing more.
+- **Unchanged:** an index that two entities cover is not guessed, and fails, unless one of them has the index's own name: that one then takes all its documents, without a warning.
 - Tests: four in `VertexLabelResolutionTest`; the alias case runs on a cluster in the Docker suite (`docker/e2e/materialized_entities.py`).
 
 ### Q106 — A `graphHierarchy` cursor over a plain scan added up `maxNodes` over its pages · **fixed** (0.22.0; found 2026-12-28 in the review of Q104)

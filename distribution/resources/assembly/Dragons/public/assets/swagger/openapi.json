@@ -364,6 +364,9 @@
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
@@ -374,7 +377,7 @@
           "catalog"
         ],
         "summary": "Drop a materialized entity's index",
-        "description": "Deletes the transform, the index and the pipeline. An index the engine did not build for this entity is left alone (409). Needs `fuse.materialized.enabled = true` in the engine's configuration, else 403.",
+        "description": "Deletes the transform, the index and the pipeline. An index the engine did not build for this entity is left alone, and a run must have ended first (409). Needs `fuse.materialized.enabled = true` in the engine's configuration, else 403.",
         "operationId": "dropMaterializedEntity",
         "parameters": [
           {
@@ -393,16 +396,6 @@
             "required": true,
             "schema": {
               "type": "string"
-            }
-          },
-          {
-            "name": "force",
-            "in": "query",
-            "description": "drop also while a run is under way (else 409)",
-            "required": false,
-            "schema": {
-              "type": "boolean",
-              "default": false
             }
           }
         ],
@@ -11524,7 +11517,7 @@
           },
           "failure": {
             "type": "string",
-            "description": "why the last run failed; only with `failed`"
+            "description": "why the last run failed, as OpenSearch recorded it; only with `failed`, and not in a profile"
           }
         }
       },

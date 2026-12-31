@@ -98,7 +98,7 @@ public final class VertexSchemaLabels {
         for (GraphVertexSchema schema : Stream.ofAll(schemaProvider.getVertexSchemas())
                 .filter(schema -> !schema.getFilterOf().isPresent() && schema.getIdField().isPresent() && schema.getIndexPartitions().isPresent())) {
             if (Stream.ofAll(schema.getIndexPartitions().get().getIndices()).exists(name -> name.contains("*")
-                    ? Regex.simpleMatch(name, index) : indicesOf.apply(name).contains(index))) {
+                    ? Regex.simpleMatch(name, index) : indicesByName.computeIfAbsent(name, indicesOf).contains(index))) {
                 labels.add(schema.getLabel());
                 found = schema;
             }
@@ -159,6 +159,8 @@ public final class VertexSchemaLabels {
 
     private final GraphElementSchemaProvider schemaProvider;
     private final Function<String, Set<String>> indicesOf;
+    /** per name in the mapping: its indices, asked once per search */
+    private final Map<String, Set<String>> indicesByName = new HashMap<>();
     /** per index no name in the mapping equals: the schema of this search's documents in it */
     private final Map<String, Optional<GraphVertexSchema>> behind = new HashMap<>();
     private final Map<String, GraphVertexSchema> byType = new HashMap<>();

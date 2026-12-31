@@ -32,7 +32,8 @@ class MaterializedStatus:
             status (MaterializedStatusStatus): `none`: not built, or its transform was deleted. `unknown`: OpenSearch could
                 not be asked, or did not say.
             last_run (datetime.datetime | Unset): when the last run finished; only with `finished`
-            failure (str | Unset): why the last run failed; only with `failed`
+            failure (str | Unset): why the last run failed, as OpenSearch recorded it; only with `failed`, and not in a
+                profile
      """
 
     entity: str

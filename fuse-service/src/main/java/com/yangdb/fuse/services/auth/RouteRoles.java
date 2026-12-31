@@ -82,7 +82,7 @@ public final class RouteRoles {
             new Rule(ANY, "/fuse/mapping(/.*)?", Access.ADMIN),
             new Rule(ANY, "/fuse/(sql|sparql|graphql)/ontology(/.*)?", Access.ADMIN),
             new Rule(WRITES, "/fuse/catalog(/.*)?", Access.ADMIN),
-            // F51.3: its answer can hold an OpenSearch error, and it asks the cluster
+            // F51.3: its answer can hold the error OpenSearch gave (a query's profile has the status without it)
             new Rule(READS, "/fuse/catalog/indexProvider/[^/]+/materialized/[^/]+", Access.ADMIN),
             new Rule(set("DELETE"), "/fuse/projection", Access.ADMIN),
             new Rule(set("DELETE"), "/fuse/query/[^/]+/projection", Access.ADMIN),

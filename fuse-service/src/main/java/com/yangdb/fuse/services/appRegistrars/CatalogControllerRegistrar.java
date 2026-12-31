@@ -121,8 +121,7 @@ public class CatalogControllerRegistrar extends AppControllerRegistrarBase<Catal
         app.get("/fuse/catalog/indexProvider/:id/materialized/:entity"
                 ,req -> API.materialized(app, req, Status.OK, MaterializedEntities::status));
         app.delete("/fuse/catalog/indexProvider/:id/materialized/:entity"
-                ,req -> API.materialized(app, req, Status.OK, (entities, ontology, entity) ->
-                        entities.drop(ontology, entity, req.param("force").isSet() && req.param("force").booleanValue())));
+                ,req -> API.materialized(app, req, Status.OK, MaterializedEntities::drop));
 
         /** get available schemas **/
         app.get("/fuse/catalog/schema"
