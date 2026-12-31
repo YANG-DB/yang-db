@@ -440,10 +440,8 @@ and mapped like any other existing index: `Event` for the entity, `Field` for it
 transform; the engine only reads its index.
 
 [examples/flights/materialized](https://github.com/YANG-DB/yang-db/tree/main/examples/flights/materialized) does this for
-three entities. The rules for the transform and its index, and the reasons, are in
-[the design note](../../revival/F51_3_MATERIALIZED_ENTITIES.md#2-how-it-is-declared-today). In short:
-- **One id field.** With several key fields, an ingest pipeline on the target index joins them into one, for `idField`.
-- **Skip documents without a key**, and **remove `_doc_count`** in the same pipeline, or later counts are too high.
+three entities; follow [the rules for the transform and its index](../../revival/F51_3_MATERIALIZED_ENTITIES.md#2-how-it-is-declared-today),
+such as one field for the id. What to know when you query them:
 - **Answers are as old as the last run.** A document whose entity isn't built yet has no relationship to it, and an entity
   whose documents are gone stays until you rebuild its index.
 - **Map the index by its own name.** With an alias or a pattern, a query for the type works, but an untyped `(n)` fails

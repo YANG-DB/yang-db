@@ -35,17 +35,19 @@ Three parts, all in [examples/flights/materialized](https://github.com/YANG-DB/y
    index with its field types, and an ingest pipeline that writes the id.
 2. **The ontology** lists the entity and its properties like any other.
 3. **The index provider** maps the target index with the kinds of F21: `Event` for the entity, `Field` for its
-   relationships. No new key and no new kind, so an engine since 0.12 can read it.
+   relationships. No new key and no new kind.
 
 **The id.** `Event` needs one field that holds the id (`idField`). With one key, that is the key (`carrier`). With more,
 the pipeline joins them: `shift:{carrier}:{start}`. The id depends on the key only, so it survives refreshes and rebuilds.
 
-**Four rules for the OpenSearch part**, each covered by a test or by the example:
+**Rules for the OpenSearch part.** The example follows all of them:
 
 | Rule | Why |
 |---|---|
 | Select only documents that have every key field (`exists` in `data_selection_query`) | a transform also makes a group for "no value", which would become an entity with a broken id |
-| Remove `_doc_count` in the pipeline | the transform writes it, and OpenSearch then counts that document as many in later aggregations |
+| Remove `_doc_count` in the pipeline | the transform writes it, and OpenSearch's aggregations then count that document as many. Cypher's `count` is right either way; the values a neighbourhood cursor (F29) counts would not be |
+| Convert counts and whole sums in the pipeline | the transform writes decimals (`56.0`), and the engine returns what is stored |
+| Name one source index, not an alias or a pattern, to keep a first or last date | from the plugin's source (2.19 branch), not tried: it finds date fields by the index's own name, else it writes the date as a decimal |
 | Create the target index first, with its field types | dates are written as numbers, and an index made by the transform would guess the types |
 | Join string keys with a character none of them contains | `a:b` + `c` and `a` + `b:c` would be the same id |
 
@@ -85,7 +87,7 @@ deletions stay unseen there too, and a date window with a `format` fails.
 ## 5. Tests
 
 - **Docker e2e** (`materialized_entities_check` in `doc_queries.py`): the three entities from the 200-flight fixture on a
-  real OpenSearch, with expected values computed from the fixture. Ids, computed properties, conditions, hops between
+  real OpenSearch, with expected values computed from the fixture. Ids, every computed property, conditions, hops between
   materialized entities and to raw flights, counts, and each row of the table in section 3 except the changed definition.
 - **Java:** `FlightSummariesSchemaTest` (the example's mapping), and a test in `VertexLabelResolutionTest` that records Q121.
 - The embedded OpenSearch of the Java tests has no transform plugin, so only the Docker suite can run one.

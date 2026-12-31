@@ -1,11 +1,15 @@
 {
   "pipeline": {
-    "description": "One document per carrier: the entity's id, and no _doc_count (it would change the counts of later aggregations)",
+    "description": "One document per carrier: the entity's id, whole numbers as such (a transform writes 56.0), and no _doc_count (it would change the counts of later aggregations)",
     "processors": [
       {
+        "script": {
+          "source": "ctx.flights = ((Number) ctx.flights).longValue(); ctx.delayMin = ((Number) ctx.delayMin).longValue();"
+        }
+      },
+      {
         "remove": {
-          "field": "_doc_count",
-          "ignore_missing": true
+          "field": "_doc_count"
         }
       }
     ]

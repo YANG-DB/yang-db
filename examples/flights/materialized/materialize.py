@@ -18,7 +18,7 @@ import argparse, json, os, sys, time, urllib.error
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
-from load_flights import SAMPLE_INDEX, http  # noqa: E402
+from load_flights import SAMPLE_INDEX, exists, http  # noqa: E402
 
 ENTITIES = ["Carrier", "Shift", "Route"]
 ONTOLOGY = "FlightSummaries"
@@ -36,16 +36,6 @@ def indices():
     return [read(name)["transform"]["target_index"] for name in ENTITIES]
 
 
-def exists(url):
-    try:
-        http("HEAD", url)
-        return True
-    except urllib.error.HTTPError as e:
-        if e.code != 404:
-            raise
-        return False
-
-
 def runs(os_url):
     """the last run of each entity's transform: status, last_updated_at, failure_reason"""
     states = http("GET", f"{os_url}/{TRANSFORM}/{','.join(indices())}/_explain")
@@ -54,14 +44,15 @@ def runs(os_url):
 
 def wait(os_url, before=None, timeout=240):
     """until every transform has finished a run later than {index: last_updated_at}: _explain can lag behind _start, so
-    "finished" alone may still be the previous run. A run starts at the next minute of the transform's schedule"""
+    its status may still be the previous run's. A run starts at the next minute of the transform's schedule"""
     end = time.time() + timeout
     while True:
         found = runs(os_url)
-        failed = {index: m.get("failure_reason") for index, m in found.items() if m.get("status") == "failed"}
+        new = {index: m for index, m in found.items() if m.get("last_updated_at") != (before or {}).get(index)}
+        failed = {index: m.get("failure_reason") for index, m in new.items() if m.get("status") == "failed"}
         if failed:
             raise RuntimeError(f"transform failed: {failed}")
-        if all(m.get("status") == "finished" and m.get("last_updated_at") != (before or {}).get(index) for index, m in found.items()):
+        if len(new) == len(found) and all(m.get("status") == "finished" for m in new.values()):
             http("POST", f"{os_url}/{','.join(indices())}/_refresh")
             return
         if time.time() > end:

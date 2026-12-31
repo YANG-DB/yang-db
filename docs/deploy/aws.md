@@ -73,8 +73,7 @@ Answer three questions before you start:
 The engine gets one IAM role (the stack creates it and prints its ARN as `TaskRoleArn`). It needs:
 
 - **read** on your indices: search, get, scroll, point in time, mappings;
-  - entities built by an OpenSearch transform ([F51.3](../revival/F51_3_MATERIALIZED_ENTITIES.md)) need no more than this on
-    the transform's target index: you create and run the transform with your own role, not the engine's (not tried on AWS);
+  the target index of a transform you run yourself ([F51.3](../revival/F51_3_MATERIALIZED_ENTITIES.md)) needs no more;
 - **write** only on the engine's own indices: `.idgenerator`, `fuse_system`, and `projection*` for saved results
   (one `projection_<ontology>` index per ontology, created on its first save, since 0.13; `projection` before);
 - since 0.15 `fuse_system` also holds one document per query and one per cursor (`kind: query` and `kind: cursor`;

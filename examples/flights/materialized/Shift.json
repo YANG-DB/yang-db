@@ -1,6 +1,6 @@
 {
   "pipeline": {
-    "description": "One document per carrier and 6-hour window: the entity's id, and no _doc_count (it would change the counts of later aggregations)",
+    "description": "One document per carrier and 6-hour window: the entity's id, whole numbers as such (a transform writes 56.0), and no _doc_count (it would change the counts of later aggregations)",
     "processors": [
       {
         "set": {
@@ -9,9 +9,13 @@
         }
       },
       {
+        "script": {
+          "source": "ctx.flights = ((Number) ctx.flights).longValue(); ctx.delayMin = ((Number) ctx.delayMin).longValue();"
+        }
+      },
+      {
         "remove": {
-          "field": "_doc_count",
-          "ignore_missing": true
+          "field": "_doc_count"
         }
       }
     ]
@@ -80,8 +84,7 @@
         "date_histogram": {
           "source_field": "timestamp",
           "target_field": "start",
-          "fixed_interval": "6h",
-          "timezone": "UTC"
+          "fixed_interval": "6h"
         }
       }
     ],

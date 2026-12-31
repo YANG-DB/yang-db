@@ -1678,7 +1678,8 @@ def materialized_entities_check(fuse, os_url):
     (examples/flights/materialized): Carrier (one key), Shift (a carrier's 6-hour window) and Route (an origin and a
     destination), next to the flights they are made from. Expected values are computed from the fixture. Then what a
     refresh does: new and changed entities appear only after it, and an entity whose flights are gone stays until a rebuild.
-    The flights are a copy of the fixture in an index of its own. Returns the number of failed checks."""
+    The flights are a copy of the fixture in an index of its own. All indices and transforms are deleted at the end; the
+    ontology stays registered. Returns the number of failed checks."""
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "examples", "flights", "materialized"))
     import materialize
     from load_flights import SAMPLE_MAPPING
@@ -1706,9 +1707,8 @@ def materialized_entities_check(fuse, os_url):
         if http("POST", f"{os_url}/_bulk?refresh=true", bulk.encode()).get("errors"):
             raise RuntimeError("the flights were not indexed")
 
-    def window(d):  # the start of a flight's 6-hour window, in epoch milliseconds (UTC)
-        millis = int(datetime.fromisoformat(d["timestamp"] + "+00:00").timestamp() * 1000)
-        return millis - millis % (6 * 3600 * 1000)
+    def millis(d): return int(datetime.fromisoformat(d["timestamp"] + "+00:00").timestamp() * 1000)
+    def window(d): return millis(d) - millis(d) % (6 * 3600 * 1000)  # the start of a flight's 6-hour window, UTC
 
     def shift(d): return f"shift:{d['Carrier']}:{window(d)}"
     def route(d): return f"route:{d['OriginAirportID']}:{d['DestAirportID']}"
@@ -1731,13 +1731,24 @@ def materialized_entities_check(fuse, os_url):
         materialize.register(fuse, source)
 
         flights = Counter(d["Carrier"] for d in docs)
-        delay = Counter()
+        delay, late_by, last = Counter(), Counter(), {}
         for d in docs:
             delay[d["Carrier"]] += d["FlightDelayMin"]
+            late_by[shift(d)] += d["FlightDelayMin"]
+            last[shift(d)] = max(millis(d), last.get(shift(d), 0))
+
+        def average(key, value):
+            prices = [d["AvgTicketPrice"] for d in docs if key(d) == value]
+            return sum(prices) / len(prices)
+
+        def near(a, b): return a is not None and abs(a - b) < 0.01  # the index keeps prices as floats
         got = props("MATCH (c:Carrier) RETURN *", "Carrier")
         check("MATCH (c:Carrier) RETURN *: a carrier each, with its flights and minutes of delay",
               not isinstance(got, str) and {i: (p.get("flights"), p.get("delayMin")) for i, p in got.items()}
-              == {c: (n, delay[c]) for c, n in flights.items()}, f"got {got}, expected {flights}, {delay}")
+              == {c: (n, delay[c]) for c, n in flights.items()}
+              and all(near(p.get("avgPrice"), average(lambda d: d["Carrier"], i)) for i, p in got.items()), f"got {got}, expected {flights}, {delay}")
+        check("a number of flights is a whole number, as the ontology says", not isinstance(got, str)
+              and all(isinstance(p.get(name), int) for p in got.values() for name in ("flights", "delayMin")), got)
         busy = sorted(flights.values())[1]
         many = {c for c, n in flights.items() if n > busy}
         got = ids(f"MATCH (c:Carrier) WHERE c.flights > {busy} RETURN *", "Carrier")
@@ -1748,7 +1759,8 @@ def materialized_entities_check(fuse, os_url):
         first = min(shifts)
         size = Counter(shift(d) for d in docs)
         check(f"MATCH (s:Shift) RETURN *: {len(shifts)} shifts, ids from their carrier and window", not isinstance(got, str)
-              and {i: p.get("flights") for i, p in got.items()} == dict(size), f"got {got}, expected {size}")
+              and {i: (p.get("flights"), p.get("delayMin"), p.get("start"), p.get("lastFlight")) for i, p in got.items()}
+              == {i: (n, late_by[i], int(i.split(":")[-1]), last[i]) for i, n in size.items()}, f"got {got}, expected {size}, {last}")
         got = ids(f"MATCH (s:Shift {{id: '{first}'}}) RETURN *", "Shift")
         check(f"a shift by id: {first}", got == {first}, got)
         noon = sorted({window(d) for d in docs})[2]
@@ -1759,10 +1771,14 @@ def materialized_entities_check(fuse, os_url):
         of = {shift(d) for d in docs if d["Carrier"] == carrier}
         got = ids(f"MATCH (c:Carrier {{id: '{carrier}'}})<-[o:ShiftOf]-(s:Shift) RETURN *", "Shift")
         check(f"between two materialized entities: the shifts of {carrier}", got == of, f"got {got}, expected {of}")
-        # a transform writes _doc_count, which would make a shift count as all its flights
         table = _page_data(run(fuse, "MATCH (s:Shift) RETURN s.carrier AS carrier, count(*) AS shifts", ontology=ont)) or {}
         want = Counter(c for c, _ in {(d["Carrier"], window(d)) for d in docs})
         check("count(*) counts shifts, not their flights", dict(map(tuple, table.get("rows") or [])) == dict(want), f"got {table}, expected {want}")
+
+        # a transform writes _doc_count, with which OpenSearch counts a shift as all its flights: the pipeline removes it
+        terms = http("POST", f"{os_url}/flight_shifts/_search", {"size": 0, "aggs": {"c": {"terms": {"field": "carrier"}}}})
+        counted = {b["key"]: b["doc_count"] for b in terms["aggregations"]["c"]["buckets"]}
+        check("OpenSearch's own aggregations count shifts too", counted == dict(want), f"got {counted}, expected {want}")
 
         raw = {d["FlightNum"] for d in docs if d["Carrier"] in many}
         got = ids(f"MATCH (f:Flight)-[o:OperatedBy]->(c:Carrier) WHERE c.flights > {busy} RETURN *", "Flight")
@@ -1773,6 +1789,11 @@ def materialized_entities_check(fuse, os_url):
         want = {route(d) for d in docs if d["OriginAirportID"] == hub}
         r = run(fuse, f"MATCH (a:Airport {{id: '{hub}'}})<-[x:RouteFrom]-(r:Route)-[y:RouteTo]->(b:Airport) RETURN *", ontology=ont)
         reached = {hub} | {d["DestAirportID"] for d in docs if d["OriginAirportID"] == hub}
+        routes = Counter(route(d) for d in docs)
+        got = props("MATCH (r:Route) RETURN *", "Route")
+        check(f"MATCH (r:Route) RETURN *: {len(routes)} routes with their flights and average price", not isinstance(got, str)
+              and {i: p.get("flights") for i, p in got.items()} == dict(routes)
+              and all(near(p.get("avgPrice"), average(route, i)) for i, p in got.items()), str(got)[:300])
         check(f"airport to airport over Route: from {hub}", not r.get("error") and _ids_of(r, "Route") == want
               and _ids_of(r, "Airport") == reached, r.get("error") or f"got {_ids_of(r, 'Route')}, expected {want}")
 
@@ -1805,7 +1826,10 @@ def materialized_entities_check(fuse, os_url):
         body = e.read().decode(errors="replace")[:400] if isinstance(e, urllib.error.HTTPError) else ""
         check("materialized entities", False, f"{type(e).__name__}: {e} {body}")
     finally:
-        drop()
+        try:
+            drop()
+        except Exception as e:  # noqa: BLE001  a failed cleanup must not stop the checks after this one
+            check("cleanup", False, f"{type(e).__name__}: {e}")
     return failed
 
 
