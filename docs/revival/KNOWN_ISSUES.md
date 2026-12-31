@@ -703,6 +703,7 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 - **What clients see:** rows, and counts, that were missing. Nothing else changes.
 - **Left:** a decimal such as `1.10` without quotes is read as `1.1`, while the index holds `1.10`. The match is still lost: from both ends if it is the node's `idField`, from the derived end if it is that end's id. Write ids with quotes.
 - Tests: `AggregatePushdownIT.testAnIdTheDocumentWritesAsANumberIsItsText`.
+
 ### Q121 — `=~` (and V1 `like`) with text in more than one place matches rows it should not; `=~ '.*'` keeps nodes that lack the property · **open, read from the code** · severity: silent wrong answers (filed 2026-12-31 from the Q119 audit; not run on a cluster)
 - **Seen:** `LikeUtil.applyWildcardRules` (`fuse-dv-asg`, used by `LikeConstraintTransformationAsgStrategy` and `LikeAnyConstraintTransformationAsgStrategy`) splits the pattern on `*` and turns each piece of text into a separate filter ANDed with the others: `piece*` for an anchored first piece, `*piece` for an anchored last one, `*piece*` otherwise (an `eq` on the ngrams field where the index has one). The order and the overlap of the pieces are lost. `p.name =~ '.*a.*b.*'` also matches "ba", and `'a.*a'` matches "a".
 - **A pattern that is only gaps** (`=~ '.*'`) leaves no piece, so no filter is added: nodes without the property stay in the answer, where Cypher keeps none.
