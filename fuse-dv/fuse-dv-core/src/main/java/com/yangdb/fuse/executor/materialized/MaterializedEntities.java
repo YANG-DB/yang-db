@@ -253,10 +253,10 @@ public class MaterializedEntities {
         written.add(definition.getIdField());
         definition.getKeys().forEach(key -> written.add(key.name));
         definition.getValues().forEach(value -> written.add(value.name));
-        for (String property : accessor.$entity$(definition.getEntity()).getProperties()) {
-            String name = accessor.$property$(property).getName();
-            if (!written.contains(name)) {
-                throw refusal("the ontology's property " + name + " is neither a key nor a value of its definition");
+        // by name, not by eType: as queries find the provider's entities
+        for (String property : accessor.entity$(definition.getEntity()).getProperties()) {
+            if (!written.contains(property)) {
+                throw refusal("the ontology's property " + property + " is neither a key nor a value of its definition");
             }
         }
     }

@@ -481,7 +481,7 @@ engine's configuration (off by default: 403). The engine's role needs [more perm
 | `POST` | builds: creates the index, an ingest pipeline and a transform, and starts one run (202). Refused when the index exists (409) |
 | `POST .../refresh` | runs it again (202). Refused before a build, during a run, and when the block, or the type of a source field, has changed since the build (409) |
 | `GET` | the status: `none`, `running`, `finished` with `lastRun`, `failed` with `failure`, `stopped` or `unknown` |
-| `DELETE` | drops the transform, the index and the pipeline. Refused during a run (409): OpenSearch can't break one off safely. A run cut short by a lost node can stay `running` for 30 minutes or more; if it never ends, delete the transform `yangdb-<index>` in OpenSearch with `?force=true` |
+| `DELETE` | drops the transform, the index and the pipeline. Refused during a run (409): OpenSearch can't break one off safely. Don't send it while a build or refresh call is still being answered: the run could then make an index the engine doesn't recognize, to be deleted in OpenSearch. A run cut short by a lost node can stay `running` for 30 minutes or more; if it never ends, delete the transform `yangdb-<index>` in OpenSearch with `?force=true` |
 
 ```bash
 curl -X POST http://localhost:8888/fuse/catalog/indexProvider/FlightSummaries/materialized/Shift
@@ -519,7 +519,10 @@ For deletions, or a changed block:
    { "actions": [ { "remove": { "index": "flight_shifts_1", "alias": "flight_shifts" } },
                   { "add": { "index": "flight_shifts_2", "alias": "flight_shifts" } } ] }
    ```
-4. Delete what the first build left, in OpenSearch: `DELETE _plugins/_transform/yangdb-flight_shifts_1`,
+   If the first build had no `index`, `flight_shifts` is the index itself and not an alias. Then replace the `remove` action
+   with `{ "remove_index": { "index": "flight_shifts" } }`, which deletes that index in the same step.
+4. Delete what the first build left, in OpenSearch (without an `index`, the names end in `flight_shifts`, and the index is
+   gone already): `DELETE _plugins/_transform/yangdb-flight_shifts_1`,
    `DELETE flight_shifts_1` and `DELETE _ingest/pipeline/yangdb-flight_shifts_1`. The engine's calls now mean the second.
 
 An alias or a pattern can also name any other `Event` entity's index. Two entities should not cover the same index:

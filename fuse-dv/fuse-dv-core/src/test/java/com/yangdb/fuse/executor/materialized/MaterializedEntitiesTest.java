@@ -76,6 +76,7 @@ public class MaterializedEntitiesTest {
     private String hits = "";
     private String failing;
     private String answerLost;
+    private boolean noTransforms;
     private String explain = "null";
     private IndexProvider provider;
     private HttpServer server;
@@ -113,6 +114,9 @@ public class MaterializedEntitiesTest {
 
     /** "status body" */
     private String answer(String method, String at, String body) throws IOException {
+        if (noTransforms && at.contains("/_transform/") && !method.equals("PUT")) {
+            return "400 {\"error\":{\"reason\":\"missing system index\"}}";
+        }
         if ((method + " " + at).equals(failing)) {
             return "403 {\"error\":{\"reason\":\"no permissions\"}}";
         }
@@ -165,8 +169,8 @@ public class MaterializedEntitiesTest {
         Mockito.when(providers.get("Other")).thenReturn(Optional.empty());
         OntologyProvider ontologies = Mockito.mock(OntologyProvider.class);
         Mockito.when(ontologies.get("Shifts")).thenReturn(Optional.of(JSON.readValue("{\"ont\":\"Shifts\",\"entityTypes\":["
-                + "{\"eType\":\"Shift\",\"name\":\"Shift\",\"properties\":[\"carrier\"]}],\"properties\":["
-                + "{\"pType\":\"carrier\",\"name\":\"carrier\",\"type\":\"string\"}]}", Ontology.class)));
+                + "{\"eType\":\"E1\",\"name\":\"Shift\",\"properties\":[\"carrier\"]}],\"properties\":["
+                + "{\"pType\":\"p1\",\"name\":\"carrier\",\"type\":\"string\"}]}", Ontology.class)));
         return new MaterializedEntities(client, providers, ontologies, enabled);
     }
 
@@ -401,6 +405,14 @@ public class MaterializedEntitiesTest {
         stored.put("/flights", JSON.readTree("{\"mappings\":" + FLIGHTS.replace("integer", "float") + "}"));
         assertError(FuseError.Conflict.class, "types of the source's fields have changed (delay is long, and would be double)", () -> entities.refresh("Shifts", "Shift"));
         Assert.assertTrue("the entity stays as it was", stored.containsKey(TRANSFORM));
+    }
+
+    @Test
+    public void testTheFirstBuildOnAClusterThatNeverHadATransform() {
+        noTransforms = true;
+        Assert.assertEquals(MaterializedStatus.NONE, entities.status("Shifts", "Shift").getStatus());
+        Assert.assertEquals(MaterializedStatus.RUNNING, entities.build("Shifts", "Shift").getStatus());
+        Assert.assertTrue(stored.containsKey(TRANSFORM));
     }
 
     @Test

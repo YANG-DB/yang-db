@@ -45,7 +45,7 @@ Only the `Authorization` header is read (no `X-API-Key`, no query parameter). A 
 
 | Role | May |
 |---|---|
-| `read` | queries and everything that reads: `/fuse/query*` (every language, cursors, pages, projections and their aggregations; not deleting), `GET /fuse/catalog/*`, `/fuse/dashboard/*`, `GET /fuse/projection`, `/fuse/metrics`, `/fuse/auth/whoami` |
+| `read` | queries and everything that reads: `/fuse/query*` (every language, cursors, pages, projections and their aggregations; not deleting), `GET /fuse/catalog/*` (except the status of a materialized entity, `.../materialized/{entity}`: `admin`), `/fuse/dashboard/*`, `GET /fuse/projection`, `/fuse/metrics`, `/fuse/auth/whoami` |
 | `admin` | everything: also `/fuse/load/*`, `/fuse/dragons/tutorial/load`, `POST/PUT/DELETE /fuse/catalog/*`, `/fuse/mapping/*`, ontology registration (`/fuse/sql|sparql|graphql/ontology/*`), `/fuse/internal/*`, `/fuse/idgen*`, deleting projections, deleting a query, a cursor or a page (`DELETE /fuse/query/*`, from 0.18.0: a `read` key gets 403), `/sys/*` (thread dump, Jooby metrics, ping), `/fuse/auth/keys*` |
 
 Open without credentials: `OPTIONS` (CORS preflight), `GET /fuse/health` (the Docker and load-balancer health checks),
