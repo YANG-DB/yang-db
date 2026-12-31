@@ -12,7 +12,7 @@ its messages. No query ran against an engine for this note, so "works" for aggre
 
 ## The short version
 
-1. **First stop the silent wrong answers (Q119).** A `WHERE` value that isn't a literal, such as `$x` or `b.name`, is read as text.
+1. **First stop the silent wrong answers (Q119): done 2026-12-30.** A `WHERE` value that isn't a literal, such as `$x` or `b.name`, was read as text; it is refused now.
 2. **Then the everyday query:** parameters, `AS`, `DISTINCT`, `ORDER BY` / `SKIP` / `LIMIT` on properties, `IS NULL`, `[:A|B]`.
 3. **Then the bigger shapes:** a second `MATCH`, `OPTIONAL MATCH`, filtering groups with `WITH`, loops.
 
@@ -27,7 +27,7 @@ its messages. No query ran against an engine for this note, so "works" for aggre
 
 | # | Feature | Item | Units | Cost | Depends on | Risk of a wrong answer |
 |--:|---|---|---:|---|---|---|
-| 1 | Refuse values that aren't literals in `WHERE` | Q119 | ~1 | $5-6 | none | removes one |
+| 1 | Refuse values that aren't literals in `WHERE` (**done**) | Q119 | ~1 | $5-6 | none | removes one |
 | 2 | Parameters `$x` | new | ~2 | $10-12 | 1 | low |
 | 3 | `ORDER BY`, `SKIP`, `LIMIT` on properties | F34.4b, 7.11e | ~4 | $20-24 | 4a for ordering by an alias | **high** |
 | 4 | `RETURN` aliases and `DISTINCT` (4a), expressions (4b) | F39 | 3 (~1 + ~2) | $15-18 | design note | 4a low, 4b medium |
@@ -49,11 +49,10 @@ F18's pushdown for hops with derived ends (3 units) makes counts faster. It adds
 
 ## Each item
 
-### 1. Refuse values that aren't literals (Q119)
-- **Today:** `WHERE p.name = $x` filters on the text `{x}`. `p.name = q.name`, `toUpper('a')`, `1 + 2` and `null` are read as text too, and `IN $list` is an empty list. No refusal. On a relationship property the translator crashes. A number property should fail later, with an unclear error (read from the code).
-- **Why it matters:** parameters are how applications send values. With `<>` or `NOT IN`, every row most likely comes back.
-- **Also decide:** `=~` understands only `.*`; other patterns are compared as plain text. Refuse them or run them as real regular expressions.
-- **When:** it is a silent error, so it fits the 0.23.0 bug list better than waiting for 0.24.0.
+### 1. Refuse values that aren't literals (Q119): done 2026-12-30
+- **Was:** `WHERE p.name = $x` filtered on the text `{x}`. `p.name = q.name`, `toUpper('a')`, `1 + 2` and `null` were read as text too, and `IN $list` was an empty list. On a relationship property the translator crashed.
+- **Now:** each is refused with a message that names the value and says what to write instead ([KNOWN_ISSUES](KNOWN_ISSUES.md), Q119). `=~` takes only `.*`; other patterns are refused, not run as real regular expressions.
+- **Release note:** queries that were accepted are now refused.
 
 ### 2. Parameters
 - **Today:** the request already carries `parameters`, but only `knn()` reads them. `LIMIT $n` with an aggregate: `LIMIT must be an integer number, not an expression or a parameter`.
@@ -98,7 +97,7 @@ F18's pushdown for hops with derived ends (3 units) makes counts faster. It adds
 ### 9. Loops
 - **Today:** `Cyclic patterns are not supported: a relationship ends on (a), which the pattern already reaches`. A pattern that ends on a bound node without a loop is refused with the rewrite that works.
 - **Why:** fraud rings, circular ownership, money that comes back.
-- **Way around today:** match the open chain `(a)-->(b)-->(c)-->(d)`, return the ids and compare `a.id` with `d.id` in the client. Writing `WHERE a.id = d.id` doesn't work (Q119).
+- **Way around today:** match the open chain `(a)-->(b)-->(c)-->(d)`, return the ids and compare `a.id` with `d.id` in the client. Writing `WHERE a.id = d.id` is refused (Q119).
 - **First version:** plan the open chain and check in the engine that the last node is the first, with the traversal budgets. New territory: the query is a tree inside the engine.
 
 ### 10. More variable-length forms
@@ -120,6 +119,8 @@ Each slice compares its rows with an oracle that computes the expected rows from
 [`cypher-coverage.yml`](../spec/cypher-coverage.yml), and re-runs the openCypher TCK check.
 
 ## What the compatibility page got wrong
+
+This is how it stood before Q119 was fixed; the rows marked **wrong** below are refused now.
 
 The [page](../cypher-compatibility.html) was mostly right: aggregates, ordering them and variable-length paths were already there. Corrected with this note:
 

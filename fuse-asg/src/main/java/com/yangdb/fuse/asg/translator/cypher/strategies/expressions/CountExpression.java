@@ -95,10 +95,12 @@ public class CountExpression extends BaseEqualityExpression<BinaryOperatorExpres
                 && isCount(cypher);
     }
 
-    /** true when the comparison is on a {@code count(...)} aggregate */
+    /** true when the left side of the comparison is {@code count(x)} of a variable */
     public static boolean isCount(org.opencypher.v9_0.expressions.Expression cypher) {
-        return !cypher.findAggregate().isEmpty()
-                && cypher.findAggregate().get() instanceof FunctionInvocation
-                && ((FunctionInvocation) cypher.findAggregate().get()).name().equalsIgnoreCase(COUNT);
+        org.opencypher.v9_0.expressions.Expression lhs = ((BinaryOperatorExpression) cypher).lhs();
+        return lhs instanceof FunctionInvocation
+                && ((FunctionInvocation) lhs).name().equalsIgnoreCase(COUNT)
+                && ((FunctionInvocation) lhs).args().size() == 1
+                && ((FunctionInvocation) lhs).args().head() instanceof Variable;
     }
 }

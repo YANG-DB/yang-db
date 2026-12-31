@@ -91,7 +91,7 @@ public class SearchFunctionExpression extends BaseExpressionStrategy {
         String tag = ((org.opencypher.v9_0.expressions.Variable) property.map()).name();
         String keyName = property.propertyKey().name();
         Constraint constraint = Constraint.of(ops[CypherUtils.negated(expression) ? 1 : 0], ((StringLiteral) args.get(1)).value());
-        addFilter(parent, expression, query, context, tag, keyName, () -> constraint, () -> constraint);
+        addFilter(parent, expression, query, context, tag, keyName, constraint);
     }
 
     @Override

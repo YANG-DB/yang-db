@@ -102,7 +102,7 @@ public class KnnFunctionExpression extends BaseExpressionStrategy {
         } catch (IllegalArgumentException e) {
             throw CypherUtils.unsupportedCondition(expression, e.getMessage());
         }
-        addFilter(parent, expression, query, context, tag, property.propertyKey().name(), () -> constraint, () -> constraint);
+        addFilter(parent, expression, query, context, tag, property.propertyKey().name(), constraint);
     }
 
     /** a knn condition in the group or in one of its nested groups */

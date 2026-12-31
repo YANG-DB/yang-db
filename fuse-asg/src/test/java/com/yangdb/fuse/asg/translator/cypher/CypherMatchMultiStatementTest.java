@@ -37,7 +37,7 @@ public class CypherMatchMultiStatementTest {
                 "   (person:Entity)-[:hasEvalue]->(personName:Evalue {stringValue:'Tom Hanks'}), " +
                 "   (person:Entity)-[tomActedIn:relatedEntity {category:'ACTED_IN'}]->(m1:Entity), " +
                 "   (otherPerson:Entity)-[othersActedIn:relatedEntity {category:'ACTED_IN'}]->(m2:Entity) " +
-                " Where m1.name = m2.name " +
+                " Where m1.name = 'a name' " +
                 " Return *";
         final AsgQuery query = translator.translate(new QueryInfo<>(s,"q", TYPE_CYPHERQL, "ont"));
 
@@ -55,7 +55,7 @@ public class CypherMatchMultiStatementTest {
                             "                                                                                                                                                                                                                             └─?[..][700], \n" +
                             "                                                                                                                                                                                                                                     └─?[702]:[category<eq,ACTED_IN>], \n" +
                             "                                                                                                                                                  └─?[..][801], \n" +
-                            "                                                                                                                                                          └─?[801]:[name<eq,m2.name>]]";
+                            "                                                                                                                                                          └─?[801]:[name<eq,a name>]]";
         assertEquals(expected, print(query.withProjectedFields(Collections.EMPTY_MAP)));
     }
 

@@ -10,6 +10,7 @@ import com.yangdb.fuse.model.query.QueryInfo;
 import com.yangdb.fuse.model.query.Rel;
 import com.yangdb.fuse.model.query.properties.RelProp;
 import com.yangdb.fuse.model.query.quant.Quant1;
+import com.yangdb.fuse.model.resourceInfo.FuseError;
 import org.apache.commons.io.IOUtils;
 import org.junit.Before;
 import org.junit.Test;
@@ -26,6 +27,8 @@ import static com.yangdb.fuse.model.query.properties.constraint.ConstraintOp.*;
 import static com.yangdb.fuse.model.query.quant.QuantType.all;
 import static com.yangdb.fuse.model.transport.CreateQueryRequestMetadata.TYPE_CYPHERQL;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 /**
  * Created by lior.perry
@@ -107,37 +110,17 @@ public class CypherMatchGreaterThanEqualWithWhereAndOpLabelTranslatorTest {
         assertEquals(print(expected), print(query));
     }
 
+    /** Q119: b.age used to be read as the text "b.age" */
     @Test
-    public void testMatch_A_where_A_OfType_AND_A_OfType_And_B_Return_All() {
+    public void testComparisonWithAPropertyOfAnotherNodeIsRefused() {
         AsgTranslator<QueryInfo<String>,AsgQuery> translator = new CypherTranslator(() -> Collections.singleton(match));
         String q = "MATCH (a)--(b) where a:Dragon AND (a.age < b.age AND b.birth >= '28/01/2001')  RETURN a";
-        final AsgQuery query = translator.translate(new QueryInfo<>(q,"q", TYPE_CYPHERQL, "ont"));
-        final AsgEBase<Quant1> quantA = quant1(100, all);
-        quantA.addNext(rel(2, "*", Rel.Direction.RL,"Rel_#2")
-                .addNext(unTyped(3, "b")
-                        .next(quant1(300, all)
-                                .addNext(
-                                        ePropGroup(301,all,
-                                                of(301, "birth", of(ge, "28/01/2001")))
-                                )
-                        )));
-        quantA.addNext(
-                ePropGroup(101,all,
-                        of(101, "age", of(lt, "b.age")),
-                        of(102, "type", of(inSet, Arrays.asList("Dragon")))));
-
-        AsgQuery expected = AsgQuery.Builder
-                .start("cypher_", "Dragons")
-                .next(unTyped(1, "a"))
-                .next(quantA)
-                .build();
-
-        Map<String, List<AsgEBase<EBase>>> fields = new HashMap<>();
-        fields.put("a", Collections.singletonList(AsgQueryUtil.getByTag(expected.getStart(), "a").get()));
-        fields.put("b", Collections.singletonList(AsgQueryUtil.getByTag(expected.getStart(), "b").get()));
-        fields.put("Rel_#2", Collections.singletonList(AsgQueryUtil.getByTag(expected.getStart(), "Rel_#2").get()));
-        expected.setProjectedFields(fields);
-        assertEquals(print(expected), print(query));
+        try {
+            translator.translate(new QueryInfo<>(q,"q", TYPE_CYPHERQL, "ont"));
+            fail("expected a refusal");
+        } catch (FuseError.FuseErrorException e) {
+            assertTrue(e.getError().getErrorDescription(), e.getError().getErrorDescription().contains("'b.age' is a property, not a value"));
+        }
     }
 
     @Test

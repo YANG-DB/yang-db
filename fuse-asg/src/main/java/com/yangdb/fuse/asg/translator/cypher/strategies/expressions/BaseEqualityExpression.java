@@ -35,8 +35,13 @@ import com.yangdb.fuse.model.query.properties.RelPropGroup;
 import com.yangdb.fuse.model.query.properties.constraint.Constraint;
 import com.yangdb.fuse.model.query.properties.constraint.ConstraintOp;
 import org.opencypher.v9_0.expressions.BinaryOperatorExpression;
+import org.opencypher.v9_0.expressions.ListLiteral;
 import org.opencypher.v9_0.expressions.Literal;
+import org.opencypher.v9_0.expressions.Null;
+import org.opencypher.v9_0.expressions.Parameter;
 import org.opencypher.v9_0.expressions.Property;
+import org.opencypher.v9_0.expressions.UnaryAdd;
+import org.opencypher.v9_0.expressions.UnarySubtract;
 import org.opencypher.v9_0.expressions.Variable;
 
 import java.util.Collections;
@@ -59,16 +64,51 @@ public abstract class BaseEqualityExpression<T extends BinaryOperatorExpression>
             throw CypherUtils.unsupportedCondition(expression, "its left side must be a property of a pattern variable, such as p.name");
         }
 
-        if (rhs instanceof Variable) {
+        checkValue(expression, rhs);
+        addFilter(parent, expression, query, context, getTagName(lhs), keyNameOp.get(),
+                negateIf(expression, constraint(exp.canonicalOperatorSymbol(), rhs)));
+    }
+
+    /**
+     * Q119: the right side must be a value this operator can read; anything else fails the query, since the filter
+     * would compare the property with its text. Here one literal; {@code IN} and {@code =~} have their own rule.
+     */
+    protected void checkValue(Expression expression, org.opencypher.v9_0.expressions.Expression value) {
+        checkLiteral(expression, "its right side", value);
+    }
+
+    protected static void checkLiteral(Expression expression, String where, org.opencypher.v9_0.expressions.Expression value) {
+        if (value instanceof Literal && !(value instanceof Null)) return;
+        throw CypherUtils.unsupportedCondition(expression, where + " " + text(value) + " " + notALiteral(value));
+    }
+
+    /** what the value is, and what to write instead */
+    private static String notALiteral(org.opencypher.v9_0.expressions.Expression value) {
+        if (value instanceof Variable) {
             // Q44: a bare name is a variable, not a string; an undefined one is refused earlier (checkScope)
-            throw CypherUtils.unsupportedCondition(expression, "its right side '" + ((Variable) rhs).name()
-                    + "' is a pattern element, not a value; a string value must be quoted: '" + ((Variable) rhs).name() + "'");
+            return "is a pattern element, not a value; a string value must be quoted: " + text(value);
         }
-        String keyName = keyNameOp.get();
-        String tag = getTagName(lhs);
-        addFilter(parent, expression, query, context, tag, keyName,
-                () -> negateIf(expression, constraint(exp.canonicalOperatorSymbol(), rhs)),
-                () -> negateIf(expression, constraint(exp.canonicalOperatorSymbol(), (org.opencypher.v9_0.expressions.Expression) literal(lhs, rhs))));
+        if (value instanceof Parameter) {
+            return "is a parameter, which only knn() reads; write the value itself in the query";
+        }
+        if (value instanceof Null) {
+            return "matches nothing: no value equals null; leave it out";
+        }
+        if (value instanceof Property) {
+            return "is a property, not a value; return both properties and compare them in the client";
+        }
+        if (value instanceof ListLiteral) {
+            return "is a list, not one value; to match any value of a list use IN, as in p.name IN ['a', 'b']";
+        }
+        if (value instanceof UnarySubtract || value instanceof UnaryAdd) {
+            return "is an expression, not a value; write a negative number without a space (-5) and a positive one without a sign (5)";
+        }
+        return "is an expression, not a value; compute it first and write the result in the query";
+    }
+
+    /** the value as written, quoted, for error messages */
+    protected static String text(org.opencypher.v9_0.expressions.Expression value) {
+        return "'" + (value instanceof Parameter ? "$" + ((Parameter) value).name() : value.asCanonicalStringVal()) + "'";
     }
 
     /**
@@ -119,27 +159,6 @@ public abstract class BaseEqualityExpression<T extends BinaryOperatorExpression>
             return Optional.empty();
 
         return Optional.of(((Property) prop).propertyKey().name());
-    }
-
-    protected Optional<String> getExpressionName(org.opencypher.v9_0.expressions.Expression lhs) {
-
-        Property property = null;
-        if (Property.class.isAssignableFrom(lhs.getClass())) {
-            property = ((Property) lhs);
-        }
-
-        if (CypherUtils.var(property).isEmpty()) return Optional.empty();
-
-        Variable variable = CypherUtils.var(property).get(0);
-        //first find the node element by its var name in the query
-
-        return Optional.of(variable.name());
-    }
-
-    protected Object literal(org.opencypher.v9_0.expressions.Expression lhs,
-                             org.opencypher.v9_0.expressions.Expression rhs) {
-        return Literal.class.isAssignableFrom(lhs.getClass()) ? ((Literal) lhs) :
-                Literal.class.isAssignableFrom(rhs.getClass()) ? ((Literal) rhs) : null;
     }
 
     protected abstract T get(org.opencypher.v9_0.expressions.Expression expression);

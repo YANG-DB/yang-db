@@ -26,11 +26,16 @@ import com.bpodgursky.jbool_expressions.Expression;
 import com.yangdb.fuse.asg.translator.cypher.strategies.CypherUtils;
 import com.yangdb.fuse.model.query.properties.constraint.Constraint;
 import org.opencypher.v9_0.expressions.RegexMatch;
+import org.opencypher.v9_0.expressions.StringLiteral;
+
+import java.util.regex.Pattern;
 
 import static com.yangdb.fuse.model.query.properties.constraint.Constraint.of;
 import static com.yangdb.fuse.model.query.properties.constraint.ConstraintOp.like;
 
 public class LikeExpression extends BaseEqualityExpression<RegexMatch> {
+    /** what is left of a pattern without its {@code .*} must have none of these */
+    private static final Pattern REGEX_SYNTAX = Pattern.compile("[\\\\.\\[\\]{}()*+?^$|]");
 
     @Override
     protected RegexMatch get(org.opencypher.v9_0.expressions.Expression expression) {
@@ -43,6 +48,18 @@ public class LikeExpression extends BaseEqualityExpression<RegexMatch> {
                     .replace(".*","*"));
         }
         throw new IllegalArgumentException("condition "+literal.asCanonicalStringVal()+" doesn't match any supported V1 constraints");
+    }
+
+    /** Q119: {@code .*} is the only part of a regular expression that the {@code like} filter can run */
+    @Override
+    protected void checkValue(Expression expression, org.opencypher.v9_0.expressions.Expression value) {
+        super.checkValue(expression, value);
+        if (!(value instanceof StringLiteral)
+                || REGEX_SYNTAX.matcher(((StringLiteral) value).value().replace(".*", "")).find()) {
+            throw CypherUtils.unsupportedCondition(expression, "=~ takes a string in which '.*' (any text) is the only "
+                    + "regular-expression syntax, as in p.name =~ 'a.*b'; for text that holds other special characters "
+                    + "use =, CONTAINS, STARTS WITH or ENDS WITH");
+        }
     }
 
     @Override
