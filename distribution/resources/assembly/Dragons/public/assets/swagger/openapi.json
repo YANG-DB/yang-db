@@ -258,6 +258,243 @@
         "operationId": "getSchema"
       }
     },
+    "/catalog/indexProvider/{id}/materialized/{entity}": {
+      "post": {
+        "tags": [
+          "catalog"
+        ],
+        "summary": "Build a materialized entity's index",
+        "description": "Creates the index, an ingest pipeline and an OpenSearch transform, and starts one run. Refused (400) when the definition doesn't fit the source index, also when a text key contains the id's separator, and (409) when the index exists. Needs `fuse.materialized.enabled = true` in the engine's configuration, else 403.",
+        "operationId": "buildMaterializedEntity",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "the ontology of the index provider",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "entity",
+            "in": "path",
+            "description": "an entity type with a `materialized` block",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "the run has started; read its status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaterializedStatusResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "catalog"
+        ],
+        "summary": "The status of a materialized entity",
+        "description": "The last run of its transform. Needs `fuse.materialized.enabled = true` in the engine's configuration, else 403.",
+        "operationId": "getMaterializedEntity",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "the ontology of the index provider",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "entity",
+            "in": "path",
+            "description": "an entity type with a `materialized` block",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "the status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaterializedStatusResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "catalog"
+        ],
+        "summary": "Drop a materialized entity's index",
+        "description": "Deletes the transform, the index and the pipeline. An index the engine did not build for this entity is left alone (409). Needs `fuse.materialized.enabled = true` in the engine's configuration, else 403.",
+        "operationId": "dropMaterializedEntity",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "the ontology of the index provider",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "entity",
+            "in": "path",
+            "description": "an entity type with a `materialized` block",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "force",
+            "in": "query",
+            "description": "drop also while a run is under way (else 409)",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "dropped",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaterializedStatusResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/catalog/indexProvider/{id}/materialized/{entity}/refresh": {
+      "post": {
+        "tags": [
+          "catalog"
+        ],
+        "summary": "Run a materialized entity's transform again",
+        "description": "Entities are added and updated in place, never deleted. Refused (409) before a build, while a run is under way, and when the definition has changed since the build. Needs `fuse.materialized.enabled = true` in the engine's configuration, else 403.",
+        "operationId": "refreshMaterializedEntity",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "the ontology of the index provider",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "entity",
+            "in": "path",
+            "description": "an entity type with a `materialized` block",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "the run has started; read its status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MaterializedStatusResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
     "/dashboard/count": {
       "get": {
         "tags": [
@@ -8943,6 +9180,13 @@
             "items": {
               "$ref": "#/components/schemas/QueryProfile"
             }
+          },
+          "materialized": {
+            "type": "array",
+            "description": "How old each materialized entity of the ontology is (F51.3); absent when there is none, or the feature is off.",
+            "items": {
+              "$ref": "#/components/schemas/MaterializedStatus"
+            }
           }
         }
       },
@@ -11243,6 +11487,62 @@
             ]
           ]
         }
+      },
+      "MaterializedStatus": {
+        "type": "object",
+        "description": "How the index of a materialized entity stands (F51.3).",
+        "required": [
+          "entity",
+          "index",
+          "status"
+        ],
+        "properties": {
+          "entity": {
+            "type": "string",
+            "description": "the entity type"
+          },
+          "index": {
+            "type": "string",
+            "description": "the index the engine builds; in a query's profile, the index the query read"
+          },
+          "status": {
+            "enum": [
+              "none",
+              "running",
+              "finished",
+              "failed",
+              "stopped",
+              "unknown"
+            ],
+            "type": "string",
+            "description": "`none`: not built, or its transform was deleted. `unknown`: OpenSearch could not be asked, or did not say."
+          },
+          "lastRun": {
+            "type": "string",
+            "format": "date-time",
+            "description": "when the last run finished; only with `finished`"
+          },
+          "failure": {
+            "type": "string",
+            "description": "why the last run failed; only with `failed`"
+          }
+        }
+      },
+      "MaterializedStatusResponse": {
+        "description": "A ContentResponse whose data is a MaterializedStatus.",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/ContentResponse"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/MaterializedStatus"
+              }
+            }
+          }
+        ]
       }
     },
     "examples": {

@@ -82,6 +82,8 @@ public final class RouteRoles {
             new Rule(ANY, "/fuse/mapping(/.*)?", Access.ADMIN),
             new Rule(ANY, "/fuse/(sql|sparql|graphql)/ontology(/.*)?", Access.ADMIN),
             new Rule(WRITES, "/fuse/catalog(/.*)?", Access.ADMIN),
+            // F51.3: its answer can hold an OpenSearch error, and it asks the cluster
+            new Rule(READS, "/fuse/catalog/indexProvider/[^/]+/materialized/[^/]+", Access.ADMIN),
             new Rule(set("DELETE"), "/fuse/projection", Access.ADMIN),
             new Rule(set("DELETE"), "/fuse/query/[^/]+/projection", Access.ADMIN),
             // F12 P4: deleting a query, a cursor or a page changes what other callers see: not for a read key

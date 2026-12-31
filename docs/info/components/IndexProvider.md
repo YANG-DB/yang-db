@@ -406,7 +406,7 @@ read at startup; a provider that breaks one is refused with HTTP 400 and the rea
   analyzer.
 - **No other keys:** a `Filter` entity has no `props`, `partition`, `idField`, `fields` or `nested`: its base's apply.
   `of` and `query` are refused on any other kind. An unknown `mapping` kind is refused rather than ignored.
-  `idTemplate` is reserved (query-defined relationships come later) and refused.
+  `idTemplate` is refused outside a [`materialized` block](#materialized-entities).
 - **Ontology:** the ontology lists the `Filter` entity as an entity type. Its properties must be a subset of the
   base's, and each relationship pair it is in needs the same pair with the base (`(Person)-[Own]->(BlackDragon)`
   needs `(Person)-[Own]->(Dragon)`). This is checked when the schema is built, on the first query.
@@ -432,17 +432,91 @@ Limits: `Filter` relationships (a relationship type defined by a query) are not 
 entity is the target (`eTypeB`) of a `Field` relationship, hops into it work (base pair, then the check), but a hop
 out of it back over that relationship is not supported and returns nothing.
 
-## Entities built by an OpenSearch transform
+## Materialized entities
 
 A business entity that no single document describes, such as a carrier with its number of flights, or a session, can be
-kept as an index by an [OpenSearch index transform](https://docs.opensearch.org/latest/im-plugin/index-transforms/index/)
-and mapped like any other existing index: `Event` for the entity, `Field` for its relationships. You create and run the
-transform; the engine only reads its index.
+kept as an index of its own: one document per distinct key, with numbers computed over the documents that share it. An
+[OpenSearch index transform](https://docs.opensearch.org/latest/im-plugin/index-transforms/index/) builds it, and it is
+mapped like any other existing index: `Event` for the entity, `Field` for its relationships. Queries are the same whoever
+runs the transform: the engine (below), or you
+([what to watch for](../../revival/F51_3_MATERIALIZED_ENTITIES.md#if-you-run-the-transform-yourself)).
 
-[examples/flights/materialized](https://github.com/YANG-DB/yang-db/tree/main/examples/flights/materialized) does this for
-three entities; follow [the rules for the transform and its index](../../revival/F51_3_MATERIALIZED_ENTITIES.md#2-how-it-is-declared-today),
-such as one field for the id. What to know when you query them:
-- **Answers are as old as the last run.** A document whose entity isn't built yet has no relationship to it, and an entity
-  whose documents are gone stays until you rebuild its index.
-- **An alias or a pattern can name the index.** Two entities must not cover the same index: an untyped `(n)` could not tell
-  their documents apart, and fails.
+### Built by the engine: the `materialized` block
+
+The block goes on the `Event` entity whose index the engine should build (ROADMAP F51.3):
+
+```json
+{
+  "type": "Shift", "partition": "static", "mapping": "Event", "idField": "shiftId",
+  "props": { "values": ["flight_shifts"] },
+  "materialized": {
+    "source": "opensearch_dashboards_sample_data_flights",
+    "query": { "term": { "Cancelled": false } },
+    "key": [ { "field": "Carrier", "name": "carrier" },
+             { "field": "timestamp", "name": "start", "interval": "6h" } ],
+    "idTemplate": "shift:{carrier}:{start}",
+    "values": [ { "name": "flights", "function": "count" },
+                { "name": "delayMin", "function": "sum", "field": "FlightDelayMin" } ]
+  }
+}
+```
+
+| Key | Meaning |
+|---|---|
+| `source` | the one index to read: its own name, not an alias or a pattern |
+| `index` | optional: the index to build, when it is not the name in `props` ([a rebuild without a gap](#a-rebuild-without-a-gap)) |
+| `query` | optional: which documents take part, with the clauses a [`Filter` entity](#filter-entities-since-0190) may use |
+| `key` | the fields that make one entity, and the property each becomes: a `keyword`, a whole number, or a `date` with an `interval` (`ms`, `s`, `m`, `h`, `d`; fixed windows in UTC). Documents without one of them are left out |
+| `idTemplate` | the id, written to `idField`. It names every key once, with the same single character between any two. Not needed for one `keyword` key named as the `idField` |
+| `values` | the numbers: `count` (no `field`), `sum`, `avg`, `min`, `max`. `min` and `max` also take a `date`. A property is absent where no document has a value (a `sum` is then 0) |
+
+The entity has no `fields`: the names in the block are the property names. A provider that breaks these rules is refused when
+it is registered (400). **Registering one starts nothing.** An older engine ignores the block and can still read the index.
+
+Four calls do the work. They need the `admin` role when authentication is on, and `fuse.materialized.enabled = true` in the
+engine's configuration (off by default: 403). The engine's role needs [more permissions](../../deploy/aws.md#materialized-entities).
+
+| Call, under `/fuse/catalog/indexProvider/{ontology}/materialized/{entity}` | What it does |
+|---|---|
+| `POST` | builds: creates the index, an ingest pipeline and a transform, and starts one run (202). Refused when the index exists (409) |
+| `POST .../refresh` | runs it again (202). Refused before a build, during a run, and when the block has changed since the build (409) |
+| `GET` | the status: `none`, `running`, `finished` with `lastRun`, `failed` with `failure`, `stopped` or `unknown` |
+| `DELETE` | drops the transform, the index and the pipeline. Refused during a run (409) unless `?force=true` |
+
+```bash
+curl -X POST http://localhost:8888/fuse/catalog/indexProvider/FlightSummaries/materialized/Shift
+curl -H 'Accept: application/json' http://localhost:8888/fuse/catalog/indexProvider/FlightSummaries/materialized/Shift
+```
+
+A build is also refused (400) when the source lacks a field or its type doesn't fit, when the ontology gives the entity a
+property the block doesn't compute, and when a text key contains the separator of the `idTemplate`: `a:b` + `c` and `a` +
+`b:c` would be one id. If such a document arrives during a run, the run fails and its status says why. The engine writes and
+deletes only an index it built for that entity. After `finished`, new rows are visible at the index's next refresh (OpenSearch's
+default is 1 second).
+
+### How old the answers are
+
+- **Answers are as old as the last run,** and there is no schedule yet: call `refresh`. With `profile=true` a query's
+  [profile](../profile.md) has the last run of each of the ontology's materialized entities.
+- **A refresh adds and updates entities, and never deletes one.** An entity whose documents are gone stays until a rebuild.
+- **A document whose entity isn't built yet** has no relationship to it, so a pattern over that relationship leaves it out.
+- **During a run** a query can see some entities updated and others not.
+
+### A rebuild without a gap
+
+For deletions, or a changed block:
+
+1. Put an alias in `props`, and the real index in `index`: `"props": {"values": ["flight_shifts"]}` and
+   `"index": "flight_shifts_1"`. The first build creates the alias when nothing has that name.
+2. Change `index` to `flight_shifts_2`, register the provider again, and build. Queries still read the first one.
+3. When the status is `finished`, move the alias:
+   ```
+   POST _aliases
+   { "actions": [ { "remove": { "index": "flight_shifts_1", "alias": "flight_shifts" } },
+                  { "add": { "index": "flight_shifts_2", "alias": "flight_shifts" } } ] }
+   ```
+4. Delete what the first build left, in OpenSearch: `DELETE _plugins/_transform/yangdb-flight_shifts_1`,
+   `DELETE flight_shifts_1` and `DELETE _ingest/pipeline/yangdb-flight_shifts_1`. The engine's calls now mean the second.
+
+An alias or a pattern can also name any other `Event` entity's index. Two entities must not cover the same index: an untyped
+`(n)` could not tell their documents apart, and fails.

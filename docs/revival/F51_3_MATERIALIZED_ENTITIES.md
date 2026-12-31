@@ -1,12 +1,13 @@
 # F51.3: Materialized entities (design note and first slice)
 
-Status: **first slice built, 2026-12-31; the engine-managed part waits for the owner's decisions** (last section).
+Status: **the engine builds, refreshes and drops them on request, 2026-12-31** (decisions 1 to 6 below; a schedule and
+direct relationships are not built). How to use it: [IndexProvider.md](../info/components/IndexProvider.md#materialized-entities).
 Roadmap: [F51.3](ROADMAP.md). Before it: [F51.1 Filter entities](F51_1_FILTER_ENTITIES.md). Related:
 [materialized graph views (F38)](MATERIALIZED_GRAPH_VIEWS.md). Nothing here is measured: no storage, build time or latency.
 
-**In short:** an OpenSearch index transform can keep a business entity as an index, and the engine can already query that
-index like any other type. No engine code was needed. What is missing is the part where the *engine* creates and runs the
-transform, and that needs decisions about the file format, the API and refreshes.
+**In short:** an OpenSearch index transform keeps a business entity as an index, and the engine queries that index like any
+other type. The first slice showed this with a script and no engine code; in the second the engine creates and runs the
+transform itself, from a block in the index provider.
 
 ## 1. What a materialized entity is
 
@@ -27,20 +28,25 @@ distinct key**, plus numbers computed over the documents that share the key.
   `Field` relationship. A relationship between two other entities is an entity with two of them:
   `(Airport)<-[:RouteFrom]-(Route)-[:RouteTo]->(Airport)`.
 
-## 2. How it is declared today
+## 2. How it is declared
 
-Three parts, all in [examples/flights/materialized](https://github.com/YANG-DB/yang-db/tree/main/examples/flights/materialized):
+As an `Event` entity with a `materialized` block (source, filter, key, id, numbers), described in IndexProvider.md. From it the
+engine makes three things, and nothing else holds state:
 
-1. **OpenSearch** (one file per entity): the transform (`groups` are the key, `aggregations` the numbers), the target
-   index with its field types, and an ingest pipeline that writes the id.
-2. **The ontology** lists the entity and its properties like any other.
-3. **The index provider** maps the target index with the kinds of F21: `Event` for the entity, `Field` for its
-   relationships. No new key and no new kind.
+- the index, with explicit field types. Its mapping's `_meta.yangdb` has the ontology, the entity and the definition it was built
+  from, so a drop or refresh recognizes an index that isn't its own, or a changed definition;
+- the ingest pipeline `yangdb-<index>` (the index's default), one script that applies the rules of the table below;
+- the transform `yangdb-<index>`, which runs once per call.
+
+### If you run the transform yourself
+
+[examples/flights/materialized](https://github.com/YANG-DB/yang-db/tree/main/examples/flights/materialized) has both ways: the
+index provider's blocks, and for each entity a file with the transform, index and pipeline that `materialize.py` creates.
 
 **The id.** `Event` needs one field that holds the id (`idField`). With one key, that is the key (`carrier`). With more,
 the pipeline joins them: `shift:{carrier}:{start}`. The id depends on the key only, so it survives refreshes and rebuilds.
 
-**Rules for the OpenSearch part.** The example follows all of them:
+**Rules for the OpenSearch part.** The engine and the example follow all of them:
 
 | Rule | Why |
 |---|---|
@@ -53,7 +59,13 @@ the pipeline joins them: `shift:{carrier}:{start}`. The id depends on the key on
 
 ## 3. How it is built and refreshed
 
-`materialize.py build | refresh | drop` does it with OpenSearch's own API. The engine takes no part.
+By the four calls of IndexProvider.md, or by `materialize.py build | refresh | drop` with OpenSearch's own API.
+
+**A refresh deletes the transform and creates it again**, under the same name, instead of OpenSearch's `_start`. From the plugin's
+source (2.19 branch): a run that failed half-way records the last key it read, and `_start` goes on from there, so the
+entities before it would keep their old values under a "finished". The documents' ids depend on the transform's name and the
+key only, so they are still updated in place. The price is one small leftover record per run in OpenSearch's own
+`.opendistro-ism-config` index: the plugin doesn't delete a transform's run record with it.
 
 | Case | What happens |
 |---|---|
@@ -71,8 +83,8 @@ deletions stay unseen there too, and a date window with a `format` fails.
 
 ## 4. What is refused, and what can't be built
 
-- **Refused by the engine already:** an unknown mapping kind, such as `"mapping": "Materialized"`; `query` and `of`
-  outside a `Filter` entity; `idTemplate` anywhere (reserved in F51.1 for this).
+- **Refused by the engine:** an unknown mapping kind, such as `"mapping": "Materialized"`; `idTemplate` outside the block;
+  what IndexProvider.md lists. As a key: a decimal, a boolean, `text`, an `ip` and anything inside `nested` documents.
 - **Not by a transform:**
   - An entity from two indices, or from a parent and a child document. `calls` between services needs that join, unless
     each span names both services.
@@ -80,37 +92,31 @@ deletions stay unseen there too, and a date window with a `format` fails.
     `startTime` is `date_nanos`, so a Service can be built from spans as they are, but not a Service per hour.
 - **Not by the engine:**
   - A relationship document with two foreign ids, `(Airport)-[:Route]->(Airport)`, without an entity between them.
-  - An untyped pattern (`(n)`) when an entity is mapped by an alias or a pattern
-    ([Q129](KNOWN_ISSUES.md)). Swapping an alias after a rebuild needs that fixed first.
 - **Not checked:** what a transform costs the cluster; transforms on a managed domain with the engine's role.
 
 ## 5. Tests
 
-- **Docker e2e** (`materialized_entities_check` in `doc_queries.py`): the three entities from the 200-flight fixture on a
-  real OpenSearch, with expected values computed from the fixture. Ids, every computed property, conditions, hops between
-  materialized entities and to raw flights, counts, and each row of the table in section 3 except the changed definition.
-- **Java:** `FlightSummariesSchemaTest` (the example's mapping), and a test in `VertexLabelResolutionTest` that records Q129.
+- **Docker e2e:** `materialized_entities_check` in `doc_queries.py` checks the three entities from the 200-flight fixture on a
+  real OpenSearch, with expected values computed from the fixture: ids, every computed property, conditions, hops between
+  materialized entities and to raw flights, counts, and each row of the table in section 3 except the changed definition. It runs twice,
+  once with `materialize.py` and once with the engine as the builder. `docker/e2e/materialized_entities.py` adds the
+  refusals, values that are missing, a changed definition, and the rebuild behind an alias.
+- **Java:** `MaterializedDefinitionTest` (the block's rules), `MaterializedEntitiesTest` (what the engine asks of OpenSearch, against
+  a stub), `MaterializedRoutesTest`, `RestCallActionTest`, and `FlightSummariesSchemaTest` (the example's mapping).
 - The embedded OpenSearch of the Java tests has no transform plugin, so only the Docker suite can run one.
 
-## 6. Decisions for the owner
+## 6. Decisions
 
-Nothing below is built. Each has a recommendation.
+Items 1 to 6 were approved by the owner on 2026-12-31 and are built as written here.
 
-1. **Who creates and runs the transform?** The operator, as now, or the engine. *Recommended: the engine, on request
-   only.* The roadmap says the engine manages it. It needs permission to manage transforms and to write the target
-   index, so it should be off by default.
-2. **Where is the definition written?** *Recommended: a block on the `Event` entity in the index provider* (source,
-   filter, key, numbers), with the filter under F51.1's rules. Queries don't change, and an older engine can still read
-   the index. The alternative, a new kind `Materialized`, is refused by older engines. The block's name is open.
-3. **The id.** *Recommended: allow the reserved `idTemplate` here* (`shift:{carrier}:{start}`), and refuse a build
-   whose string keys contain the separator.
-4. **The API.** *Recommended: four admin calls* (build, refresh, status, drop) next to the index provider's routes, and
-   nothing at registration: registering a mapping should never start work on the cluster.
-5. **Refresh.** *Recommended: on request first; a schedule later.* For deletions: a full rebuild into a new index and an
-   alias swap, which needs Q129. Until then, the stale entities of section 3 stay documented.
-6. **Does an answer say how old it is?** *Recommended: yes,* the time of the last run in the query's profile first.
-7. **Direct relationships** (`(Airport)-[:Route]->(Airport)`) need a new relationship kind. *Recommended: its own item,*
+1. **Who creates and runs the transform?** The engine, on request only, and off by default (`fuse.materialized.enabled`): it
+   needs permission to manage transforms and to write the target index.
+2. **Where is the definition written?** In a block on the `Event` entity, named `materialized`, with the filter under F51.1's
+   rules. Queries don't change, and an older engine can still read the index.
+3. **The id.** The reserved `idTemplate` is allowed inside the block, and a build whose text keys contain the separator is refused.
+4. **The API.** Four admin calls (build, refresh, status, drop) next to the index provider's routes. Registering starts nothing.
+5. **Refresh.** On request; a schedule may come later. For deletions: a rebuild into a new index and an alias swap, done by the
+   operator, for which [Q129](KNOWN_ISSUES.md) was fixed.
+6. **Does an answer say how old it is?** The query's profile has the time of the last run.
+7. **Direct relationships** (`(Airport)-[:Route]->(Airport)`) need a new relationship kind: open, *recommended as its own item,*
    shared with F38's edge indices.
-
-**Next slice, if 1 to 4 are accepted:** the definition block with its checks, and the four calls. Refresh by swap follows
-Q129.

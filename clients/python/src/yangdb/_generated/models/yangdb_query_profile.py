@@ -14,6 +14,7 @@ from typing import cast
 from typing import Literal, cast
 
 if TYPE_CHECKING:
+  from ..models.materialized_status import MaterializedStatus
   from ..models.query_profile_step import QueryProfileStep
   from ..models.yangdb_query_profile_planner import YANGDBQueryProfilePlanner
   from ..models.yangdb_query_profile_totals import YANGDBQueryProfileTotals
@@ -47,6 +48,8 @@ class YANGDBQueryProfile:
             rows_ms (float | Unset):
             planner (YANGDBQueryProfilePlanner | Unset):
             inner (list[YANGDBQueryProfile] | Unset):
+            materialized (list[MaterializedStatus] | Unset): How old each materialized entity of the ontology is (F51.3);
+                absent when there is none, or the feature is off.
      """
 
     version: Literal[1]
@@ -64,6 +67,7 @@ class YANGDBQueryProfile:
     rows_ms: float | Unset = UNSET
     planner: YANGDBQueryProfilePlanner | Unset = UNSET
     inner: list[YANGDBQueryProfile] | Unset = UNSET
+    materialized: list[MaterializedStatus] | Unset = UNSET
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
 
@@ -71,6 +75,7 @@ class YANGDBQueryProfile:
 
 
     def to_dict(self) -> dict[str, Any]:
+        from ..models.materialized_status import MaterializedStatus # noqa: PLC0415
         from ..models.query_profile_step import QueryProfileStep # noqa: PLC0415
         from ..models.yangdb_query_profile_planner import YANGDBQueryProfilePlanner # noqa: PLC0415
         from ..models.yangdb_query_profile_totals import YANGDBQueryProfileTotals # noqa: PLC0415
@@ -119,6 +124,15 @@ class YANGDBQueryProfile:
 
 
 
+        materialized: list[dict[str, Any]] | Unset = UNSET
+        if not isinstance(self.materialized, Unset):
+            materialized = []
+            for materialized_item_data in self.materialized:
+                materialized_item = materialized_item_data.to_dict()
+                materialized.append(materialized_item)
+
+
+
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
@@ -147,6 +161,8 @@ class YANGDBQueryProfile:
             field_dict["planner"] = planner
         if inner is not UNSET:
             field_dict["inner"] = inner
+        if materialized is not UNSET:
+            field_dict["materialized"] = materialized
 
         return field_dict
 
@@ -154,6 +170,7 @@ class YANGDBQueryProfile:
 
     @classmethod
     def from_dict(cls: type[T], src_dict: Mapping[str, Any]) -> T:
+        from ..models.materialized_status import MaterializedStatus # noqa: PLC0415
         from ..models.query_profile_step import QueryProfileStep # noqa: PLC0415
         from ..models.yangdb_query_profile_planner import YANGDBQueryProfilePlanner # noqa: PLC0415
         from ..models.yangdb_query_profile_totals import YANGDBQueryProfileTotals # noqa: PLC0415
@@ -226,6 +243,18 @@ class YANGDBQueryProfile:
                 inner.append(inner_item)
 
 
+        _materialized = d.pop("materialized", UNSET)
+        materialized: list[MaterializedStatus] | Unset = UNSET
+        if _materialized is not UNSET:
+            materialized = []
+            for materialized_item_data in _materialized:
+                materialized_item = MaterializedStatus.from_dict(materialized_item_data)
+
+
+
+                materialized.append(materialized_item)
+
+
         yangdb_query_profile = cls(
             version=version,
             call=call,
@@ -242,6 +271,7 @@ class YANGDBQueryProfile:
             rows_ms=rows_ms,
             planner=planner,
             inner=inner,
+            materialized=materialized,
         )
 
 

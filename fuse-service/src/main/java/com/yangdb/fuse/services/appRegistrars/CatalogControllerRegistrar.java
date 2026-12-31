@@ -22,18 +22,22 @@ package com.yangdb.fuse.services.appRegistrars;
 
 import com.yangdb.fuse.dispatcher.ontology.IndexProviderFactory;
 import com.yangdb.fuse.dispatcher.urlSupplier.AppUrlSupplier;
+import com.yangdb.fuse.executor.materialized.MaterializedEntities;
 import com.yangdb.fuse.logging.Route;
 import com.yangdb.fuse.model.execution.plan.descriptors.OntologyDescriptor;
 import com.yangdb.fuse.model.ontology.Ontology;
 import com.yangdb.fuse.model.resourceInfo.FuseError;
 import com.yangdb.fuse.model.schema.IndexProvider;
+import com.yangdb.fuse.model.schema.MaterializedStatus;
 import com.yangdb.fuse.model.transport.ContentResponse;
 import com.yangdb.fuse.model.transport.Status;
 import com.yangdb.fuse.rendering.SVGGraphRenderer;
 import com.yangdb.fuse.services.controllers.CatalogController;
+import com.yangdb.fuse.services.controllers.StandardQueryController;
 import org.jooby.Jooby;
 import org.jooby.Request;
 import org.jooby.Response;
+import org.jooby.Result;
 import org.jooby.Results;
 
 import java.io.File;
@@ -108,6 +112,18 @@ public class CatalogControllerRegistrar extends AppControllerRegistrarBase<Catal
                     return Results.with(response, response.status().getStatus());
                 });
 
+        /** F51.3: build, refresh, read the status of or drop a materialized entity of an index provider. A run goes on
+         *  in OpenSearch after the answer (202). Off unless fuse.materialized.enabled is set (403). */
+        app.post("/fuse/catalog/indexProvider/:id/materialized/:entity"
+                ,req -> API.materialized(app, req, Status.ACCEPTED, MaterializedEntities::build));
+        app.post("/fuse/catalog/indexProvider/:id/materialized/:entity/refresh"
+                ,req -> API.materialized(app, req, Status.ACCEPTED, MaterializedEntities::refresh));
+        app.get("/fuse/catalog/indexProvider/:id/materialized/:entity"
+                ,req -> API.materialized(app, req, Status.OK, MaterializedEntities::status));
+        app.delete("/fuse/catalog/indexProvider/:id/materialized/:entity"
+                ,req -> API.materialized(app, req, Status.OK, (entities, ontology, entity) ->
+                        entities.drop(ontology, entity, req.param("force").isSet() && req.param("force").booleanValue())));
+
         /** get available schemas **/
         app.get("/fuse/catalog/schema"
                 ,req -> {
@@ -122,7 +138,28 @@ public class CatalogControllerRegistrar extends AppControllerRegistrarBase<Catal
                 });
     }
 
+    /** a call on one materialized entity: (ontology, entity) -> its status */
+    interface MaterializedCall {
+        MaterializedStatus run(MaterializedEntities entities, String ontology, String entity);
+    }
+
     public static class API {
+        static Result materialized(Jooby app, Request req, Status done, MaterializedCall call) {
+            Route.of("materialized").write();
+            MaterializedEntities entities = app.require(MaterializedEntities.class);
+            if (!entities.isEnabled()) {
+                return Results.with(new FuseError("Materialized entity", "building materialized entities is off on this engine: set "
+                        + MaterializedEntities.ENABLED + " = true"), Status.FORBIDDEN.getStatus()).type("application/json");
+            }
+            try {
+                MaterializedStatus status = call.run(entities, req.param("id").value(), req.param("entity").value());
+                return Results.with(ContentResponse.Builder.<MaterializedStatus>builder(done, done).data(Optional.of(status)).compose(),
+                        done.getStatus());
+            } catch (FuseError.FuseErrorException e) {
+                return Results.with(e.getError(), StandardQueryController.pageFailureStatus(e.getError()).getStatus()).type("application/json");
+            }
+        }
+
         /**
          * print an SVG representation of the data
          * @param app

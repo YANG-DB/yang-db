@@ -57,6 +57,7 @@ import com.yangdb.fuse.executor.ontology.schema.*;
 import com.yangdb.fuse.executor.ontology.schema.load.CSVDataLoader;
 import com.yangdb.fuse.executor.ontology.schema.load.GraphDataLoader;
 import com.yangdb.fuse.executor.ontology.schema.load.GraphInitiator;
+import com.yangdb.fuse.executor.materialized.MaterializedEntities;
 import com.yangdb.fuse.executor.resource.PersistentResourceStore;
 import com.yangdb.fuse.unipop.controller.OpensearchGraphConfiguration;
 import com.yangdb.fuse.unipop.controller.search.SearchOrderProviderFactory;
@@ -247,6 +248,9 @@ public class ExecutorModule extends ModuleBase {
         binder.bind(LoadSettings.class).toInstance(LoadSettings.fromConfig(conf));
         binder.bind(TraversalBudgetSettings.class).toInstance(TraversalBudgetSettings.fromConfig(conf));
         binder.bind(LoadProfileRecovery.class).asEagerSingleton();
+        // F51.3: building materialized entities, off unless set
+        binder.bindConstant().annotatedWith(named(MaterializedEntities.ENABLED))
+                .to(conf.hasPath(MaterializedEntities.ENABLED) && conf.getBoolean(MaterializedEntities.ENABLED));
     }
 
     protected void bindCursorFactory(Env env, Config conf, Binder binder) {

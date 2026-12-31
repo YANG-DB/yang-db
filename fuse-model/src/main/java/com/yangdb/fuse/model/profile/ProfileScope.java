@@ -23,10 +23,12 @@ package com.yangdb.fuse.model.profile;
 import com.yangdb.fuse.model.execution.plan.PlanWithCost;
 import com.yangdb.fuse.model.execution.plan.composite.Plan;
 import com.yangdb.fuse.model.execution.plan.costs.PlanDetailedCost;
+import com.yangdb.fuse.model.schema.MaterializedStatus;
 
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
@@ -225,6 +227,11 @@ public final class ProfileScope {
         this.plan = plan;
     }
 
+    /** F51.3: how old the ontology's materialized entities are */
+    public void setMaterialized(List<MaterializedStatus> materialized) {
+        this.materialized = materialized;
+    }
+
     /** ends profiling on this thread */
     public void close() {
         if (CURRENT.get() == this) {
@@ -255,6 +262,10 @@ public final class ProfileScope {
 
     PlanWithCost<Plan, PlanDetailedCost> getPlan() {
         return plan;
+    }
+
+    List<MaterializedStatus> getMaterialized() {
+        return materialized;
     }
 
     Map<String, Bucket> getSteps() {
@@ -318,5 +329,6 @@ public final class ProfileScope {
     private String cursorId;
     private String pageId;
     private PlanWithCost<Plan, PlanDetailedCost> plan;
+    private List<MaterializedStatus> materialized;
     //endregion
 }

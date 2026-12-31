@@ -95,8 +95,8 @@ public class StandardQueryController implements QueryController<QueryController,
                 answer instanceof QueryResourceInfo ? ((QueryResourceInfo) answer).getError() : null;
     }
 
-    /** Q55: the status of a failed page fetch: 404 for a {@link FuseError.NotFound}, 409 for a {@link FuseError.Conflict}, else {@link #refusalStatus} or 500 */
-    static Status pageFailureStatus(Object error) {
+    /** Q55: the status of a failed page fetch, and of a materialized entity's call (F51.3): 404 for a {@link FuseError.NotFound}, 409 for a {@link FuseError.Conflict}, else {@link #refusalStatus} or 500 */
+    public static Status pageFailureStatus(Object error) {
         return error instanceof FuseError.NotFound ? NOT_FOUND :
                 error instanceof FuseError.Conflict ? CONFLICT :
                 refusalStatus(error, INTERNAL_SERVER_ERROR);

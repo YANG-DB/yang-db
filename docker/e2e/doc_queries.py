@@ -1743,18 +1743,20 @@ def filter_entity_check(fuse, os_url):
     return failed
 
 
-def materialized_entities_check(fuse, os_url):
+def materialized_entities_check(fuse, os_url, builder=None):
     """ROADMAP F51.3: business entities kept as indices by OpenSearch transforms and queried like any other type
     (examples/flights/materialized): Carrier (one key), Shift (a carrier's 6-hour window) and Route (an origin and a
     destination), next to the flights they are made from. Expected values are computed from the fixture. Then what a
     refresh does: new and changed entities appear only after it, and an entity whose flights are gone stays until a rebuild.
-    The flights are a copy of the fixture in an index of its own. All indices and transforms are deleted at the end; the
+    The flights are a copy of the fixture in an index of its own. builder makes and refreshes the entities: materialize.py
+    itself, or the engine (materialized_entities.py). All indices and transforms are deleted at the end; the
     ontology stays registered. Returns the number of failed checks."""
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "examples", "flights", "materialized"))
     import materialize
     from load_flights import SAMPLE_MAPPING
+    builder = builder or materialize
     source, ont = "f51_3_flights", "FlightSummaries"
-    print("\nMaterialized entities: FlightSummaries, built by OpenSearch transforms (F51.3)")
+    print(f"\nMaterialized entities: FlightSummaries, built by {getattr(builder, '__name__', 'the engine')} (F51.3)")
     failed = 0
 
     def check(title, ok, detail=""):
@@ -1784,7 +1786,7 @@ def materialized_entities_check(fuse, os_url):
     def route(d): return f"route:{d['OriginAirportID']}:{d['DestAirportID']}"
 
     def drop():
-        materialize.drop(os_url)
+        builder.drop(os_url)
         try:
             http("DELETE", f"{os_url}/{source}")
         except urllib.error.HTTPError as e:
@@ -1798,8 +1800,8 @@ def materialized_entities_check(fuse, os_url):
         # a flight without a carrier belongs to no Carrier and no Shift, but it has a Route
         flown = docs + [{k: v for k, v in dict(docs[0], FlightNum="NOCARRIER").items() if k != "Carrier"}]
         index(flown)
-        materialize.build(os_url, source)
         materialize.register(fuse, source)
+        builder.build(os_url, source)
 
         flights = Counter(d["Carrier"] for d in docs)
         delay, late_by, last = Counter(), Counter(), {}
@@ -1878,7 +1880,7 @@ def materialized_entities_check(fuse, os_url):
         got = (ids("MATCH (f:Flight {id: 'F513A'}) RETURN *", "Flight"),
                ids("MATCH (f:Flight {id: 'F513A'})-[o:OperatedBy]->(c:Carrier) RETURN *", "Flight"))
         check("... and a flight whose carrier isn't built yet has no OperatedBy", got == ({"F513A"}, set()), got)
-        materialize.refresh(os_url)
+        builder.refresh(os_url)
         after = Counter(d["Carrier"] for d in docs + more)
         got = props("MATCH (c:Carrier) RETURN *", "Carrier")
         stored = http("GET", f"{os_url}/flight_carriers/_count")["count"]
@@ -1887,11 +1889,11 @@ def materialized_entities_check(fuse, os_url):
 
         # a refresh never deletes
         http("POST", f"{os_url}/{source}/_delete_by_query?refresh=true", {"query": {"term": {"Carrier": "New Air"}}})
-        materialize.refresh(os_url)
+        builder.refresh(os_url)
         got = ids("MATCH (c:Carrier) RETURN *", "Carrier")
         check("a carrier whose flights are gone stays after a refresh", got == set(after), got)
-        materialize.drop(os_url)
-        materialize.build(os_url, source)
+        builder.drop(os_url)
+        builder.build(os_url, source)
         got = ids("MATCH (c:Carrier) RETURN *", "Carrier")
         check("... and is gone after a rebuild", got == set(flights), got)
     except Exception as e:  # noqa: BLE001

@@ -19,9 +19,14 @@
     "totals": { "type": "object", "required": ["requests", "hits", "ms", "opensearchMs"],
       "properties": { "requests": { "type": "integer", "minimum": 0 }, "hits": { "type": "integer", "minimum": 0 },
         "ms": { "$ref": "#/$defs/ms" }, "opensearchMs": { "$ref": "#/$defs/ms" } } },
+    "materialized": { "type": "array", "items": { "$ref": "#/$defs/materialized" } },
     "inner": { "type": "array", "items": { "$ref": "#" } }
   },
   "$defs": {
+    "materialized": { "type": "object", "required": ["entity", "index", "status"],
+      "properties": { "entity": { "type": "string" }, "index": { "type": "string" },
+        "status": { "enum": ["none", "running", "finished", "failed", "stopped", "unknown"] },
+        "lastRun": { "type": "string", "format": "date-time" }, "failure": { "type": "string" } } },
     "ms": { "type": "number", "minimum": 0 },
     "requests": { "type": "object", "propertyNames": { "enum": ["search", "scroll", "clearScroll", "msearch", "count", "pit"] },
       "additionalProperties": { "type": "integer", "minimum": 0 } },

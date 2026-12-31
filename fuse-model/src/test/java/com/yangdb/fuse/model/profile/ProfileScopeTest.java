@@ -13,6 +13,7 @@ import com.yangdb.fuse.model.execution.plan.entity.EntityOp;
 import com.yangdb.fuse.model.execution.plan.relation.RelationOp;
 import com.yangdb.fuse.model.query.Rel;
 import com.yangdb.fuse.model.query.entity.ETyped;
+import com.yangdb.fuse.model.schema.MaterializedStatus;
 import com.yangdb.fuse.model.transport.ContentResponse;
 import com.networknt.schema.JsonSchema;
 import com.networknt.schema.JsonSchemaFactory;
@@ -270,6 +271,13 @@ public class ProfileScopeTest {
         run.produced("p-->d", "o1");
         run.attach("q1", "1", "1", plan());
         Assert.assertEquals(java.util.Collections.emptySet(), schema.validate(mapper.valueToTree(run.toProfile())));
+        run.setMaterialized(java.util.Collections.emptyList());
+        Assert.assertFalse("absent without materialized entities", mapper.valueToTree(run.toProfile()).has("materialized"));
+        run.setMaterialized(java.util.Arrays.asList(new MaterializedStatus("Shift", "shifts", MaterializedStatus.FINISHED, "2025-01-01T00:00:00Z", null),
+                new MaterializedStatus("Route", "routes", MaterializedStatus.UNKNOWN, null, null)));
+        JsonNode materialized = mapper.valueToTree(run.toProfile());
+        Assert.assertEquals(java.util.Collections.emptySet(), schema.validate(materialized));
+        Assert.assertEquals("2025-01-01T00:00:00Z", materialized.at("/materialized/0/lastRun").asText());
         run.close();
         Assert.assertEquals(java.util.Collections.emptySet(),
                 schema.validate(mapper.valueToTree(ProfileScope.open(ProfileScope.PAGE).toProfile())));

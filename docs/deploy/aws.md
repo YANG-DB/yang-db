@@ -74,7 +74,8 @@ Answer three questions before you start:
 The engine gets one IAM role (the stack creates it and prints its ARN as `TaskRoleArn`). It needs:
 
 - **read** on your indices: search, get, scroll, point in time, mappings;
-  the target index of a transform you run yourself ([F51.3](../revival/F51_3_MATERIALIZED_ENTITIES.md)) needs no more;
+  the target index of a transform you run yourself ([F51.3](../revival/F51_3_MATERIALIZED_ENTITIES.md)) needs no more. Letting the
+  engine run it needs [the permissions below](#materialized-entities);
 - **write** only on the engine's own indices: `.idgenerator`, `fuse_system`, and `projection*` for saved results
   (one `projection_<ontology>` index per ontology, created on its first save, since 0.13; `projection` before);
 - since 0.15 `fuse_system` also holds one document per query and one per cursor (`kind: query` and `kind: cursor`;
@@ -711,6 +712,28 @@ out (for example under the cluster setting `search.default_search_timeout`). Bef
 as if they were all. A lost node doesn't cause it while a replica of each shard is active, so keep at least one replica on
 domains with more than one data node. An open scroll or Point in Time reads the shard copies it started on, so its next page
 can still fail when their node is lost: run the query again. There is no setting to turn it off (KNOWN_ISSUES Q103).
+
+## Materialized entities
+
+The engine can build an entity's index from another index with an OpenSearch transform
+([IndexProvider.md](../info/components/IndexProvider.md#materialized-entities), F51.3). It is off by default: set
+`fuse.materialized.enabled = true` in `application.conf`, and add these permissions to the engine's role. `fgac-role.json`
+doesn't have them, because nothing else needs them:
+
+```json
+{
+  "cluster_permissions": ["cluster:admin/opendistro/transform/*", "cluster:admin/ingest/pipeline/*", "cluster:monitor/health"],
+  "index_permissions": [
+    { "index_patterns": ["<the indices to build, and their aliases>"], "allowed_actions": ["indices_all"] },
+    { "index_patterns": ["<the source indices>"], "allowed_actions": ["read", "indices:admin/mappings/get", "indices:monitor/health"] }
+  ]
+}
+```
+
+The list is from the plugin's source and **has not been tried on a domain**; a missing permission shows in the call's error, or
+in the status's `failure`, since the transform runs with the engine's role. A transform reads its whole source at each run, and
+its cost is not measured: run it outside peak hours first. On several engine tasks, set the key and register the provider on each;
+the calls keep no state in the engine, so any task can answer them.
 
 ## Traversal budgets
 

@@ -7,6 +7,9 @@ import com.yangdb.fuse.dispatcher.resource.QueryResource;
 import com.yangdb.fuse.executor.cursor.discrete.GraphTraversalCursor;
 import com.yangdb.fuse.executor.cursor.discrete.GraphTraversalCursorTest;
 import com.yangdb.fuse.executor.cursor.discrete.NewGraphHierarchyTraversalCursorTest;
+import com.yangdb.fuse.executor.materialized.MaterializedEntities;
+import com.yangdb.fuse.model.profile.ProfileScope;
+import com.yangdb.fuse.model.schema.MaterializedStatus;
 import com.yangdb.fuse.model.asgQuery.AsgQuery;
 import com.yangdb.fuse.model.budget.BudgetBreach;
 import com.yangdb.fuse.model.budget.BudgetExceededException;
@@ -266,6 +269,33 @@ public class StandardPageDriverBudgetTest {
         new StandardPageDriver(null, null, null, defaults, null)
                 .nextResults(HOP, cursor(raised, new TraversalBudget().withMaxPaths(1_000_000L)), 10);
         assertEquals(Long.valueOf(100_000), raised.seen.get().getBudget().getMaxPaths());
+    }
+
+    /** F51.3: a profiled page says how old the ontology's materialized entities are; another page doesn't ask */
+    @Test
+    public void testAProfiledPageReportsItsMaterializedEntities() {
+        com.yangdb.fuse.dispatcher.resource.store.ResourceStore store = org.mockito.Mockito.mock(com.yangdb.fuse.dispatcher.resource.store.ResourceStore.class);
+        org.mockito.Mockito.when(store.getQueryResource("q")).thenReturn(java.util.Optional.of(SCAN));
+        org.mockito.Mockito.when(store.getPageResource("q", "1", "1")).thenReturn(java.util.Optional.empty());
+        List<String> asked = new ArrayList<>();
+        StandardPageDriver driver = new StandardPageDriver(store, null, null, new TraversalBudgetSettings(null), null);
+        driver.setMaterializedEntities(new MaterializedEntities(null, null, null, true) {
+            @Override
+            public List<MaterializedStatus> read(String ontology) {
+                asked.add(ontology);
+                return java.util.Collections.singletonList(new MaterializedStatus("Shift", "shifts", "finished", "2025-01-01T00:00:00Z", null));
+            }
+        });
+        driver.getData("q", "1", "1");
+        assertTrue(asked.isEmpty());
+        ProfileScope scope = ProfileScope.open(ProfileScope.PAGE);
+        try {
+            driver.getData("q", "1", "1");
+        } finally {
+            scope.close();
+        }
+        assertEquals(java.util.Collections.singletonList("Dragons"), asked);
+        assertEquals("2025-01-01T00:00:00Z", scope.toProfile().getMaterialized().get(0).getLastRun());
     }
 
     @Test

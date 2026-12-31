@@ -108,6 +108,10 @@ public class RouteRolesTest {
         assertAccess(Access.ADMIN, "GET", "/sys/thread-dump");
         assertAccess(Access.ADMIN, "GET", "/sys/metrics");
         assertAccess(Access.ADMIN, "GET", "/fuse/internal/config");
+        assertAccess(Access.ADMIN, "GET", "/fuse/catalog/indexProvider/Shifts/materialized/Shift");
+        assertAccess(Access.ADMIN, "POST", "/fuse/catalog/indexProvider/Shifts/materialized/Shift/refresh");
+        assertAccess(Access.ADMIN, "DELETE", "/fuse/catalog/indexProvider/Shifts/materialized/Shift");
+        assertAccess(Access.READ, "GET", "/fuse/catalog/indexProvider/Shifts");
         assertAccess(Access.ADMIN, "GET", "/fuse/load/ontology/Dragons/drop");
         assertAccess(Access.ADMIN, "POST", "/fuse/catalog/ontology");
         assertAccess(Access.ADMIN, "GET", "/fuse/idgen");
