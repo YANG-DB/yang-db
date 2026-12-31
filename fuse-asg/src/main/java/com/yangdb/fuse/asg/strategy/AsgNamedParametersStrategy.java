@@ -47,17 +47,17 @@ import static com.yangdb.fuse.model.query.properties.constraint.ConstraintOp.*;
 import static com.yangdb.fuse.model.query.properties.constraint.NamedParameter.$VAL;
 import static java.util.Collections.singletonMap;
 
+/**
+ * One instance serves all requests at the same time, so the query and its context are passed on, never kept in a
+ * field (Q82).
+ */
 public class AsgNamedParametersStrategy implements AsgStrategy {
 
 
     @Override
     public void apply(AsgQuery query, AsgStrategyContext context) {
-        this.query = query;
-        this.context = context;
         if (query.getParameters().isEmpty())
             return;
-
-        this.propertyTypeFactory = new OntologyPropertyTypeFactory();
 
         //first handle more specific OptionalUnaryParameterizedConstraint
         getEprops(query).stream()
@@ -69,10 +69,10 @@ public class AsgNamedParametersStrategy implements AsgStrategy {
         getEprops(query).stream()
                 .filter(prop -> prop.getCon() != null)
                 .filter(prop -> ParameterizedConstraint.class.isAssignableFrom(prop.getCon().getClass()))
-                .forEach(eProp -> manageParameterizedConstraint(new ArrayList<>(query.getParameters()), eProp));
+                .forEach(eProp -> manageParameterizedConstraint(query, context, new ArrayList<>(query.getParameters()), eProp));
     }
 
-    protected void manageParameterizedConstraint(List<NamedParameter> params, EProp eProp) {
+    protected void manageParameterizedConstraint(AsgQuery query, AsgStrategyContext context, List<NamedParameter> params, EProp eProp) {
         ParameterizedConstraint expr = (ParameterizedConstraint) eProp.getCon();
         String name = expr.getParameter().getName();
 
@@ -90,7 +90,7 @@ public class AsgNamedParametersStrategy implements AsgStrategy {
                 AsgEBase<EBase> pattern = AsgQueryUtil.deepCloneWithEnums(counter, asgEBase, t -> true, t -> true, true);
                 //replace named parameter with value...
                 Optional<EProp> constraint = AsgQueryUtil.getParameterizedConstraint(pattern, parameter.get());
-                manageParameterizedConstraint(Collections.singletonList(new NamedParameter(parameter.get().getName(), value)), constraint.get());
+                manageParameterizedConstraint(query, context, Collections.singletonList(new NamedParameter(parameter.get().getName(), value)), constraint.get());
                 //add to union
                 quant.addNext(pattern);
             });
@@ -104,7 +104,7 @@ public class AsgNamedParametersStrategy implements AsgStrategy {
             Collection<EProp> eProps = (Collection<EProp>) parameterValues.stream()
                     .map(value -> EProp.of(eProp.geteNum(), eProp.getpType(),
                             Constraint.of(eProp.getCon().getOp(),
-                                    parseValue(eProp, eProp.getCon().getExpr(), new NamedParameter(parameter.get().getName(), value)),
+                                    parseValue(context, eProp, eProp.getCon().getExpr(), new NamedParameter(parameter.get().getName(), value)),
                                     eProp.getCon().getiType())))
                     .collect(Collectors.toList());
             EPropGroup group = new EPropGroup(eProp.geteNum(), eProps);
@@ -112,12 +112,12 @@ public class AsgNamedParametersStrategy implements AsgStrategy {
         } else {
             parameter.ifPresent(namedParameter -> eProp.setCon(
                     Constraint.of(eProp.getCon().getOp(),
-                            parseValue(eProp, eProp.getCon().getExpr(), namedParameter),
+                            parseValue(context, eProp, eProp.getCon().getExpr(), namedParameter),
                             eProp.getCon().getiType())));
         }
     }
 
-    private Object parseValue(EProp eProp, Object exp, NamedParameter namedParameter) {
+    private Object parseValue(AsgStrategyContext context, EProp eProp, Object exp, NamedParameter namedParameter) {
         Optional<Property> property = context.getOntologyAccessor().$property(eProp.getpType());
 
         if (exp == null)
@@ -200,8 +200,6 @@ public class AsgNamedParametersStrategy implements AsgStrategy {
         return obj != null && Iterable.class.isAssignableFrom(obj.getClass());
     }
 
-    private OntologyPropertyTypeFactory propertyTypeFactory;
-    private AsgQuery query;
-    private AsgStrategyContext context;
+    private final OntologyPropertyTypeFactory propertyTypeFactory = new OntologyPropertyTypeFactory();
 
 }

@@ -27,6 +27,7 @@ import com.yangdb.fuse.asg.strategy.propertyGrouping.HQuantPropertiesGroupingAsg
 import com.yangdb.fuse.asg.strategy.propertyGrouping.Quant1PropertiesGroupingAsgStrategy;
 import com.yangdb.fuse.asg.strategy.propertyGrouping.RelPropGroupingAsgStrategy;
 import com.yangdb.fuse.asg.strategy.schema.ExactConstraintTransformationAsgStrategy;
+import com.yangdb.fuse.asg.strategy.schema.IdFilterValidationAsgStrategy;
 import com.yangdb.fuse.asg.strategy.schema.LikeAnyConstraintTransformationAsgStrategy;
 import com.yangdb.fuse.asg.strategy.schema.LikeConstraintTransformationAsgStrategy;
 import com.yangdb.fuse.asg.strategy.selection.DefaultETagAsgStrategy;
@@ -77,6 +78,8 @@ public class M2AsgStrategyRegistrar  implements AsgStrategyRegistrar {
                 new ExactConstraintTransformationAsgStrategy(this.ontologyProvider, this.schemaProviderFactory),
                 new LikeConstraintTransformationAsgStrategy(this.ontologyProvider, this.schemaProviderFactory),
                 new LikeAnyConstraintTransformationAsgStrategy(this.ontologyProvider, this.schemaProviderFactory),
+                // after the like strategies: a like without a wildcard has become =, which every id takes
+                new IdFilterValidationAsgStrategy(this.ontologyProvider, this.schemaProviderFactory),
                 new RedundantInSetConstraintAsgStrategy(),
                 new RedundantInRangeConstraintAsgStrategy(),
                 new RedundantPropGroupAsgStrategy(),

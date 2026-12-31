@@ -135,6 +135,9 @@ The engine gets one IAM role (the stack creates it and prints its ARN as `TaskRo
   `fuse.resources.durable = false`, and a query listing never shows them. With authentication on, query and cursor
   documents carry the caller's name in `owner` (recorded only: any `read` principal still sees every query until F14).
   The same `index` permission on `fuse_system` covers them;
+- a CSV load of relationships reads the entity indices (a multi-get, for the fields copied onto the relationship), so the
+  role needs read there too. Since 0.22.2 a row whose entity can't be read fails and is listed in the answer (Q112);
+  before, it was stored without those fields;
 - the cluster actions `indices:data/read/scroll` and `indices:data/read/scroll/clear`: an answer of more than one page opens a
   scroll and the engine clears it when it has read the rows. Run 8 on a managed domain showed the role without the clear
   action; the engine now logs a warning and still answers (Q51), but the scroll then stays open until its keep-alive ends, so
@@ -518,6 +521,8 @@ permissions (off by default) is built, not yet run. Run 8 found that larger answ
   is the tightest case: a 5 MB bulk is well under that limit, and CI loads 10 copies of the tutorial data against it (`benchmarks/engine/load_profile.py`).
 - **Rows with dates: one load request at a time up to 0.22.0.** Those engines can store wrong dates without an error when
   two loads, or a load and a projection, run at once ([KNOWN_ISSUES](../revival/KNOWN_ISSUES.md) Q107, which also says what to do with data already loaded so).
+- **Queries: one request at a time per engine up to 0.22.1.** Those engines can fail, or answer with another query's
+  conditions without an error, when two query requests run at once ([KNOWN_ISSUES](../revival/KNOWN_ISSUES.md) Q82). For SPARQL that is not enough. Fixed in 0.22.2.
 - **Several bulks in flight in one load** (`load.bulk.inFlight`, 1 by default, at most 8). With 1 a load waits for each
   bulk before it reads on. With more, one load asks for up to that many bulks of indexing pressure on the domain and
   holds as many in the engine's heap (5 MB of source text each by default; the heap they take is more, not measured). The engine opens at most 10 connections to

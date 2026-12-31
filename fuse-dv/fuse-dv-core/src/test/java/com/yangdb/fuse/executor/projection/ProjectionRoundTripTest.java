@@ -18,10 +18,12 @@ import org.junit.Test;
 
 import java.io.InputStream;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+import static com.yangdb.fuse.model.GlobalConstants.EdgeSchema.DEST_TYPE;
 import static com.yangdb.fuse.model.GlobalConstants.ProjectionConfigs.ROW_ID;
 
 /**
@@ -88,5 +90,82 @@ public class ProjectionRoundTripTest {
         Assert.assertEquals("35", k.geteID2());
         Assert.assertEquals("p1", k.geteTag1());
         Assert.assertEquals("p2", k.geteTag2());
+    }
+
+    private static Entity entity(String type, String id, String... tags) {
+        return Entity.Builder.instance().withEID(id).withEType(type).withETag(new HashSet<>(Arrays.asList(tags))).build();
+    }
+
+    private static Relationship relationship(String type, String tag, String id1, String tag1, String id2, String tag2) {
+        return Relationship.Builder.instance().withRID(type + ":" + id1 + "_" + id2).withRType(type).withRTag(tag)
+                .withEID1(id1).withETag1(tag1).withEID2(id2).withETag2(tag2).withDirectional(true).build();
+    }
+
+    /** the document one row is saved as */
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> saved(Assignment<Entity, Relationship> row) {
+        AssignmentsQueryResult.Builder<Entity, Relationship> results = AssignmentsQueryResult.Builder.instance();
+        AssignmentsQueryResult<Entity, Relationship> page = results.withQueryId("q1").withCursorId("1").withTimestamp(1L)
+                .withAssignments(Arrays.asList(row)).build();
+        return mapper.convertValue(new ProjectionTransformer(dragons)
+                .transform(page, GraphDataLoader.Directive.INSERT).getEntities().get(0).getNode(), Map.class);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> first(Map<String, Object> source, String field) {
+        return ((List<Map<String, Object>>) source.get(field)).get(0);
+    }
+
+    /** Q109: Person 0 owns Dragon 0, which originated in Kingdom 0: three entities, one id */
+    @Test
+    public void testEntitiesOfDifferentTypesSharingAnIdKeepTheirOwnRelationships() {
+        Assignment.Builder<Entity, Relationship> builder = Assignment.Builder.instance();
+        Map<String, Object> document = saved(builder
+                .withEntity(entity("Person", "0", "p"))
+                .withEntity(entity("Dragon", "0", "d"))
+                .withEntity(entity("Kingdom", "0", "k"))
+                .withRelationship(relationship("Own", "o", "0", "p", "0", "d"))
+                .withRelationship(relationship("OriginatedIn", "i", "0", "d", "0", "k"))
+                .build());
+
+        Map<String, Object> person = first(document, "Person");
+        Map<String, Object> dragon = first(document, "Dragon");
+        Map<String, Object> kingdom = first(document, "Kingdom");
+        Assert.assertEquals("Dragon", first(person, "Own").get(DEST_TYPE));
+        Assert.assertEquals("Kingdom", first(dragon, "OriginatedIn").get(DEST_TYPE));
+        Assert.assertFalse(person.containsKey("OriginatedIn"));
+        Assert.assertFalse(dragon.containsKey("Own"));
+        Assert.assertFalse(kingdom.containsKey("Own"));
+        Assert.assertFalse(kingdom.containsKey("OriginatedIn"));
+
+        Assignment<Entity, Relationship> row = ProjectionReader.toAssignment(document);
+        Assert.assertEquals(2, row.getRelationships().size());
+        Relationship own = row.getRelationByTag("o").get();
+        Assert.assertEquals("p", own.geteTag1());
+        Assert.assertEquals("d", own.geteTag2());
+        Relationship originatedIn = row.getRelationByTag("i").get();
+        Assert.assertEquals("d", originatedIn.geteTag1());
+        Assert.assertEquals("k", originatedIn.geteTag2());
+    }
+
+    /** one entity bound to two pattern nodes is one node of the row, with the relationships of both */
+    @Test
+    public void testAnEntityBoundToTwoTagsKeepsTheRelationshipsOfBoth() {
+        Assignment.Builder<Entity, Relationship> builder = Assignment.Builder.instance();
+        Map<String, Object> document = saved(builder
+                .withEntity(entity("Person", "5", "a"))
+                .withEntity(entity("Person", "7", "b"))
+                .withEntity(entity("Person", "5", "c"))
+                .withRelationship(relationship("Know", "k1", "7", "b", "5", "c"))
+                .withRelationship(relationship("Know", "k2", "5", "a", "7", "b"))
+                .withRelationship(relationship("Know", "k3", "5", "c", "7", "b"))
+                .build());
+
+        Assignment<Entity, Relationship> row = ProjectionReader.toAssignment(document);
+        Assert.assertEquals(2, row.getEntities().size());
+        Assert.assertEquals(3, row.getRelationships().size());
+        Assert.assertEquals("5", row.getRelationByTag("k1").get().geteID2());
+        Assert.assertEquals("5", row.getRelationByTag("k2").get().geteID1());
+        Assert.assertEquals("5", row.getRelationByTag("k3").get().geteID1());
     }
 }
