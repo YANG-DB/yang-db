@@ -45,6 +45,12 @@ public interface ResourceStore extends Predicate<CreateQueryRequest.StorageType>
     boolean addQueryResource(QueryResource queryResource);
     boolean deleteQueryResource(String queryId);
 
+    /**
+     * Q120: a new query of {@code caller} must not take this id: the query stored under it was created by another
+     * caller. A query whose owner is not known (saved with authentication off) is nobody's
+     */
+    boolean isOwnedByAnother(String queryId, String caller);
+
     boolean addCursorResource(String queryId, CursorResource cursorResource);
     boolean deleteCursorResource(String queryId, String cursorId);
 

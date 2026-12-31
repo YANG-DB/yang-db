@@ -156,6 +156,12 @@ public class ResourceStoreFactory implements ResourceStore {
         return memory.addQueryResource(queryResource);
     }
 
+    /** in any store: another engine task's query is only in the persistent one. A failure to read it is thrown, not taken as a free id */
+    @Override
+    public boolean isOwnedByAnother(String queryId, String caller) {
+        return stores.stream().anyMatch(store -> store.isOwnedByAnother(queryId, caller));
+    }
+
     @Override
     public boolean deleteQueryResource(String queryId) {
         if (queryId == null) return false;

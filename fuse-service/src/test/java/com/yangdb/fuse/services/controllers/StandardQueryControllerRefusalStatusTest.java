@@ -27,6 +27,7 @@ import com.yangdb.fuse.model.transport.ContentResponse;
 import com.yangdb.fuse.model.transport.CreateJsonQueryRequest;
 import com.yangdb.fuse.model.transport.CreateQueryRequest;
 import com.yangdb.fuse.model.transport.CreatePageRequest;
+import com.yangdb.fuse.model.transport.ExecuteStoredQueryRequest;
 import com.yangdb.fuse.model.transport.cursor.CreateCursorRequest;
 import com.yangdb.fuse.model.transport.cursor.CreateSubgraphCursorRequest;
 import com.yangdb.fuse.model.transport.cursor.SubgraphRank;
@@ -107,6 +108,26 @@ public class StandardQueryControllerRefusalStatusTest {
         CreateQueryRequest v1 = new CreateQueryRequest("q", "q", com.yangdb.fuse.model.query.Query.Builder.instance().withOnt("Dragons").build());
         when(driver.create(v1)).thenReturn(failed(new FuseError.Unprocessable("traversal budget", "over budget")));
         assertEquals(UNPROCESSABLE_ENTITY, controller.createAndFetch(v1).status());
+    }
+
+    /** Q120: the id belongs to another caller's query */
+    @Test
+    public void testTakenQueryIdIsConflictOnEveryCreateRoute() {
+        FuseError taken = new FuseError.Conflict("Query", "The query id[q] is taken by another caller: use another id");
+        CreateJsonQueryRequest request = new CreateJsonQueryRequest("q", "q", "cypher", "MATCH (p:Person) RETURN p", "Dragons", (CreateCursorRequest) null);
+        when(driver.create(request)).thenReturn(failed(taken));
+        assertEquals(CONFLICT, controller.create(request).status());
+        ContentResponse<QueryResourceInfo> fetched = controller.createAndFetch(request);
+        assertEquals(CONFLICT, fetched.status());
+        assertEquals(taken.getErrorDescription(), fetched.getData().getError().getErrorDescription());
+
+        CreateQueryRequest v1 = new CreateQueryRequest("q", "q", com.yangdb.fuse.model.query.Query.Builder.instance().withOnt("Dragons").build());
+        when(driver.create(v1)).thenReturn(failed(taken));
+        assertEquals(CONFLICT, controller.createAndFetch(v1).status());
+
+        ExecuteStoredQueryRequest call = new ExecuteStoredQueryRequest();
+        when(driver.call(call)).thenReturn(failed(taken));
+        assertEquals(CONFLICT, controller.callAndFetch(call).status());
     }
 
     @Test

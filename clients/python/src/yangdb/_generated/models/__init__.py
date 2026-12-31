@@ -32,6 +32,9 @@ from .budget_breach import BudgetBreach
 from .call_stored_query_response_401_type_1 import CallStoredQueryResponse401Type1
 from .call_stored_query_response_401_type_1_data_type_1 import CallStoredQueryResponse401Type1DataType1
 from .call_stored_query_response_401_type_1_error import CallStoredQueryResponse401Type1Error
+from .call_stored_query_response_409_type_1 import CallStoredQueryResponse409Type1
+from .call_stored_query_response_409_type_1_data_type_1 import CallStoredQueryResponse409Type1DataType1
+from .call_stored_query_response_409_type_1_error import CallStoredQueryResponse409Type1Error
 from .call_stored_query_response_500_type_1 import CallStoredQueryResponse500Type1
 from .call_stored_query_response_500_type_1_data_type_1 import CallStoredQueryResponse500Type1DataType1
 from .call_stored_query_response_500_type_1_error import CallStoredQueryResponse500Type1Error
@@ -81,6 +84,9 @@ from .create_cypher_query_response_400_type_1_error import CreateCypherQueryResp
 from .create_cypher_query_response_401_type_1 import CreateCypherQueryResponse401Type1
 from .create_cypher_query_response_401_type_1_data_type_1 import CreateCypherQueryResponse401Type1DataType1
 from .create_cypher_query_response_401_type_1_error import CreateCypherQueryResponse401Type1Error
+from .create_cypher_query_response_409_type_1 import CreateCypherQueryResponse409Type1
+from .create_cypher_query_response_409_type_1_data_type_1 import CreateCypherQueryResponse409Type1DataType1
+from .create_cypher_query_response_409_type_1_error import CreateCypherQueryResponse409Type1Error
 from .create_cypher_query_response_422_type_1 import CreateCypherQueryResponse422Type1
 from .create_cypher_query_response_422_type_1_data_type_1 import CreateCypherQueryResponse422Type1DataType1
 from .create_cypher_query_response_422_type_1_error import CreateCypherQueryResponse422Type1Error
@@ -93,6 +99,9 @@ from .create_graph_ql_query_response_400_type_1_error import CreateGraphQlQueryR
 from .create_graph_ql_query_response_401_type_1 import CreateGraphQlQueryResponse401Type1
 from .create_graph_ql_query_response_401_type_1_data_type_1 import CreateGraphQlQueryResponse401Type1DataType1
 from .create_graph_ql_query_response_401_type_1_error import CreateGraphQlQueryResponse401Type1Error
+from .create_graph_ql_query_response_409_type_1 import CreateGraphQlQueryResponse409Type1
+from .create_graph_ql_query_response_409_type_1_data_type_1 import CreateGraphQlQueryResponse409Type1DataType1
+from .create_graph_ql_query_response_409_type_1_error import CreateGraphQlQueryResponse409Type1Error
 from .create_graph_ql_query_response_422_type_1 import CreateGraphQlQueryResponse422Type1
 from .create_graph_ql_query_response_422_type_1_data_type_1 import CreateGraphQlQueryResponse422Type1DataType1
 from .create_graph_ql_query_response_422_type_1_error import CreateGraphQlQueryResponse422Type1Error
@@ -127,6 +136,9 @@ from .create_query_in_language_response_401_type_1_error import CreateQueryInLan
 from .create_query_in_language_response_404_type_1 import CreateQueryInLanguageResponse404Type1
 from .create_query_in_language_response_404_type_1_data_type_1 import CreateQueryInLanguageResponse404Type1DataType1
 from .create_query_in_language_response_404_type_1_error import CreateQueryInLanguageResponse404Type1Error
+from .create_query_in_language_response_409_type_1 import CreateQueryInLanguageResponse409Type1
+from .create_query_in_language_response_409_type_1_data_type_1 import CreateQueryInLanguageResponse409Type1DataType1
+from .create_query_in_language_response_409_type_1_error import CreateQueryInLanguageResponse409Type1Error
 from .create_query_in_language_response_422_type_1 import CreateQueryInLanguageResponse422Type1
 from .create_query_in_language_response_422_type_1_data_type_1 import CreateQueryInLanguageResponse422Type1DataType1
 from .create_query_in_language_response_422_type_1_error import CreateQueryInLanguageResponse422Type1Error
@@ -139,6 +151,9 @@ from .create_query_response_400_type_1_error import CreateQueryResponse400Type1E
 from .create_query_response_401_type_1 import CreateQueryResponse401Type1
 from .create_query_response_401_type_1_data_type_1 import CreateQueryResponse401Type1DataType1
 from .create_query_response_401_type_1_error import CreateQueryResponse401Type1Error
+from .create_query_response_409_type_1 import CreateQueryResponse409Type1
+from .create_query_response_409_type_1_data_type_1 import CreateQueryResponse409Type1DataType1
+from .create_query_response_409_type_1_error import CreateQueryResponse409Type1Error
 from .create_query_response_422_type_1 import CreateQueryResponse422Type1
 from .create_query_response_422_type_1_data_type_1 import CreateQueryResponse422Type1DataType1
 from .create_query_response_422_type_1_error import CreateQueryResponse422Type1Error
@@ -151,6 +166,9 @@ from .create_sparql_query_response_400_type_1_error import CreateSparqlQueryResp
 from .create_sparql_query_response_401_type_1 import CreateSparqlQueryResponse401Type1
 from .create_sparql_query_response_401_type_1_data_type_1 import CreateSparqlQueryResponse401Type1DataType1
 from .create_sparql_query_response_401_type_1_error import CreateSparqlQueryResponse401Type1Error
+from .create_sparql_query_response_409_type_1 import CreateSparqlQueryResponse409Type1
+from .create_sparql_query_response_409_type_1_data_type_1 import CreateSparqlQueryResponse409Type1DataType1
+from .create_sparql_query_response_409_type_1_error import CreateSparqlQueryResponse409Type1Error
 from .create_sparql_query_response_422_type_1 import CreateSparqlQueryResponse422Type1
 from .create_sparql_query_response_422_type_1_data_type_1 import CreateSparqlQueryResponse422Type1DataType1
 from .create_sparql_query_response_422_type_1_error import CreateSparqlQueryResponse422Type1Error
@@ -163,6 +181,9 @@ from .create_v1_query_response_400_type_1_error import CreateV1QueryResponse400T
 from .create_v1_query_response_401_type_1 import CreateV1QueryResponse401Type1
 from .create_v1_query_response_401_type_1_data_type_1 import CreateV1QueryResponse401Type1DataType1
 from .create_v1_query_response_401_type_1_error import CreateV1QueryResponse401Type1Error
+from .create_v1_query_response_409_type_1 import CreateV1QueryResponse409Type1
+from .create_v1_query_response_409_type_1_data_type_1 import CreateV1QueryResponse409Type1DataType1
+from .create_v1_query_response_409_type_1_error import CreateV1QueryResponse409Type1Error
 from .create_v1_query_response_422_type_1 import CreateV1QueryResponse422Type1
 from .create_v1_query_response_422_type_1_data_type_1 import CreateV1QueryResponse422Type1DataType1
 from .create_v1_query_response_422_type_1_error import CreateV1QueryResponse422Type1Error
@@ -1101,6 +1122,9 @@ __all__ = (
     "CallStoredQueryResponse401Type1",
     "CallStoredQueryResponse401Type1DataType1",
     "CallStoredQueryResponse401Type1Error",
+    "CallStoredQueryResponse409Type1",
+    "CallStoredQueryResponse409Type1DataType1",
+    "CallStoredQueryResponse409Type1Error",
     "CallStoredQueryResponse500Type1",
     "CallStoredQueryResponse500Type1DataType1",
     "CallStoredQueryResponse500Type1Error",
@@ -1150,6 +1174,9 @@ __all__ = (
     "CreateCypherQueryResponse401Type1",
     "CreateCypherQueryResponse401Type1DataType1",
     "CreateCypherQueryResponse401Type1Error",
+    "CreateCypherQueryResponse409Type1",
+    "CreateCypherQueryResponse409Type1DataType1",
+    "CreateCypherQueryResponse409Type1Error",
     "CreateCypherQueryResponse422Type1",
     "CreateCypherQueryResponse422Type1DataType1",
     "CreateCypherQueryResponse422Type1Error",
@@ -1162,6 +1189,9 @@ __all__ = (
     "CreateGraphQlQueryResponse401Type1",
     "CreateGraphQlQueryResponse401Type1DataType1",
     "CreateGraphQlQueryResponse401Type1Error",
+    "CreateGraphQlQueryResponse409Type1",
+    "CreateGraphQlQueryResponse409Type1DataType1",
+    "CreateGraphQlQueryResponse409Type1Error",
     "CreateGraphQlQueryResponse422Type1",
     "CreateGraphQlQueryResponse422Type1DataType1",
     "CreateGraphQlQueryResponse422Type1Error",
@@ -1196,6 +1226,9 @@ __all__ = (
     "CreateQueryInLanguageResponse404Type1",
     "CreateQueryInLanguageResponse404Type1DataType1",
     "CreateQueryInLanguageResponse404Type1Error",
+    "CreateQueryInLanguageResponse409Type1",
+    "CreateQueryInLanguageResponse409Type1DataType1",
+    "CreateQueryInLanguageResponse409Type1Error",
     "CreateQueryInLanguageResponse422Type1",
     "CreateQueryInLanguageResponse422Type1DataType1",
     "CreateQueryInLanguageResponse422Type1Error",
@@ -1208,6 +1241,9 @@ __all__ = (
     "CreateQueryResponse401Type1",
     "CreateQueryResponse401Type1DataType1",
     "CreateQueryResponse401Type1Error",
+    "CreateQueryResponse409Type1",
+    "CreateQueryResponse409Type1DataType1",
+    "CreateQueryResponse409Type1Error",
     "CreateQueryResponse422Type1",
     "CreateQueryResponse422Type1DataType1",
     "CreateQueryResponse422Type1Error",
@@ -1220,6 +1256,9 @@ __all__ = (
     "CreateSparqlQueryResponse401Type1",
     "CreateSparqlQueryResponse401Type1DataType1",
     "CreateSparqlQueryResponse401Type1Error",
+    "CreateSparqlQueryResponse409Type1",
+    "CreateSparqlQueryResponse409Type1DataType1",
+    "CreateSparqlQueryResponse409Type1Error",
     "CreateSparqlQueryResponse422Type1",
     "CreateSparqlQueryResponse422Type1DataType1",
     "CreateSparqlQueryResponse422Type1Error",
@@ -1232,6 +1271,9 @@ __all__ = (
     "CreateV1QueryResponse401Type1",
     "CreateV1QueryResponse401Type1DataType1",
     "CreateV1QueryResponse401Type1Error",
+    "CreateV1QueryResponse409Type1",
+    "CreateV1QueryResponse409Type1DataType1",
+    "CreateV1QueryResponse409Type1Error",
     "CreateV1QueryResponse422Type1",
     "CreateV1QueryResponse422Type1DataType1",
     "CreateV1QueryResponse422Type1Error",

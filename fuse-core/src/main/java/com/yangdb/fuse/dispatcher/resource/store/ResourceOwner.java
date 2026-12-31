@@ -25,8 +25,8 @@ import org.slf4j.MDC;
 
 /**
  * The caller of the current request, as the API authentication filter (F1a) put it in the logging context: the user
- * name or the API key's name. Written as {@link SystemResourceKind#OWNER} on query and cursor documents. Recorded only:
- * who may read whose queries is F14.
+ * name or the API key's name. Written as {@link SystemResourceKind#OWNER} on query and cursor documents. A new query
+ * can't take the id of another caller's (Q120); who may read whose queries is F14.
  */
 public final class ResourceOwner {
     /**

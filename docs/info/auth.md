@@ -81,8 +81,13 @@ A route the engine's role table doesn't name needs `admin` (deny by default), an
   true`; one handler sets the CORS headers, on errors too, whether authentication is on or off.
 - **`GET /fuse/internal/config`** is `admin` only, and always hides every value whose key matches
   `password|secret|passwordHash|token|key` (any case), whole sub-trees included.
-- **The owner of a query:** query and cursor documents carry the caller's name in `owner`. It is recorded only: every
-  `read` principal still sees every query (owner-only access is F14).
+- **The owner of a query:** query and cursor documents carry the caller's name in `owner`. Every `read` principal still
+  sees every query (owner-only access is F14).
+- **A query id belongs to its creator** (since 0.23.0, Q120): creating or calling a query with the id of a query another
+  caller created answers **409**, for an `admin` too. Your own id can be used again and replaces your query. The id is
+  free once that query expires or an `admin` deletes it (with several engine tasks, one that still holds the query in
+  memory refuses the id until its copy expires). The caller is the user name or the key's name, so two keys of
+  one name count as one caller.
 - **Logs:** the access log line names the caller (user name or key name) and never the `Authorization` header; a
   failed attempt logs the user name or key id and the client address, never the secret.
 
