@@ -1725,8 +1725,9 @@ def materialized_entities_check(fuse, os_url):
     try:
         drop()
         http("PUT", f"{os_url}/{source}", {"mappings": SAMPLE_MAPPING})
-        # a flight without a carrier belongs to no Carrier and no Shift
-        index(docs + [{k: v for k, v in dict(docs[0], FlightNum="NOCARRIER").items() if k != "Carrier"}])
+        # a flight without a carrier belongs to no Carrier and no Shift, but it has a Route
+        flown = docs + [{k: v for k, v in dict(docs[0], FlightNum="NOCARRIER").items() if k != "Carrier"}]
+        index(flown)
         materialize.build(os_url, source)
         materialize.register(fuse, source)
 
@@ -1737,8 +1738,8 @@ def materialized_entities_check(fuse, os_url):
             late_by[shift(d)] += d["FlightDelayMin"]
             last[shift(d)] = max(millis(d), last.get(shift(d), 0))
 
-        def average(key, value):
-            prices = [d["AvgTicketPrice"] for d in docs if key(d) == value]
+        def average(key, value, of=docs):
+            prices = [d["AvgTicketPrice"] for d in of if key(d) == value]
             return sum(prices) / len(prices)
 
         def near(a, b): return a is not None and abs(a - b) < 0.01  # the index keeps prices as floats
@@ -1789,11 +1790,12 @@ def materialized_entities_check(fuse, os_url):
         want = {route(d) for d in docs if d["OriginAirportID"] == hub}
         r = run(fuse, f"MATCH (a:Airport {{id: '{hub}'}})<-[x:RouteFrom]-(r:Route)-[y:RouteTo]->(b:Airport) RETURN *", ontology=ont)
         reached = {hub} | {d["DestAirportID"] for d in docs if d["OriginAirportID"] == hub}
-        routes = Counter(route(d) for d in docs)
+        routes = Counter(route(d) for d in flown)
         got = props("MATCH (r:Route) RETURN *", "Route")
         check(f"MATCH (r:Route) RETURN *: {len(routes)} routes with their flights and average price", not isinstance(got, str)
               and {i: p.get("flights") for i, p in got.items()} == dict(routes)
-              and all(near(p.get("avgPrice"), average(route, i)) for i, p in got.items()), str(got)[:300])
+              and all(near(p.get("avgPrice"), average(route, i, flown)) for i, p in got.items()), got if isinstance(got, str)
+              else {i: p for i, p in got.items() if p.get("flights") != routes[i] or not near(p.get("avgPrice"), average(route, i, flown))})
         check(f"airport to airport over Route: from {hub}", not r.get("error") and _ids_of(r, "Route") == want
               and _ids_of(r, "Airport") == reached, r.get("error") or f"got {_ids_of(r, 'Route')}, expected {want}")
 
