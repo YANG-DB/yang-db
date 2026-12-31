@@ -675,6 +675,14 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 - **Seen:** `test_the_100m_run_is_on_the_page_with_its_numbers` (`benchmarks/report/test_gcp_report.py:37`) checks the load, a latency and the checks. It doesn't check the row "count of Horse (bulk rows)", which this run skipped. The page is right today.
 - **Fix idea:** assert that row's "not measured" within the 100M run's part of the page; the text is also there for other runs.
 
+### Q119 — A Cypher `WHERE` value that is not a literal is read as text, without an error · **open** (filed 2026-12-30)
+- **Seen** in the translator (run 2026-12-30 in a unit test, not against a running engine): `p.name = $x` filters on the text `{x}`; `p.name = p.lastName` on the text `p.lastName`; `toUpper('a')`, `1 + 2`, `CASE ...` and `null` become text too. `IN $list` becomes an empty list, so `NOT ... IN $list` should filter nothing out (not run). A property map `{name: $x}` does the same.
+- **Effect:** on a string property a wrong answer, most likely no rows, and every row with `<>` or `NOT IN`. A number property should fail when the text is turned into a number (read from the code). On a relationship property the translator crashes with a null pointer (Q43 has the parameter case).
+- **Also:** `=~` understands only `.*`. Any other pattern, such as `'a.b+'`, is compared as plain text.
+- **Cause:** `EqualityExpression`, `InequalityExpression`, `InExpression` and the others take `asCanonicalStringVal()` of whatever is on the right. `BaseEqualityExpression` refuses only a bare variable there (Q44).
+- **Fix idea:** in `BaseEqualityExpression`, accept literals (a signed number, a list of literals after `IN`) and refuse the rest with "Unsupported Cypher condition". Then read `$x` from the request's `parameters`, which only `knn()` does today ([CYPHER_GAPS_PLAN](CYPHER_GAPS_PLAN.md), items 1 and 2). A refusal changes what clients see: it needs a release note.
+- Tests that hold today's behaviour: `CypherWhereFormsTranslatorTest` (the methods ending in `Q119`).
+
 ### Q106 — A `graphHierarchy` cursor over a plain scan added up `maxNodes` over its pages · **fixed** (0.22.0; found 2026-12-28 in the review of Q104)
 - **Seen:** a paged read of one type was refused (422), or cut with `onBreach: truncate`, once its pages held more than `maxNodes` nodes together (5,000,000 in the image), though every page was below it. Any other cursor but `graph` counts a plain scan per page (Q68). The Dragons extension's `LogicalGraphCursorRequest` did the same.
 - **Cause:** Q68 left out every graph-type request because a `graph` page is the whole graph so far. A `graphHierarchy` page is only the graph of its own matches.

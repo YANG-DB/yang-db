@@ -25,21 +25,21 @@ rows:
     status: refused
     evidence: test:CypherReturnTranslatorTest#laterClausesRefused
     tck: "clauses/match"
-    note: "Q35: later clauses refused with an error"
+    note: "F41: list further patterns in the same MATCH, separated by commas"
   - id: match-optional
     feature: "OPTIONAL MATCH"
     group: clause
     status: refused
     evidence: test:CypherReturnTranslatorTest#laterClausesRefused
     tck: "clauses/match"
-    note: "MatchCypherTranslatorStrategy.checkClauses"
+    note: "F41"
   - id: match-where
     feature: "WHERE"
     group: clause
-    status: supported
-    evidence: test:CypherMatchMultiHopsWithWhereTest
+    status: partial
+    evidence: test:CypherWhereFormsTranslatorTest#testConditionsThatDoNotStartWithAPropertyAreRefused
     tck: "clauses/match-where"
-    note: ""
+    note: "conditions on a property of a pattern variable, labels, count(...) and search.* joined with AND, OR and NOT; refused (F42): a pattern as a condition, ranges (1 < p.x < 5), type(r), id(n), a value on the left; a value that is not a literal is Q119"
   - id: return-vars
     feature: "RETURN whole variables, properties, *"
     group: clause
@@ -53,49 +53,49 @@ rows:
     status: refused
     evidence: test:CypherReturnTranslatorTest#returnItemsRefused
     tck: "clauses/return"
-    note: ""
+    note: "F39"
   - id: return-alias
     feature: "RETURN ... AS alias"
     group: clause
     status: partial
     evidence: test:CypherAggregateTranslatorTest#testOrderByTakesAnAliasOrTheSameTextAndSkipAndLimitAreKept
     tck: "clauses/return"
-    note: "F18: only in a RETURN with count"
+    note: "F18: only in a RETURN with an aggregate (count, sum, avg, min, max); F39 for the rest"
   - id: return-expr
     feature: "RETURN expressions (functions, arithmetic)"
     group: clause
     status: refused
-    evidence: test:CypherReturnTranslatorTest#returnItemsRefused
+    evidence: test:CypherReturnTranslatorTest#testExpressionsInReturnAreRefused
     tck: "clauses/return"
-    note: ""
+    note: "F39"
   - id: with
     feature: "WITH"
     group: clause
     status: refused
     evidence: test:CypherReturnTranslatorTest#laterClausesRefused
     tck: "clauses/with, clauses/with-where, clauses/with-skip-limit"
-    note: "Q35"
+    note: "F40"
   - id: unwind
     feature: "UNWIND"
     group: clause
     status: refused
     evidence: test:CypherReturnTranslatorTest#laterClausesRefused
     tck: "clauses/unwind"
-    note: "Q35"
+    note: "F44"
   - id: union
     feature: "UNION / UNION ALL"
     group: clause
     status: refused
-    evidence: none
+    evidence: test:CypherReturnTranslatorTest#laterClausesRefused
     tck: "clauses/union"
-    note: "unverified by a test: MatchCypherTranslatorStrategy.java:59 refuses"
+    note: "F44"
   - id: order-by
     feature: "ORDER BY"
     group: clause
     status: partial
     evidence: test:CypherAggregateTranslatorTest#testOrderByTakesAnAliasOrTheSameTextAndSkipAndLimitAreKept
     tck: "clauses/return-orderby, clauses/with-orderBy"
-    note: "F18: on the columns of a RETURN with count; else only search.score(n) DESC (Q34)"
+    note: "F18: on the columns of a RETURN with an aggregate (count, sum, avg, min, max), such as ORDER BY n DESC LIMIT 10; else only search.score(n) DESC (Q34)"
   - id: order-score
     feature: "ORDER BY search.score(n) DESC"
     group: clause
@@ -108,39 +108,39 @@ rows:
     status: partial
     evidence: test:CypherAggregateTranslatorTest#testOrderByTakesAnAliasOrTheSameTextAndSkipAndLimitAreKept
     tck: "clauses/return-skip-limit"
-    note: "F18: only in a RETURN with count (Q34)"
+    note: "F18: only in a RETURN with an aggregate (count, sum, avg, min, max) (Q34)"
   - id: limit
     feature: "LIMIT"
     group: clause
     status: partial
     evidence: test:CypherScoreOrderTest#acceptedFormWithAndWithoutLimit
     tck: "clauses/return-skip-limit"
-    note: "only together with the score ORDER BY (Q34), or in a RETURN with count (F18)"
+    note: "in a RETURN with an aggregate (count, sum, avg, min, max) (F18), or together with the score ORDER BY (Q34)"
   - id: create
     feature: "CREATE"
     group: clause
     status: refused
-    evidence: test:CypherReturnTranslatorTest#laterClausesRefused
+    evidence: test:CypherReturnTranslatorTest#testWriteClausesAndProceduresAreRefused
     note: "Q35; write clauses are out of scope (F6)"
   - id: merge
     feature: "MERGE"
     group: clause
     status: refused
-    evidence: test:CypherReturnTranslatorTest#laterClausesRefused
+    evidence: test:CypherReturnTranslatorTest#testWriteClausesAndProceduresAreRefused
     note: "Q35; F6"
   - id: set-delete
     feature: "SET / DELETE / REMOVE"
     group: clause
     status: refused
-    evidence: test:CypherReturnTranslatorTest#laterClausesRefused
+    evidence: test:CypherReturnTranslatorTest#testWriteClausesAndProceduresAreRefused
     note: "Q35; F6"
   - id: call
     feature: "CALL procedures"
     group: clause
     status: refused
-    evidence: none
+    evidence: test:CypherReturnTranslatorTest#testWriteClausesAndProceduresAreRefused
     tck: "clauses/call"
-    note: "unverified by a test: falls to the unsupported-clause refusal"
+    note: "F44"
   - id: pat-node-label
     feature: "node with one label"
     group: pattern
@@ -158,13 +158,19 @@ rows:
     group: pattern
     status: refused
     evidence: test:CypherLabelUnionTranslatorTest#nodeLabelUnionFailsWithExplicitUnsupportedError
-    note: "Q5"
+    note: "Q5; WHERE n:A OR n:B works"
+  - id: pat-node-multilabel
+    feature: "node with several labels (n:A:B)"
+    group: pattern
+    status: partial
+    evidence: test:CypherLabelUnionTranslatorTest#multiLabelNodeIsTheSupportedAnyOfForm
+    note: "accepted on purpose as any of the labels; openCypher means all of them"
   - id: pat-node-props
     feature: "node property map"
     group: pattern
-    status: supported
+    status: partial
     evidence: test:CypherNodePropertiesTranslatorTest
-    note: ""
+    note: "literals only; any other value is Q119"
   - id: pat-rel-directed
     feature: "directed relationship"
     group: pattern
@@ -177,18 +183,24 @@ rows:
     status: supported
     evidence: test:CypherUndirectedTranslatorTest#undirectedPatternTranslatesToBothDirections
     note: "Q1 fixed; e2e Q2a"
+  - id: pat-rel-untyped
+    feature: "relationship without a type -[r]->"
+    group: pattern
+    status: partial
+    evidence: issue:Q41
+    note: "Q41: some untyped patterns fail with an error; which ones is not verified yet"
   - id: pat-rel-props
     feature: "relationship property map"
     group: pattern
-    status: supported
+    status: partial
     evidence: test:CypherRelationshipPropertiesTranslatorTest
-    note: ""
+    note: "literals only; any other value is Q119"
   - id: pat-rel-typeunion
     feature: "relationship type union [:A|B]"
     group: pattern
     status: refused
     evidence: test:CypherRelationshipTypeUnionTranslatorTest#multiTypeRelationshipIsRejected
-    note: ""
+    note: "F43: run one query per type"
   - id: pat-multihop
     feature: "multi-hop chain"
     group: pattern
@@ -196,11 +208,11 @@ rows:
     evidence: test:CypherMatchMultiHopsWithWhereTest
     note: ""
   - id: pat-cycle
-    feature: "cyclic or bound-node pattern"
+    feature: "cyclic pattern, or a pattern that ends on a bound node"
     group: pattern
     status: refused
     evidence: test:CypherCyclicPatternTranslatorTest#cycleWithinOneChainIsRejectedExplicitly
-    note: ""
+    note: "Q6; a further pattern may start from a bound node"
   - id: pat-varlength
     feature: "variable-length path [*m..n]"
     group: pattern
@@ -217,10 +229,10 @@ rows:
   - id: pat-pathvar
     feature: "path variable (MATCH p = ...)"
     group: pattern
-    status: refused
-    evidence: test:CypherReturnTranslatorTest#pathVariableRefused
+    status: partial
+    evidence: test:CypherReturnTranslatorTest#testPathVariableThatIsNotReturnedIsAccepted
     tck: "expressions/path"
-    note: "except in shortestPath() and in a variable-length pattern, where RETURN p works"
+    note: "naming a path is accepted; RETURN p works only for shortestPath() and a variable-length pattern; elsewhere it is refused, as are length(p) and nodes(p) (F43)"
   - id: op-and
     feature: "AND"
     group: operator
@@ -246,66 +258,66 @@ rows:
     feature: "XOR"
     group: operator
     status: refused
-    evidence: none
+    evidence: test:CypherWhereFormsTranslatorTest#testXorIsRefused
     tck: "expressions/boolean"
-    note: "unverified by a test: no strategy registered, CypherUtils.applyStrategies refuses"
+    note: "F42"
   - id: op-cmp
     feature: "= <> < <= > >="
     group: operator
-    status: supported
+    status: partial
     evidence: test:CypherMatchGreaterThanEqualWithWhereOrOpLabelTranslatorTest
     tck: "expressions/comparison"
-    note: ""
+    note: "a property on the left and a literal on the right; a variable on the right is refused, any other value is read as text on a node and crashes on a relationship (Q119)"
   - id: op-in
     feature: "IN"
     group: operator
-    status: supported
+    status: partial
     evidence: test:CypherMatchHasLabelWithWhereOrOpLabelTranslatorTest
-    note: ""
+    note: "a list of literals only; any other value is Q119"
   - id: op-starts
     feature: "STARTS WITH"
     group: operator
-    status: supported
+    status: partial
     evidence: test:CypherMatchHasLabelWithWhereOrOpLabelTranslatorTest
-    note: ""
+    note: "literals only; any other value is Q119"
   - id: op-ends
     feature: "ENDS WITH"
     group: operator
-    status: supported
+    status: partial
     evidence: test:CypherMatchHasLabelWithWhereOrOpLabelTranslatorTest
-    note: ""
+    note: "literals only; any other value is Q119"
   - id: op-contains
     feature: "CONTAINS"
     group: operator
-    status: supported
+    status: partial
     evidence: test:CypherMatchHasLabelWithWhereOrOpLabelTranslatorTest
-    note: ""
+    note: "literals only; any other value is Q119"
   - id: op-regex
     feature: "=~ regular expression"
     group: operator
     status: partial
-    evidence: test:CypherNotTranslatorTest#notOfARegularExpressionFails
-    note: "accepted un-negated through LikeExpression; NOT of it is refused"
+    evidence: test:CypherWhereFormsTranslatorTest#testOnlyDotStarOfARegularExpressionIsUnderstood
+    note: "only .* is understood; other regular-expression syntax is accepted but compared as plain text (Q119); NOT of it is refused"
   - id: op-isnull
     feature: "IS NULL / IS NOT NULL"
     group: operator
     status: refused
-    evidence: none
+    evidence: test:CypherWhereFormsTranslatorTest#testNullChecksAreRefused
     tck: "expressions/null"
-    note: "unverified by a test: no strategy registered"
+    note: "F42; exists(n.p) is refused too"
   - id: op-arith
     feature: "arithmetic + - * / % ^"
     group: operator
-    status: refused
-    evidence: none
-    note: "unverified by a test: WHERE refuses as unsupported condition, RETURN refuses"
+    status: wrong
+    evidence: test:CypherWhereFormsTranslatorTest#testValueThatIsNotALiteralIsReadAsTextQ119
+    note: "Q119: on the right of a WHERE comparison (p.x > 1 + 2) the expression is read as text; on the left, and in RETURN, it is refused (F39)"
   - id: fn-count
     feature: "count() in WHERE on a relationship"
     group: function
     status: partial
     evidence: test:CypherCountFilterTranslatorTest
     tck: "expressions/aggregation"
-    note: "count filter only, not a general aggregate"
+    note: "a filter on the number of relationships; it can't be combined with an aggregate in RETURN"
   - id: fn-agg-count
     feature: "count in RETURN, with grouping keys"
     group: function
@@ -348,41 +360,47 @@ rows:
   - id: fn-string
     feature: "string functions (toUpper, substring, ...)"
     group: function
-    status: refused
-    evidence: test:CypherReturnTranslatorTest#returnItemsRefused
+    status: wrong
+    evidence: test:CypherWhereFormsTranslatorTest#testValueThatIsNotALiteralIsReadAsTextQ119
     tck: "expressions/string"
-    note: ""
+    note: "Q119: on the right of a WHERE comparison (p.name = toUpper('a')) the call is read as text; on the left, and in RETURN, it is refused (F39)"
   - id: fn-math
     feature: "math functions (abs, round, ...)"
     group: function
-    status: refused
-    evidence: test:CypherReturnTranslatorTest#returnItemsRefused
+    status: wrong
+    evidence: test:CypherWhereFormsTranslatorTest#testValueThatIsNotALiteralIsReadAsTextQ119
     tck: "expressions/mathematical"
-    note: ""
+    note: "Q119: on the right of a WHERE comparison it is read as text; in RETURN it is refused (F39)"
   - id: fn-list
     feature: "list functions (size, head, range, ...)"
     group: function
-    status: refused
-    evidence: test:CypherReturnTranslatorTest#returnItemsRefused
+    status: wrong
+    evidence: test:CypherWhereFormsTranslatorTest#testValueThatIsNotALiteralIsReadAsTextQ119
     tck: "expressions/list"
-    note: ""
+    note: "Q119: on the right of a WHERE comparison it is read as text; in RETURN it is refused (F39)"
+  - id: fn-element
+    feature: "element functions (id, type, labels)"
+    group: function
+    status: refused
+    evidence: test:CypherReturnTranslatorTest#testExpressionsInReturnAreRefused
+    note: "F39 in RETURN, F42 in WHERE; n.id is a property and works"
   - id: expr-case
     feature: "CASE expression"
     group: expression
-    status: refused
-    evidence: test:CypherReturnTranslatorTest#returnItemsRefused
+    status: wrong
+    evidence: test:CypherWhereFormsTranslatorTest#testValueThatIsNotALiteralIsReadAsTextQ119
     tck: "expressions/conditional"
-    note: ""
+    note: "Q119: on the right of a WHERE comparison it is read as text; in RETURN it is refused (F39)"
   - id: expr-param
     feature: "parameters ($x)"
     group: expression
-    status: refused
-    evidence: none
-    note: "unverified by a test: no handling found"
+    status: wrong
+    evidence: test:CypherWhereFormsTranslatorTest#testParameterIsReadAsTextQ119
+    note: "Q119: in WHERE and in property maps of a node $x is read as text, and IN $list as an empty list, without an error; on a relationship it crashes; it works as the vector of knn(); in LIMIT, search.* and RETURN it is refused"
   - id: expr-listmap
     feature: "list and map literals, comprehensions"
     group: expression
-    status: refused
-    evidence: none
+    status: partial
+    evidence: test:CypherWhereFormsTranslatorTest#testListOfLiteralsAfterInIsAccepted
     tck: "expressions/list, expressions/map"
-    note: "unverified by a test: no strategy"
+    note: "a list of literals after IN; lists, maps and comprehensions in RETURN are refused (F39)"
