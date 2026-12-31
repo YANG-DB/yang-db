@@ -897,6 +897,7 @@ def event_index_check(fuse, os_url):
     ontology and its index provider (examples/flights/event: Event, Derived and Field mappings) are registered and
     queried with Cypher. Expected numbers come from the fixture. Returns the number of failed checks."""
     import collections
+    import struct
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "examples", "flights"))
     import load_flights
     index = load_flights.SAMPLE_INDEX
@@ -1003,6 +1004,9 @@ def event_index_check(fuse, os_url):
         by_airport[(d["OriginAirportID"], d["Origin"])] += 1
         by_country[d["OriginCountry"]] += 1
         dearest[d["OriginAirportID"]] = max(dearest[d["OriginAirportID"]], d["AvgTicketPrice"])
+    def single(rows):
+        """decimals as the 32 bits the ontology's float has: the engine rounds a price to them, the fixture doesn't"""
+        return [[struct.unpack("f", struct.pack("f", v))[0] if isinstance(v, float) else v for v in row] for row in rows or []]
     departs = "MATCH (f:Flight)-[d:DepartsFrom]->(a:Airport) RETURN "
     for query, want, sent in [
         (departs + "count(*) AS n", [[len(docs)]], "count"),
@@ -1019,7 +1023,7 @@ def event_index_check(fuse, os_url):
         requests = {} if r.get("error") else collections.Counter(kind for step in http("GET", f"{fuse}/query/cypher/run?" + urllib.parse.urlencode(
             {"cypher": query, "ontology": "FlightEvents", "pageSize": "100000", "profile": "true"}))["profile"]["steps"] for kind in step["requests"])
         # the engine's own way may start with the airports, the values of a field: that search returns no documents either
-        ok = rows == want and bool(requests) and ("search" in requests) == (sent == "search")
+        ok = single(rows) == single(want) and bool(requests) and ("search" in requests) == (sent == "search")
         failed += not ok
         print(f"  {'PASS' if ok else 'FAIL':5} {query}\n        computed by {'OpenSearch' if sent == 'count' else 'the engine'}, {len(want)} groups"
               + ("" if ok else f"; requests {dict(requests)}, got {r.get('error') or str(rows)[:300]}, expected {str(want)[:300]}"))
