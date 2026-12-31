@@ -127,10 +127,16 @@ MATCH (d:Dragon) RETURN d.color AS color, count(d.name) AS named ORDER BY color 
 For **one node**, OpenSearch computes the groups in one search and the engine reads no documents. This is the case for
 `MATCH (d:Dragon) WHERE d.power > 50 RETURN d.color, count(*)`. The traversal budgets and scan limits below don't apply then.
 
+The same holds for **one hop to an entity derived from a field** (after 0.22.2), such as the airport of a flight:
+`MATCH (f:Flight)-[:DepartsFrom]->(a:Airport) RETURN a.id, a.name, count(*)`. A text property of the derived entity must stand beside its `id`.
+
 The engine reads the matches and computes the numbers itself, with the same result, when:
 
-- the pattern has a relationship, or there is a `count(DISTINCT ...)`;
-- a key is `d.id` or `d.type`, a `float`, an enum, a point or a vector;
+- the pattern has any other relationship, or there is a `count(DISTINCT ...)`;
+- in a hop to a derived entity: there is a condition on that entity, it has several values of a property, or a document holds several of its ids;
+- in such a hop from an event entity with an `idField`: its own properties are used (`avg(f.price)`, `WHERE f.price > 100`), because two documents
+  may share an id;
+- a key is the node's `d.id` or `d.type`, a `float`, an enum, a point or a vector;
 - the node's type has subtypes, lives in several indices, or is derived from a field;
 - the index may hold another value than the document: arrays of several values, `ignore_above`, `normalizer`, `null_value`, `copy_to`,
   malformed values, or a text without a `keyword` sub-field;

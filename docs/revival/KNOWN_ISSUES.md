@@ -696,6 +696,14 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 - **Limits:** two callers who create the same new id at the same moment can both pass the check, and the later write wins. When `fuse_system` can't be read, the query fails instead of being created; `POST /fuse/query/call` and the `/run` routes can carry that error in a 201 body, as they do other errors. Saving a query is best-effort: when it fails, other engine tasks see its id as free. With several engine tasks, one that still holds the old query in memory keeps answering 409 until its copy expires, also after an `admin` deleted the query through another task. A create refused at a derived id (`<id>-><name>`, or `call[<id>]` of a parameterized query) can leave the parts made before it stored under the refused caller's name. Any `read` caller still reads every query and moves every cursor (F14).
 - Tests: `QueryDriverBaseQueryIdOwnerTest`, `ResourceStoreFactoryTest`, `PersistentResourceStoreIT`, `StandardQueryControllerRefusalStatusTest`, `OpenApiStatusesTest`, `docker/e2e/auth_e2e.py`.
 
+### Q121 — A hop lost the matches whose id a document writes as a number in a `keyword` field · **fixed** on `main` (for 0.23.0) (found 2026-12-31 by the tests of F18 slice 4)
+- **Seen:** with `"num": 5` or `"airport": 7` (no quotes) in a `Field` relationship's document, `(f:Flight)-[:At]->(a:Airport)` returned the match from one end of the plan and dropped it from the other. No error. The same for `true`.
+- **Cause:** the hop pairs a relationship with the nodes it came from by id (`VertexControllerContext.getVertex`). An id read by the node's search is text; the one read from the relationship's document kept its JSON type, and `5` isn't `"5"`.
+- **Fix:** an id that isn't found is looked up by its text.
+- **What clients see:** rows, and counts, that were missing. Nothing else changes.
+- **Left:** a decimal such as `1.10` without quotes is read as `1.1`, while the index holds `1.10`. A plan that starts at the derived end still loses it. Write ids with quotes.
+- Tests: `AggregatePushdownIT.testAnIdTheDocumentWritesAsANumberIsItsText`.
+
 ### Q106 — A `graphHierarchy` cursor over a plain scan added up `maxNodes` over its pages · **fixed** (0.22.0; found 2026-12-28 in the review of Q104)
 - **Seen:** a paged read of one type was refused (422), or cut with `onBreach: truncate`, once its pages held more than `maxNodes` nodes together (5,000,000 in the image), though every page was below it. Any other cursor but `graph` counts a plain scan per page (Q68). The Dragons extension's `LogicalGraphCursorRequest` did the same.
 - **Cause:** Q68 left out every graph-type request because a `graph` page is the whole graph so far. A `graphHierarchy` page is only the graph of its own matches.

@@ -1,6 +1,7 @@
 # F18: aggregations in Cypher (design note)
 
-Status: **accepted, 2026-12-28. Slices 1 (the fold, `count`), 2 (its pushdown for one node) and 3 (`sum`, `avg`, `min`, `max`) are built.** Sections 1 to 7 are the proposal
+Status: **accepted, 2026-12-28. Slices 1 (the fold, `count`), 2 (its pushdown for one node), 3 (`sum`, `avg`, `min`, `max`) and 4 (the pushdown
+for a hop to a derived end) are built.** Sections 1 to 7 are the proposal
 as written; where the owner decided otherwise or the code differs, [section 8](#8-the-owners-decisions) says so and wins. For [ROADMAP](ROADMAP.md) F18 and the [0.22.0 plan](RELEASE_0.22_PLAN.md).
 Code references are to `main` at `4bb4b8600`. Units are **estimates** (small = 1, small-medium = 2, medium = 3).
 
@@ -422,6 +423,30 @@ anything isn't certain, the fold counts, and the engine's log says why (`the agg
 - **A partial answer** (decision 4) also says that a `sum`, `avg`, `min` or `max` can be wrong: unlike a count, not only too low.
 
 **Slice 3's speed was not measured.** The benchmark's cases for it are in [AGG_BENCHMARK_PLAN](../benchmarks/AGG_BENCHMARK_PLAN.md).
+
+**How slice 4 pushes a hop down.** Decision 9 names it: the pattern `(n)-[:R]->(e)` where `e` is a Derived entity, its id a field of `n`'s own
+document. One document with a value in that field is one match, and there is no far document that could be missing. `AggregatePushdown` proves the shape,
+and `VertexGroups` sends slice 2's search with a filter: the field exists. The rules and the known limits of slices 2 and 3 apply too.
+
+| In the query | Who computes | Why |
+|---|---|---|
+| `count(*)`, `count(e)`, `count(e.id)`, key `e.id` | OpenSearch | the field is the id |
+| a text property of `e` as a key, beside `e.id` | OpenSearch, if each id has one value for it | the engine takes it from the first document of the id or from each match's own, as the plan goes. If all the documents of an id agree, both are the same |
+| a property of `e` without `e.id`, or inside an aggregate | the engine | the answer wouldn't show whether they agree |
+| properties of `n` and a `WHERE` on it, when `n`'s id is the document's `_id` | OpenSearch | as for one node |
+| the same, when `n` is an `Event` entity with an `idField` | the engine | nothing proves that its ids are unique. If two documents share one, a match has the properties of either, and a `WHERE` that one passes lets both through |
+| a condition on `e` or on the relationship; an undirected hop; a second hop; `DISTINCT` | the engine | not built |
+| the relationship type starts at several types in different indices, or the field is a path (`resource.service`), has `ignore_above`, or isn't a `keyword` | the engine | not one index, or the indexed value may not be the document's |
+
+- **Several ids in one document** (`airport: ["JFK", "LHR"]`) are several matches. The search compares the number of values with the number of
+  documents, for the end's field and for the `idField`, and the fold counts if they differ.
+- **Limits that no longer apply.** A pushed hop isn't stopped by the 1,000,000 matches, the 10,000 values of a derived entity or the
+  traversal budgets, where the fold's answer is partial and flagged.
+- **Known limit:** an id written as an unquoted decimal (`1.10`) is `1.1` in the document's reader. As a key it goes to the fold. In a `count` without the
+  key, OpenSearch counts the match, and the engine loses it when its plan starts at the derived end.
+- **Most useful next:** `avg(f.price)` or a `WHERE` on an `Event` entity. It needs a promise that the `idField` is unique, such as F49's constraints.
+
+**Slice 4's speed was not measured.**
 
 ## Found on the way (flagged, not fixed)
 

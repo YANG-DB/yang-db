@@ -916,7 +916,8 @@ def event_index_check(fuse, os_url):
 
     carriers = collections.Counter(d["Carrier"] for d in docs)
     carrier, carrier_flights = carriers.most_common(1)[0]
-    hub, hub_flights = collections.Counter(d["OriginAirportID"] for d in docs).most_common(1)[0]
+    origins = collections.Counter(d["OriginAirportID"] for d in docs)
+    hub, hub_flights = origins.most_common(1)[0]
     checks = [
         ("Match (f:Flight)-[o:OperatedBy]->(c:Carrier) return *", len(docs)),
         (f"Match (f:Flight)-[o:OperatedBy]->(c:Carrier {{id: '{carrier}'}}) return *", carrier_flights),
@@ -995,6 +996,31 @@ def event_index_check(fuse, os_url):
         print(f"  {'PASS' if ok else 'FAIL':5} {query}\n        got: {got}  expected: {want}")
         if not ok or "{id:" in query.replace(" ", ""):
             diagnose(r) if not ok else _print_plan(fuse, r)
+    # F18: an aggregate over a hop to a derived entity is counted by OpenSearch from the flights' own field; what isn't
+    # certain there is read from the matches
+    by_airport, by_country, dearest = collections.Counter(), collections.Counter(), collections.defaultdict(float)
+    for d in docs:
+        by_airport[(d["OriginAirportID"], d["Origin"])] += 1
+        by_country[d["OriginCountry"]] += 1
+        dearest[d["OriginAirportID"]] = max(dearest[d["OriginAirportID"]], d["AvgTicketPrice"])
+    departs = "MATCH (f:Flight)-[d:DepartsFrom]->(a:Airport) RETURN "
+    for query, want, sent in [
+        (departs + "count(*) AS n", [[len(docs)]], "count"),
+        (departs + "a.id, count(*) AS n ORDER BY n DESC, a.id",
+         sorted(([i, n] for i, n in origins.items()), key=lambda row: (-row[1], row[0])), "count"),
+        (departs + "a.id, a.name, count(*) AS n", sorted([i, name, n] for (i, name), n in by_airport.items()), "count"),
+        ("MATCH (c:Carrier)<-[o:OperatedBy]-(f:Flight) RETURN c.id, count(f) AS n", sorted([c, n] for c, n in carriers.items()), "count"),
+        (departs + "a.country, count(*) AS n", sorted([c, n] for c, n in by_country.items()), "search"),
+        (departs + "a.id, max(f.price) AS dearest", sorted([i, p] for i, p in dearest.items()), "search"),
+    ]:
+        r = run(fuse, query, ontology="FlightEvents")
+        rows = (_page_data(r) or {}).get("rows")
+        requests = {} if r.get("error") else collections.Counter(kind for step in http("GET", f"{fuse}/query/cypher/run?" + urllib.parse.urlencode(
+            {"cypher": query, "ontology": "FlightEvents", "pageSize": "100000", "profile": "true"}))["profile"]["steps"] for kind in step["requests"])
+        ok = rows == want and set(requests) == {sent}
+        failed += not ok
+        print(f"  {'PASS' if ok else 'FAIL':5} {query}\n        computed by {'OpenSearch' if sent == 'count' else 'the engine'}, {len(want)} groups"
+              + ("" if ok else f"; requests {dict(requests)}, got {r.get('error') or str(rows)[:300]}, expected {str(want)[:300]}"))
     return failed
 
 

@@ -31,6 +31,7 @@ import org.apache.tinkerpop.gremlin.structure.Vertex;
 import org.unipop.query.StepDescriptor;
 import org.unipop.structure.UniGraph;
 
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -85,14 +86,24 @@ public interface VertexControllerContext extends BulkContext, DirectionContext, 
             return bulkVertices.values();
         }
 
+        /** by its text if the id is of another type: a document may hold the number 5 in a field whose indexed value is the text "5" */
         @Override
         public Vertex getVertex(Object id) {
-            return this.bulkVertices.get(id);
+            Vertex vertex = this.bulkVertices.get(id);
+            if (vertex != null) {
+                return vertex;
+            }
+            if (this.verticesByText == null) {
+                this.verticesByText = new HashMap<>();
+                this.bulkVertices.forEach((key, value) -> this.verticesByText.putIfAbsent(String.valueOf(key), value));
+            }
+            return this.verticesByText.get(String.valueOf(id));
         }
         //endregion
         //region Fields
         private Direction direction;
         private Map<Object, Vertex> bulkVertices;
+        private Map<String, Vertex> verticesByText;
         //endregion
     }
 }

@@ -29,20 +29,26 @@ import com.yangdb.fuse.model.asgQuery.AsgAggregation.Function;
 import com.yangdb.fuse.model.ontology.Ontology;
 import com.yangdb.fuse.model.ontology.Property;
 import com.yangdb.fuse.model.profile.ProfileScope;
+import com.yangdb.fuse.unipop.controller.discrete.DerivedVertexSearch;
 import com.yangdb.fuse.unipop.controller.discrete.VertexGroups;
 import com.yangdb.fuse.unipop.controller.utils.traversal.TraversalHasStepFinder;
 import com.yangdb.fuse.unipop.controller.utils.traversal.TraversalValuesByKeyProvider;
 import com.yangdb.fuse.unipop.predicates.SelectP;
 import com.yangdb.fuse.unipop.promise.TraversalConstraint;
+import com.yangdb.fuse.unipop.schemaProviders.GraphEdgeSchema;
+import com.yangdb.fuse.unipop.schemaProviders.GraphRedundantPropertySchema;
 import com.yangdb.fuse.unipop.schemaProviders.GraphVertexSchema;
 import com.yangdb.fuse.unipop.schemaProviders.SchemaFields;
 import com.yangdb.fuse.unipop.schemaProviders.indexPartitions.NestedIndexPartitions;
 import org.apache.tinkerpop.gremlin.process.traversal.Compare;
 import org.apache.tinkerpop.gremlin.process.traversal.Step;
 import org.apache.tinkerpop.gremlin.process.traversal.step.filter.HasStep;
+import org.apache.tinkerpop.gremlin.process.traversal.step.map.EdgeOtherVertexStep;
 import org.apache.tinkerpop.gremlin.process.traversal.step.map.GraphStep;
 import org.apache.tinkerpop.gremlin.process.traversal.step.map.PathStep;
+import org.apache.tinkerpop.gremlin.process.traversal.step.map.VertexStep;
 import org.apache.tinkerpop.gremlin.process.traversal.step.util.HasContainer;
+import org.apache.tinkerpop.gremlin.structure.Direction;
 import org.apache.tinkerpop.gremlin.structure.T;
 import org.opensearch.ExceptionsHelper;
 import org.opensearch.OpenSearchException;
@@ -58,15 +64,19 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
- * F18: the groups of an aggregate over one node, computed by OpenSearch ({@link VertexGroups}) and not from the matches. The
+ * F18: the groups of an aggregate over one node, or over one hop from a node to an entity derived from a field of its
+ * documents, computed by OpenSearch ({@link VertexGroups}) and not from the matches. In such a hop each document of the
+ * node with a value in the field is one match, because the derived end has no document that could be missing. The
  * table must be the one the fold ({@link AggregateCursor}) makes, which reads the documents. So a query, a mapping, a
  * document or a value for which that isn't certain is left to the fold, and the log says why. The rules are in
  * docs/revival/F18_AGGREGATIONS_DESIGN.md, 4.3.
@@ -92,7 +102,7 @@ final class AggregatePushdown {
     private record Measured(int field, String type) {
     }
 
-    /** @param mapping the one index the query's node is read from */
+    /** @param mapping the one index the query's node, and its relationship, are read from */
     static AggregatePushdown of(TraversalCursorContext context, MappingMetadata mapping) {
         AggregatePushdown pushdown = new AggregatePushdown(context);
         pushdown.why = pushdown.resolve(mapping);
@@ -117,26 +127,39 @@ final class AggregatePushdown {
     //region The query and the mapping
     /** finds the node's condition and the field of each property; returns why that can't be done, else null */
     private String resolve(MappingMetadata mapping) {
+        List<TraversalConstraint> constraints = new ArrayList<>(); // in the plan's order: node, or node, relationship, node
+        List<String> tags = new ArrayList<>();
+        List<Direction> hops = new ArrayList<>();
         for (Step<?, ?> step : context.getTraversal().asAdmin().getSteps()) {
             if (step instanceof HasStep) {
                 for (HasContainer has : ((HasStep<?>) step).getHasContainers()) {
-                    if (GlobalConstants.HasKeys.CONSTRAINT.equals(has.getKey()) && has.getBiPredicate() == Compare.eq && node == null) {
-                        node = (TraversalConstraint) has.getValue();
-                        tag = step.getPreviousStep().getLabels().stream().findFirst().orElse(null);
+                    if (GlobalConstants.HasKeys.CONSTRAINT.equals(has.getKey()) && has.getBiPredicate() == Compare.eq) {
+                        constraints.add((TraversalConstraint) has.getValue());
                     } else if (!(has.getBiPredicate() instanceof SelectP)) {
-                        return "the search of the node is ordered or has a second condition";
+                        return "the search of a node is ordered";
                     }
                 }
-            } else if (!(step instanceof GraphStep || step instanceof PathStep)) {
-                return "the plan does more than search one node";
+            } else if (step instanceof VertexStep) {
+                if (!Arrays.asList(((VertexStep<?>) step).getEdgeLabels()).contains(GlobalConstants.Labels.PROMISE_FILTER)) {
+                    hops.add(((VertexStep<?>) step).getDirection());
+                }
+            } else if (step instanceof GraphStep || step instanceof EdgeOtherVertexStep) {
+                tags.addAll(step.getLabels());
+            } else if (!(step instanceof PathStep)) {
+                return "the plan does more than search nodes and follow a relationship";
             }
         }
-        if (node != null && new TraversalHasStepFinder(step -> step.getHasContainers().stream()
+        if (hops.size() > 1 || hops.contains(Direction.BOTH) || constraints.size() != 2 * hops.size() + 1 || tags.size() != hops.size() + 1) {
+            return "the plan is not one node, or one directed hop, with one condition each";
+        }
+        int from = hops.contains(Direction.IN) ? 2 : 0; // the plan may start at either end
+        node = constraints.get(from);
+        tag = tags.get(from / 2);
+        if (new TraversalHasStepFinder(step -> step.getHasContainers().stream()
                 .anyMatch(has -> has.getBiPredicate() == Text.TextPredicate.KNN)).getValue(node.getTraversal()).iterator().hasNext()) {
             return "knn picks its nodes per shard";
         }
-        Set<String> labels = node == null ? Collections.emptySet()
-                : new TraversalValuesByKeyProvider().getValueByKey(node.getTraversal(), T.label.getAccessor());
+        Set<String> labels = labels(node);
         List<GraphVertexSchema> schemas = SchemaFields.vertexSchemas(context.getSchemaProvider(), labels);
         if (labels.size() != 1 || schemas.size() != 1
                 || schemas.get(0).getIndexPartitions().orElse(null) instanceof NestedIndexPartitions) {
@@ -147,6 +170,13 @@ final class AggregatePushdown {
         if (fields.keySet().stream().anyMatch(setting -> setting.startsWith("_") && !setting.equals("_meta")) || mapping.source().string().contains("\"copy_to\"")) {
             return "the index's mapping changes _source, _routing or _field_names, or copies values";
         }
+        if (!hops.isEmpty()) {
+            String refusal = hop(schemas.get(0), constraints.get(1), constraints.get(2 - from), fields);
+            if (refusal != null) {
+                return refusal;
+            }
+            endTag = tags.get(1 - from / 2);
+        }
         Set<String> renamed = SchemaFields.renames(schemas).keySet();
         Ontology.Accessor ontology = new Ontology.Accessor(context.getOntology());
         for (Column column : columns) {
@@ -154,8 +184,25 @@ final class AggregatePushdown {
                 continue;
             }
             Property property = ontology.property(column.getProperty()).orElse(null);
+            if (end != null && !column.getTag().equals(tag)) {
+                String field = property == null || !column.getTag().equals(endTag) ? null : endField(fields, property, column);
+                if (field == null) {
+                    return "'" + column.getProperty() + "' is not the id of the derived end, nor a text the end is grouped by";
+                }
+                if (!column.isKey()) {
+                    counted.add(field);
+                    continue;
+                }
+                (GlobalConstants.ID.equals(property.getName()) ? endIds : endProperties).add(keys.size());
+                keys.add(field);
+                types.add("STRING");
+                continue;
+            }
+            if (end != null && schemas.get(0).getIdField().isPresent()) {
+                return "two documents may have one id in the field '" + schemas.get(0).getIdField().get() + "', and a match has the properties of one of them";
+            }
             String field = property == null || !property.getName().equals(property.getpType()) || renamed.contains(property.getName())
-                    ? null : field(fields, property, column.getFunction() != Function.count);
+                    ? null : field(fields, property.getName(), property.getType(), column.getFunction() != Function.count);
             if (field == null) {
                 return "the indexed values of '" + column.getProperty() + "' may not be those of the documents";
             }
@@ -175,19 +222,88 @@ final class AggregatePushdown {
                 measures.put(column, new Measured(measured.indexOf(field), type));
             }
         }
+        // the engine takes an end's properties from the first document or from each match's own, as the plan goes: the
+        // groups of each id show whether all its documents agree
+        return !endProperties.isEmpty() && endIds.isEmpty() ? "a derived end is grouped by a property without its id" : null;
+    }
+
+    private static Set<String> labels(TraversalConstraint constraint) {
+        return new TraversalValuesByKeyProvider().getValueByKey(constraint.getTraversal(), T.label.getAccessor());
+    }
+
+    private static boolean onlyLabel(TraversalConstraint constraint) {
+        return !new TraversalHasStepFinder(step -> step.getHasContainers().stream()
+                .anyMatch(has -> !T.label.getAccessor().equals(has.getKey()))).getValue(constraint.getTraversal()).iterator().hasNext();
+    }
+
+    /**
+     * finds the end of a hop whose relationship is a field of the node's own document and whose far node is derived from
+     * that field; returns why it isn't such a hop, or not one that can be counted by documents, else null
+     */
+    private String hop(GraphVertexSchema source, TraversalConstraint relationship, TraversalConstraint target, Map<String, Object> mapping) {
+        Set<String> relationships = labels(relationship);
+        Set<String> targets = labels(target);
+        if (relationships.size() != 1 || targets.size() != 1
+                || !DerivedVertexSearch.isDerived(context.getSchemaProvider(), targets.iterator().next())) {
+            return "the hop doesn't end at one type of entity derived from a field";
+        }
+        if (!onlyLabel(relationship) || !onlyLabel(target)) {
+            return "the relationship or the derived end has a condition";
+        }
+        Optional<String> idField = source.getIdField();
+        if (idField.isPresent() && (!onlyLabel(node) || source.getFilterOf().isPresent())) {
+            return "two documents may have one id in the field '" + idField.get() + "', and a condition then holds for both";
+        }
+        List<GraphEdgeSchema> schemas = new ArrayList<>();
+        context.getSchemaProvider().getEdgeSchemas(source.getLabel(), Direction.OUT, relationships.iterator().next()).forEach(schemas::add);
+        if (schemas.size() != 1 || schemas.get(0).getDirectionSchema().isPresent()
+                || !schemas.get(0).getEndB().get().getLabel().equals(Optional.of(targets.iterator().next()))
+                || !ids(schemas.get(0).getEndA().get()).equals(Collections.singletonList(idField.orElse(GlobalConstants._ID)))) {
+            return "the relationship is not one field of the node's document";
+        }
+        end = schemas.get(0).getEndB().get();
+        ids.addAll(ids(end));
+        idField.ifPresent(ids::add);
+        // the engine reads the field itself, not a sub-field
+        if (new HashSet<>(ids).size() != ids.size() || !ids.stream().allMatch(id -> id.equals(field(mapping, id, "STRING", true)))) {
+            return "the indexed ids " + ids + " may not be those of the documents";
+        }
+        return null;
+    }
+
+    private static List<String> ids(GraphEdgeSchema.End end) {
+        List<String> fields = new ArrayList<>();
+        end.getIdFields().forEach(fields::add);
+        return fields;
+    }
+
+    /** the field of the node's document that holds the derived end's id, or a text to group by; null for any other */
+    private String endField(Map<String, Object> mapping, Property property, Column column) {
+        if (GlobalConstants.ID.equals(property.getName())) {
+            return ids.get(0);
+        }
+        // the fold reads other types by the mapping of a field with the property's own name, which this one hasn't
+        if (!column.isKey() || property.getType() == null || !Set.of("STRING", "TEXT").contains(property.getType().toUpperCase())) {
+            return null;
+        }
+        for (GraphRedundantPropertySchema copy : end.getRedundantProperties()) {
+            if (copy.getName().equals(property.getName())) {
+                return field(mapping, copy.getPropertyRedundantName(), property.getType(), true);
+            }
+        }
         return null;
     }
 
     /**
-     * the field whose indexed value is the property's value in the document, or null
+     * the field whose indexed value is the value of this name in the document, or null
      *
-     * @param value the value itself is read, not only whether there is one
+     * @param ontologyType the type of the property
+     * @param value        the value itself is read, not only whether there is one
      */
     @SuppressWarnings("unchecked")
-    private static String field(Map<String, Object> mapping, Property property, boolean value) {
-        String name = property.getName();
+    private static String field(Map<String, Object> mapping, String name, String ontologyType, boolean value) {
         Map<String, Object> field = ProjectionAggregator.field(mapping, name);
-        if (field == null || property.getType() == null || name.contains(".")
+        if (field == null || ontologyType == null || name.contains(".")
                 || name.equals(GlobalConstants.ID) || name.equals(GlobalConstants.TYPE)) {
             return null;
         }
@@ -203,7 +319,7 @@ final class AggregatePushdown {
             return null;
         }
         String type = String.valueOf(field.get("type"));
-        switch (property.getType().toUpperCase()) {
+        switch (ontologyType.toUpperCase()) {
             case "STRING":
             case "TEXT":
                 return "keyword".equals(type) ? name : null;
@@ -236,7 +352,7 @@ final class AggregatePushdown {
         int size = (int) Math.min(maxGroups, AggregateCursor.MAX_GROUPS_CEILING - 1) + 1;
         Supplier<VertexGroups.Answer> search = () -> VertexGroups.count(context.getClient(), context.getSchemaProvider(), node,
                 PointInTimes.get(PointInTimes.cursorContext(context.getQueryResource().getQueryMetadata().getId(), context.getCursorId())),
-                keys, counted, measured, size);
+                ids, keys, counted, measured, size);
         ProfileScope profile = ProfileScope.current();
         VertexGroups.Answer answer;
         try {
@@ -258,7 +374,16 @@ final class AggregatePushdown {
             return null;
         }
         List<List<Object>> rows = new ArrayList<>();
+        Map<Object, List<Object>> ends = new HashMap<>();
         for (VertexGroups.Group group : answer.groups()) {
+            if (!endProperties.isEmpty()) {
+                List<Object> properties = endProperties.stream().map(group.key()::get).collect(Collectors.toList());
+                List<Object> others = ends.putIfAbsent(group.key().get(endIds.get(0)), properties);
+                if (others != null && !others.equals(properties)) {
+                    why = "the documents give the derived end " + group.key().get(endIds.get(0)) + " several values of a property";
+                    return null;
+                }
+            }
             for (int i = 0; i < types.size(); i++) {
                 if (!sameInDocument(group.key().get(i), types.get(i))) {
                     why = "the documents may write the key " + group.key().get(i) + " in another way";
@@ -359,6 +484,14 @@ final class AggregatePushdown {
     /** the type and the conditions of the node */
     private TraversalConstraint node;
     private String tag;
+    /** the derived end of the hop; null when the query is one node */
+    private GraphEdgeSchema.End end;
+    private String endTag;
+    /** the fields of a hop's ids: the derived end's, then the node's if it isn't the document's; a match needs one value in each */
+    private final List<String> ids = new ArrayList<>();
+    /** the places in {@link #keys} of the derived end's id and of its properties */
+    private final List<Integer> endIds = new ArrayList<>();
+    private final List<Integer> endProperties = new ArrayList<>();
     /** the field of each key */
     private final List<String> keys = new ArrayList<>();
     /** the ontology type of each key */

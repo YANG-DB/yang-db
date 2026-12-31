@@ -126,11 +126,11 @@ public class AggregateCursor extends BaseCursor {
             Plan plan = traversal.getQueryResource().getExecutionPlan().getPlan();
             Collection<MappingMetadata> mappings = mappings(traversal.getClient(),
                     StandardCursorDriver.planIndices(plan, traversal.getSchemaProvider())).values();
-            boolean unbounded = query.getAggregation().getColumns().stream().noneMatch(Column::isDistinct)
-                    && readsEachMatchOnce(plan, traversal.getSchemaProvider(), mappings);
+            boolean distinct = query.getAggregation().getColumns().stream().anyMatch(Column::isDistinct);
+            boolean unbounded = !distinct && readsEachMatchOnce(plan, traversal.getSchemaProvider(), mappings);
             return new AggregateCursor(traversal, paths, maxGroups,
                     unbounded ? Long.MAX_VALUE : paths.distinctMatches().maxTracked(), stored(traversal, mappings),
-                    unbounded ? AggregatePushdown.of(traversal, mappings.iterator().next()) : null);
+                    unbounded || !distinct && mappings.size() == 1 && isOneHop(plan) ? AggregatePushdown.of(traversal, mappings.iterator().next()) : null);
         }
 
         private final CursorFactory matches;
@@ -156,6 +156,14 @@ public class AggregateCursor extends BaseCursor {
             }
         }
         return mappings.size() == 1;
+    }
+
+    /** two nodes and the relationship between them: {@link AggregatePushdown} knows whether OpenSearch can count it */
+    static boolean isOneHop(Plan plan) {
+        List<PlanOp> ops = PlanUtil.<Plan>flat(plan).getOps();
+        return ops.stream().filter(op -> op instanceof EntityOp).count() == 2
+                && ops.stream().filter(op -> op instanceof RelationOp).count() == 1
+                && ops.stream().noneMatch(op -> op instanceof UnionOp);
     }
 
     /**
