@@ -1,0 +1,107 @@
+{
+  "ontology": "FlightSummaries",
+  "entities": [
+    {
+      "type": "Flight",
+      "partition": "static",
+      "mapping": "Event",
+      "idField": "FlightNum",
+      "props": {
+        "values": [
+          "opensearch_dashboards_sample_data_flights"
+        ]
+      },
+      "fields": {
+        "flightNum": "FlightNum",
+        "price": "AvgTicketPrice"
+      }
+    },
+    {
+      "type": "Carrier",
+      "partition": "static",
+      "mapping": "Event",
+      "idField": "carrier",
+      "props": {
+        "values": [
+          "flight_carriers"
+        ]
+      }
+    },
+    {
+      "type": "Shift",
+      "partition": "static",
+      "mapping": "Event",
+      "idField": "shiftId",
+      "props": {
+        "values": [
+          "flight_shifts"
+        ]
+      }
+    },
+    {
+      "type": "Route",
+      "partition": "static",
+      "mapping": "Event",
+      "idField": "routeId",
+      "props": {
+        "values": [
+          "flight_routes"
+        ]
+      }
+    },
+    {
+      "type": "Airport",
+      "partition": "static",
+      "mapping": "Derived",
+      "props": {
+        "values": []
+      }
+    }
+  ],
+  "relations": [
+    {
+      "type": "OperatedBy",
+      "partition": "static",
+      "mapping": "Field",
+      "targetIdField": "Carrier",
+      "props": {
+        "values": [
+          "opensearch_dashboards_sample_data_flights"
+        ]
+      }
+    },
+    {
+      "type": "ShiftOf",
+      "partition": "static",
+      "mapping": "Field",
+      "targetIdField": "carrier",
+      "props": {
+        "values": [
+          "flight_shifts"
+        ]
+      }
+    },
+    {
+      "type": "RouteFrom",
+      "partition": "static",
+      "mapping": "Field",
+      "targetIdField": "origin",
+      "props": {
+        "values": [
+          "flight_routes"
+        ]
+      }
+    },
+    {
+      "type": "RouteTo",
+      "partition": "static",
+      "mapping": "Field",
+      "targetIdField": "dest",
+      "props": {
+        "values": [
+          "flight_routes"
+        ]
+      }
+    }
+  ]
+}

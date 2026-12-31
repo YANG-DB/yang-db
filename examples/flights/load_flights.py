@@ -216,19 +216,25 @@ def load(fuse, os_url, data, reset, chunk_rows, ontology_file=ONTOLOGY):
     return problems
 
 
+def exists(url):
+    try:
+        http("HEAD", url)
+        return True
+    except urllib.error.HTTPError as e:
+        if e.code != 404:
+            raise
+        return False
+
+
 def load_in_place(fuse, os_url, docs, reset):
     """The sample index as it is, plus the FlightEvents ontology and index provider. Returns the number of problems."""
     problems = 0
-    exists = True
-    try:
-        http("HEAD", f"{os_url}/{SAMPLE_INDEX}")
-    except urllib.error.HTTPError:
-        exists = False
-    if exists and reset:
+    present = exists(f"{os_url}/{SAMPLE_INDEX}")
+    if present and reset:
         http("DELETE", f"{os_url}/{SAMPLE_INDEX}")
-        exists = False
+        present = False
     print(f"In place against {fuse}")
-    if exists:
+    if present:
         print(f"  ok    {SAMPLE_INDEX} exists; using it as it is (--reset to index the sample again)")
     else:
         http("PUT", f"{os_url}/{SAMPLE_INDEX}", {"mappings": SAMPLE_MAPPING})
@@ -268,11 +274,7 @@ def main(argv=None):
 
     if a.in_place:
         docs = []
-        try:
-            http("HEAD", f"{a.opensearch}/{SAMPLE_INDEX}")
-            present = not a.reset
-        except urllib.error.HTTPError:
-            present = False
+        present = not a.reset and exists(f"{a.opensearch}/{SAMPLE_INDEX}")
         if not present:
             docs = read_sample_ndjson(a.sample_file) if a.sample_file else read_sample_file(a.sample_url)
         try:

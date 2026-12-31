@@ -1,0 +1,203 @@
+{
+  "ont": "FlightSummaries",
+  "entityTypes": [
+    {
+      "eType": "Flight",
+      "name": "Flight",
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": [
+        "flightNum",
+        "price",
+        "timestamp"
+      ]
+    },
+    {
+      "eType": "Carrier",
+      "name": "Carrier",
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": [
+        "carrier",
+        "flights",
+        "delayMin",
+        "avgPrice"
+      ]
+    },
+    {
+      "eType": "Shift",
+      "name": "Shift",
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": [
+        "carrier",
+        "start",
+        "flights",
+        "delayMin",
+        "lastFlight"
+      ]
+    },
+    {
+      "eType": "Route",
+      "name": "Route",
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": [
+        "origin",
+        "dest",
+        "flights",
+        "avgPrice"
+      ]
+    },
+    {
+      "eType": "Airport",
+      "name": "Airport",
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": []
+    }
+  ],
+  "relationshipTypes": [
+    {
+      "rType": "OperatedBy",
+      "name": "OperatedBy",
+      "directional": true,
+      "ePairs": [
+        {
+          "eTypeA": "Flight",
+          "eTypeB": "Carrier"
+        }
+      ],
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": []
+    },
+    {
+      "rType": "ShiftOf",
+      "name": "ShiftOf",
+      "directional": true,
+      "ePairs": [
+        {
+          "eTypeA": "Shift",
+          "eTypeB": "Carrier"
+        }
+      ],
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": []
+    },
+    {
+      "rType": "RouteFrom",
+      "name": "RouteFrom",
+      "directional": true,
+      "ePairs": [
+        {
+          "eTypeA": "Route",
+          "eTypeB": "Airport"
+        }
+      ],
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": []
+    },
+    {
+      "rType": "RouteTo",
+      "name": "RouteTo",
+      "directional": true,
+      "ePairs": [
+        {
+          "eTypeA": "Route",
+          "eTypeB": "Airport"
+        }
+      ],
+      "metadata": [
+        "id",
+        "type"
+      ],
+      "properties": []
+    }
+  ],
+  "properties": [
+    {
+      "pType": "id",
+      "name": "id",
+      "type": "string"
+    },
+    {
+      "pType": "type",
+      "name": "type",
+      "type": "string"
+    },
+    {
+      "pType": "flightNum",
+      "name": "flightNum",
+      "type": "string"
+    },
+    {
+      "pType": "price",
+      "name": "price",
+      "type": "float"
+    },
+    {
+      "pType": "timestamp",
+      "name": "timestamp",
+      "type": "date"
+    },
+    {
+      "pType": "carrier",
+      "name": "carrier",
+      "type": "string"
+    },
+    {
+      "pType": "flights",
+      "name": "flights",
+      "type": "int"
+    },
+    {
+      "pType": "delayMin",
+      "name": "delayMin",
+      "type": "int"
+    },
+    {
+      "pType": "avgPrice",
+      "name": "avgPrice",
+      "type": "float"
+    },
+    {
+      "pType": "start",
+      "name": "start",
+      "type": "date"
+    },
+    {
+      "pType": "lastFlight",
+      "name": "lastFlight",
+      "type": "date"
+    },
+    {
+      "pType": "origin",
+      "name": "origin",
+      "type": "string"
+    },
+    {
+      "pType": "dest",
+      "name": "dest",
+      "type": "string"
+    }
+  ]
+}

@@ -43,7 +43,6 @@ package com.yangdb.fuse.client.export.graphml;
 import com.yangdb.fuse.client.export.GraphWriter;
 import com.yangdb.fuse.model.logical.Edge;
 import com.yangdb.fuse.model.logical.Vertex;
-import com.yangdb.fuse.model.query.Rel;
 import com.yangdb.fuse.model.results.Assignment;
 import com.yangdb.fuse.model.results.Entity;
 import com.yangdb.fuse.model.results.Property;
@@ -74,89 +73,6 @@ public final class GraphMLWriter implements GraphWriter {
         this.xmlSchemaLocation = Optional.ofNullable(xmlSchemaLocation);
         this.edgeLabelKey = edgeLabelKey;
         this.vertexLabelKey = vertexLabelKey;
-    }
-
-    /**
-     * This method is not supported for this writer.
-     *
-     * @throws UnsupportedOperationException when called.
-     */
-    @Override
-    public void writeVertex(final OutputStream outputStream, final Entity v, Rel.Direction direction) {
-        throw new UnsupportedOperationException(String.format("%s only writes an entire Graph", this.getClass()));
-
-    }
-
-    /**
-     * This method is not supported for this writer.
-     *
-     * @throws UnsupportedOperationException when called.
-     */
-    @Override
-    public void writeVertex(final OutputStream outputStream, final Entity v) {
-        throw new UnsupportedOperationException(String.format("%s only writes an entire Graph", this.getClass()));
-    }
-
-    /**
-     * This method is not supported for this writer.
-     *
-     * @throws UnsupportedOperationException when called.
-     */
-    @Override
-    public void writeEdge(final OutputStream outputStream, final Relationship e) throws IOException {
-        throw new UnsupportedOperationException(String.format("%s only writes an entire Graph", this.getClass()));
-    }
-
-    /**
-     * This method is not supported for this writer.
-     *
-     * @throws UnsupportedOperationException when called.
-     */
-    @Override
-    public void writeVertices(final OutputStream outputStream, final Iterator<Entity> vertexIterator, final Rel.Direction direction) throws IOException {
-        throw new UnsupportedOperationException(String.format("%s only writes an entire Graph", this.getClass()));
-
-    }
-
-    /**
-     * This method is not supported for this writer.
-     *
-     * @throws UnsupportedOperationException when called.
-     */
-    @Override
-    public void writeVertices(final OutputStream outputStream, final Iterator<Entity> vertexIterator) throws IOException {
-        throw new UnsupportedOperationException(String.format("%s only writes an entire Graph", this.getClass()));
-
-    }
-
-    /**
-     * This method is not supported for this writer.
-     *
-     * @throws UnsupportedOperationException when called.
-     */
-    @Override
-    public void writeVertexProperty(final OutputStream outputStream, final Property vp) throws IOException {
-        throw new UnsupportedOperationException(String.format("%s only writes an entire Graph", this.getClass()));
-    }
-
-    /**
-     * This method is not supported for this writer.
-     *
-     * @throws UnsupportedOperationException when called.
-     */
-    @Override
-    public void writeProperty(final OutputStream outputStream, final Property p) throws IOException {
-        throw new UnsupportedOperationException(String.format("%s only writes an entire Graph", this.getClass()));
-    }
-
-    /**
-     * This method is not supported for this writer.
-     *
-     * @throws UnsupportedOperationException when called.
-     */
-    @Override
-    public void writeObject(final OutputStream outputStream, final Object object) throws IOException {
-        throw new UnsupportedOperationException(String.format("%s only writes an entire Graph", this.getClass()));
     }
 
     /**

@@ -431,3 +431,18 @@ Behaviour:
 Limits: `Filter` relationships (a relationship type defined by a query) are not supported yet. When a `Filter`
 entity is the target (`eTypeB`) of a `Field` relationship, hops into it work (base pair, then the check), but a hop
 out of it back over that relationship is not supported and returns nothing.
+
+## Entities built by an OpenSearch transform
+
+A business entity that no single document describes, such as a carrier with its number of flights, or a session, can be
+kept as an index by an [OpenSearch index transform](https://docs.opensearch.org/latest/im-plugin/index-transforms/index/)
+and mapped like any other existing index: `Event` for the entity, `Field` for its relationships. You create and run the
+transform; the engine only reads its index.
+
+[examples/flights/materialized](https://github.com/YANG-DB/yang-db/tree/main/examples/flights/materialized) does this for
+three entities; follow [the rules for the transform and its index](../../revival/F51_3_MATERIALIZED_ENTITIES.md#2-how-it-is-declared-today),
+such as one field for the id. What to know when you query them:
+- **Answers are as old as the last run.** A document whose entity isn't built yet has no relationship to it, and an entity
+  whose documents are gone stays until you rebuild its index.
+- **Map the index by its own name.** With an alias or a pattern, a query for the type works, but an untyped `(n)` fails
+  ([Q129](../../revival/KNOWN_ISSUES.md)).

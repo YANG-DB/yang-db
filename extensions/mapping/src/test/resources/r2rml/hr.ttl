@@ -1,0 +1,30 @@
+# The employee and department tables of the R2RML specification (section 2), with DEPT mapped as a table.
+@prefix rr: <http://www.w3.org/ns/r2rml#> .
+@prefix ex: <http://example.com/ns#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+<#Employees>
+    rdfs:comment "one per employee" ;
+    rr:logicalTable [ rr:tableName "EMP" ] ;
+    rr:subjectMap [ rr:template "http://data.example.com/employee/{EMPNO}" ; rr:class ex:Employee ] ;
+    rr:predicateObjectMap [ rr:predicate ex:name ; rr:objectMap [ rr:column "ENAME" ; rr:datatype xsd:string ] ] ;
+    rr:predicateObjectMap [ rr:predicate ex:salary ; rr:objectMap [ rr:column "SAL" ] ] ;
+    rr:predicateObjectMap [ rr:predicate ex:hired ; rr:objectMap [ rr:column "HIREDATE" ; rr:datatype xsd:date ] ] ;
+    rr:predicateObjectMap [
+        rr:predicate ex:department ;
+        rr:objectMap [
+            rr:parentTriplesMap <#Departments> ;
+            rr:joinCondition [ rr:child "DEPTNO" ; rr:parent "DEPTNO" ]
+        ]
+    ] ;
+    rr:predicateObjectMap [
+        rr:predicate ex:manager ;
+        rr:objectMap [ rr:template "http://data.example.com/employee/{MGR}" ]
+    ] .
+
+<#Departments>
+    rr:logicalTable [ rr:tableName "DEPT" ] ;
+    rr:subjectMap [ rr:template "http://data.example.com/department/{DEPTNO}" ; rr:class ex:Department ] ;
+    rr:predicateObjectMap [ rr:predicate ex:name ; rr:objectMap [ rr:column "DNAME" ] ] ;
+    rr:predicateObjectMap [ rr:predicate ex:location ; rr:objectMap [ rr:column "LOC" ] ] .

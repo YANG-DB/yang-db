@@ -94,6 +94,17 @@ public class VertexLabelResolutionTest {
         Assert.assertFalse(labels.schemaOf(null, "unknown").isPresent());
     }
 
+    /** KNOWN_ISSUES Q129: a hit names its concrete index, the mapping an alias or a pattern */
+    @Test
+    public void testAnIndexMappedByAnAliasIsResolvedOnlyWhenItsTypeWasSearched() {
+        GraphElementSchemaProvider schema = new GraphElementSchemaProvider.Impl(
+                Arrays.asList(flight(), loader("Dragon", "dragons")), Collections.emptyList());
+        VertexSchemaLabels labels = new VertexSchemaLabels(schema);
+        Assert.assertEquals("Flight", labels.schemaOf(null, FLIGHTS + "-000002", Collections.singleton("Flight")).get().getLabel());
+        Assert.assertFalse(labels.schemaOf(null, FLIGHTS + "-000002", new HashSet<>(Arrays.asList("Flight", "Dragon"))).isPresent());
+        Assert.assertFalse(labels.schemaOf(null, FLIGHTS + "-000002", Collections.emptySet()).isPresent());
+    }
+
     @Test
     public void testAnIndexWithTwoSchemasCannotBeResolvedByIndex() {
         GraphVertexSchema other = new GraphVertexSchema.Impl("Delay",

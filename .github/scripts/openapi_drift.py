@@ -38,6 +38,7 @@ KNOWN_GAPS = {
     ("POST", "/fuse/mapping/suggest"): "item 11: in docs/spec/mapping/openapi.yaml",
     ("POST", "/fuse/mapping/validate"): "item 11: in docs/spec/mapping/openapi.yaml",
     ("POST", "/fuse/mapping/register"): "item 11: in docs/spec/mapping/openapi.yaml",
+    ("POST", "/fuse/mapping/r2rml"): "item 11: in docs/spec/mapping/openapi.yaml",
     ("GET", "/fuse/mapping/plugins"): "item 11: in docs/spec/mapping/openapi.yaml",
 }
 

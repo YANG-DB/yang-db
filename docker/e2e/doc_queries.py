@@ -1503,12 +1503,12 @@ def cypher_count_page_check(fuse):
     return failed
 
 
-def flights_compare_check(fuse):
+def flights_compare_check(fuse, in_place_ontology="FlightEvents"):
     """ROADMAP F21.5: the same queries on the flights reshaped into YANG-DB's layout (Flights, flights_check) and on
     the sample index as it is (FlightEvents, event_index_check), loaded from the same 200 flights, return the same
     rows. The two ontologies share their names; only Route (computed by the reshaping loader) is missing in place.
     Returns the number of failed checks."""
-    print("\nIn place against reshaped: the same Cypher on FlightEvents and on Flights (F21.5)")
+    print(f"\nIn place against reshaped: the same Cypher on {in_place_ontology} and on Flights (F21.5)")
     docs = [json.loads(line) for line in open(FLIGHTS_FIXTURE) if line.strip()]
     carrier = sorted({d["Carrier"] for d in docs})[0]
     hub = sorted({d["OriginAirportID"] for d in docs}, key=lambda a: (-sum(d["OriginAirportID"] == a for d in docs), a))[0]
@@ -1529,7 +1529,7 @@ def flights_compare_check(fuse):
     ]
     failed = 0
     for query in queries:
-        reshaped, in_place = run(fuse, query, ontology="Flights"), run(fuse, query, ontology="FlightEvents")
+        reshaped, in_place = run(fuse, query, ontology="Flights"), run(fuse, query, ontology=in_place_ontology)
         a, b = _rows(reshaped), _rows(in_place)
         ok = not reshaped.get("error") and not in_place.get("error") and a is not None and a == b and sum(a.values()) > 0
         failed += not ok
@@ -1538,6 +1538,76 @@ def flights_compare_check(fuse):
         if not ok and a is not None and b is not None:
             print(f"        only reshaped: {list((a - b).items())[:2]}\n        only in place: {list((b - a).items())[:2]}")
     return failed
+
+
+R2RML_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "extensions", "mapping", "src", "test",
+                         "resources", "r2rml")
+
+
+def r2rml_check(fuse):
+    """ROADMAP F48: the flight sample described by an RML mapping is imported and registered, and answers like the
+    hand-written mapping of the same index (flights_compare_check). A mapping outside the supported subset is refused.
+    Runs after event_index_check, which creates the sample index. Returns the number of failed checks."""
+    print("\nR2RML / RML import: the flight sample from a standard mapping (F48)")
+
+    def check(title, ok, detail=""):
+        print(f"  {'PASS' if ok else 'FAIL':5} {title}{'' if ok else ': ' + detail}")
+        return not ok
+
+    failed = 0
+    try:
+        with open(os.path.join(R2RML_DIR, "w3c-D014d.ttl"), encoding="utf-8") as f:
+            refused = {"ontology": "Refused", "mapping": f.read()}
+        try:
+            http("POST", f"{fuse}/mapping/r2rml", refused)
+            failed += check("a mapping with rr:sqlQuery is refused", False, "imported")
+        except urllib.error.HTTPError as e:
+            body = e.read().decode(errors="replace")
+            failed += check("a mapping with rr:sqlQuery is refused (400, named)", e.code == 400 and "rr:sqlQuery" in body,
+                            f"HTTP {e.code}: {body[:300]}")
+        with open(os.path.join(R2RML_DIR, "flights.ttl"), encoding="utf-8") as f:
+            s = http("POST", f"{fuse}/mapping/r2rml", {"ontology": "RmlFlights", "mapping": f.read()})["data"]
+        kinds = {e["type"]: e["mapping"] for e in s["indexProvider"]["entities"]}
+        failed += check("POST /fuse/mapping/r2rml: Flight is Event, Airport and Carrier are Derived",
+                        kinds == {"Flight": "Event", "Airport": "Derived", "Carrier": "Derived"}, str(kinds))
+        types = {p["pType"]: p["type"] for p in s["ontology"]["properties"]}
+        failed += check("types without rr:datatype are the index's", (types.get("price"), types.get("timestamp")) == ("float", "date"),
+                        str(types))
+        reg = http("POST", f"{fuse}/mapping/register", {"ontology": s["ontology"], "indexProvider": s["indexProvider"]})["data"]
+        failed += check("the import registers", reg["registered"] and reg["initialized"], str(reg)[:300])
+    except urllib.error.HTTPError as e:
+        return failed + check("import and register", False, f"HTTP {e.code}: {e.read().decode(errors='replace')[:300]}")
+    except Exception as e:  # noqa: BLE001
+        return failed + check("import and register", False, f"{type(e).__name__}: {str(e)[:300]}")
+    return failed + flights_compare_check(fuse, "RmlFlights")
+
+
+def rdf_export_check(fuse):
+    """ROADMAP F48: a page of a graph as N-Triples has one rdf:type per entity and one triple per relationship of the
+    JSON page. Returns the number of failed checks."""
+    print("\nRDF export: a page of a graph as N-Triples (F48)")
+    query = "MATCH (p:Person)-[o:Own]->(d:Dragon) RETURN *"
+    r = run(fuse, query, cursor="graph")
+    try:
+        cursor = r["raw"]["data"]["cursorResourceInfos"][0]
+        page = cursor["pageResourceInfos"][0]
+        url = (f"{fuse}/query/{r['raw']['data']['resourceId']}/cursor/{cursor['resourceId']}/page/{page['resourceId']}"
+               "/format/NTRIPLES/data")
+        with urllib.request.urlopen(url, timeout=120) as resp:
+            media, lines = resp.headers.get_content_type(), resp.read().decode("ascii").splitlines()
+        triples = [re.match(r"^(<[^>]*>) (<[^>]*>) (.*) \.$", line) for line in lines]
+        typed = {m.group(1) for m in triples if m and m.group(2) == "<http://www.w3.org/1999/02/22-rdf-syntax-ns#type>"
+                 and m.group(3).startswith("<http://yangdb.org/")}
+        own = [m for m in triples if m and m.group(2) == "<http://yangdb.org/Own>"]
+        graph = page["data"]["assignments"][0]
+        ents, rels = len({(e["eType"], e["id"]) for e in graph["entities"]}), len(graph["relationships"])
+        ok = media == "application/n-triples" and all(triples) and len(typed) == ents > 0 and len(own) == rels > 0 \
+            and all(m.group(1) in typed and m.group(3) in typed for m in own)
+        got = f"{media}, {len(typed)} entities, {len(own)} Own triples, {sum(not m for m in triples)} unreadable lines; expected {ents} and {rels}"
+    except Exception as e:  # noqa: BLE001
+        ok, got = False, f"{type(e).__name__}: {str(e)[:300]}; {r.get('error')}"
+    print(f"  {'PASS' if ok else 'FAIL':5} {query}: {got}")
+    return int(not ok)
 
 
 def _ids_of(r, etype):
@@ -1698,6 +1768,168 @@ def filter_entity_check(fuse, os_url):
     r = run(fuse, "Match (f:Flight)-[o:OperatedBy]->(c:Carrier) return *", ontology="FlightEvents")
     check("a refused provider leaves the registered one", not r.get("error") and r["rels"] == len(docs),
           f"got {r.get('error') or r['rels']}")
+    return failed
+
+
+def materialized_entities_check(fuse, os_url):
+    """ROADMAP F51.3: business entities kept as indices by OpenSearch transforms and queried like any other type
+    (examples/flights/materialized): Carrier (one key), Shift (a carrier's 6-hour window) and Route (an origin and a
+    destination), next to the flights they are made from. Expected values are computed from the fixture. Then what a
+    refresh does: new and changed entities appear only after it, and an entity whose flights are gone stays until a rebuild.
+    The flights are a copy of the fixture in an index of its own. All indices and transforms are deleted at the end; the
+    ontology stays registered. Returns the number of failed checks."""
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "examples", "flights", "materialized"))
+    import materialize
+    from load_flights import SAMPLE_MAPPING
+    source, ont = "f51_3_flights", "FlightSummaries"
+    print("\nMaterialized entities: FlightSummaries, built by OpenSearch transforms (F51.3)")
+    failed = 0
+
+    def check(title, ok, detail=""):
+        nonlocal failed
+        failed += not ok
+        print(f"  {'PASS' if ok else 'FAIL':5} {title}" + ("" if ok else f"\n        {str(detail)[:600]}"))
+
+    def ids(query, etype):
+        r = run(fuse, query, ontology=ont)
+        return r.get("error") or _ids_of(r, etype)
+
+    def props(query, etype):
+        """{id: {property: value}} of the entities of one type"""
+        r = run(fuse, query, ontology=ont)
+        return r.get("error") or {str(e.get("id") or e.get("eID")): _pmap(e)
+                                  for a in (_page_data(r) or {}).get("assignments") or [] for e in a["entities"] if e["eType"] == etype}
+
+    def index(docs):
+        bulk = "".join(json.dumps({"index": {"_index": source}}) + "\n" + json.dumps(d) + "\n" for d in docs)
+        if http("POST", f"{os_url}/_bulk?refresh=true", bulk.encode()).get("errors"):
+            raise RuntimeError("the flights were not indexed")
+
+    def millis(d): return int(datetime.fromisoformat(d["timestamp"] + "+00:00").timestamp() * 1000)
+    def window(d): return millis(d) - millis(d) % (6 * 3600 * 1000)  # the start of a flight's 6-hour window, UTC
+
+    def shift(d): return f"shift:{d['Carrier']}:{window(d)}"
+    def route(d): return f"route:{d['OriginAirportID']}:{d['DestAirportID']}"
+
+    def drop():
+        materialize.drop(os_url)
+        try:
+            http("DELETE", f"{os_url}/{source}")
+        except urllib.error.HTTPError as e:
+            if e.code != 404:
+                raise
+
+    docs = [json.loads(line) for line in open(FLIGHTS_FIXTURE) if line.strip()]
+    try:
+        drop()
+        http("PUT", f"{os_url}/{source}", {"mappings": SAMPLE_MAPPING})
+        # a flight without a carrier belongs to no Carrier and no Shift, but it has a Route
+        flown = docs + [{k: v for k, v in dict(docs[0], FlightNum="NOCARRIER").items() if k != "Carrier"}]
+        index(flown)
+        materialize.build(os_url, source)
+        materialize.register(fuse, source)
+
+        flights = Counter(d["Carrier"] for d in docs)
+        delay, late_by, last = Counter(), Counter(), {}
+        for d in docs:
+            delay[d["Carrier"]] += d["FlightDelayMin"]
+            late_by[shift(d)] += d["FlightDelayMin"]
+            last[shift(d)] = max(millis(d), last.get(shift(d), 0))
+
+        def average(key, value, of=docs):
+            prices = [d["AvgTicketPrice"] for d in of if key(d) == value]
+            return sum(prices) / len(prices)
+
+        def near(a, b): return a is not None and abs(a - b) < 0.01  # the index keeps prices as floats
+        got = props("MATCH (c:Carrier) RETURN *", "Carrier")
+        check("MATCH (c:Carrier) RETURN *: a carrier each, with its flights and minutes of delay",
+              not isinstance(got, str) and {i: (p.get("flights"), p.get("delayMin")) for i, p in got.items()}
+              == {c: (n, delay[c]) for c, n in flights.items()}
+              and all(near(p.get("avgPrice"), average(lambda d: d["Carrier"], i)) for i, p in got.items()), f"got {got}, expected {flights}, {delay}")
+        check("a number of flights is a whole number, as the ontology says", not isinstance(got, str)
+              and all(isinstance(p.get(name), int) for p in got.values() for name in ("flights", "delayMin")), got)
+        busy = sorted(flights.values())[1]
+        many = {c for c, n in flights.items() if n > busy}
+        got = ids(f"MATCH (c:Carrier) WHERE c.flights > {busy} RETURN *", "Carrier")
+        check(f"a condition on a computed property: c.flights > {busy}", got == many, f"got {got}, expected {many}")
+
+        shifts = {shift(d) for d in docs}
+        got = props("MATCH (s:Shift) RETURN *", "Shift")
+        first = min(shifts)
+        size = Counter(shift(d) for d in docs)
+        check(f"MATCH (s:Shift) RETURN *: {len(shifts)} shifts, ids from their carrier and window", not isinstance(got, str)
+              and {i: (p.get("flights"), p.get("delayMin"), p.get("start"), p.get("lastFlight")) for i, p in got.items()}
+              == {i: (n, late_by[i], int(i.split(":")[-1]), last[i]) for i, n in size.items()}, f"got {got}, expected {size}, {last}")
+        got = ids(f"MATCH (s:Shift {{id: '{first}'}}) RETURN *", "Shift")
+        check(f"a shift by id: {first}", got == {first}, got)
+        noon = sorted({window(d) for d in docs})[2]
+        late = {shift(d) for d in docs if window(d) >= noon}
+        got = ids(f"MATCH (s:Shift) WHERE s.start >= {noon} RETURN *", "Shift")
+        check(f"a condition on the window: s.start >= {noon}", got == late, f"got {got}, expected {late}")
+        carrier = flights.most_common(1)[0][0]
+        of = {shift(d) for d in docs if d["Carrier"] == carrier}
+        got = ids(f"MATCH (c:Carrier {{id: '{carrier}'}})<-[o:ShiftOf]-(s:Shift) RETURN *", "Shift")
+        check(f"between two materialized entities: the shifts of {carrier}", got == of, f"got {got}, expected {of}")
+        table = _page_data(run(fuse, "MATCH (s:Shift) RETURN s.carrier AS carrier, count(*) AS shifts", ontology=ont)) or {}
+        want = Counter(c for c, _ in {(d["Carrier"], window(d)) for d in docs})
+        check("count(*) counts shifts, not their flights", dict(map(tuple, table.get("rows") or [])) == dict(want), f"got {table}, expected {want}")
+
+        # a transform writes _doc_count, with which OpenSearch counts a shift as all its flights: the pipeline removes it
+        terms = http("POST", f"{os_url}/flight_shifts/_search", {"size": 0, "aggs": {"c": {"terms": {"field": "carrier"}}}})
+        counted = {b["key"]: b["doc_count"] for b in terms["aggregations"]["c"]["buckets"]}
+        check("OpenSearch's own aggregations count shifts too", counted == dict(want), f"got {counted}, expected {want}")
+
+        raw = {d["FlightNum"] for d in docs if d["Carrier"] in many}
+        got = ids(f"MATCH (f:Flight)-[o:OperatedBy]->(c:Carrier) WHERE c.flights > {busy} RETURN *", "Flight")
+        check("from the flights to a condition on their materialized carrier", got == raw,
+              got if isinstance(got, str) else f"got {len(got)}, expected {len(raw)}")
+
+        hub = Counter(d["OriginAirportID"] for d in docs).most_common(1)[0][0]
+        want = {route(d) for d in docs if d["OriginAirportID"] == hub}
+        r = run(fuse, f"MATCH (a:Airport {{id: '{hub}'}})<-[x:RouteFrom]-(r:Route)-[y:RouteTo]->(b:Airport) RETURN *", ontology=ont)
+        reached = {hub} | {d["DestAirportID"] for d in docs if d["OriginAirportID"] == hub}
+        routes = Counter(route(d) for d in flown)
+        got = props("MATCH (r:Route) RETURN *", "Route")
+        check(f"MATCH (r:Route) RETURN *: {len(routes)} routes with their flights and average price", not isinstance(got, str)
+              and {i: p.get("flights") for i, p in got.items()} == dict(routes)
+              and all(near(p.get("avgPrice"), average(route, i, flown)) for i, p in got.items()), got if isinstance(got, str)
+              else {i: p for i, p in got.items() if p.get("flights") != routes[i] or not near(p.get("avgPrice"), average(route, i, flown))})
+        check(f"airport to airport over Route: from {hub}", not r.get("error") and _ids_of(r, "Route") == want
+              and _ids_of(r, "Airport") == reached, r.get("error") or f"got {_ids_of(r, 'Route')}, expected {want}")
+
+        # freshness: a new carrier and one more flight of a known one
+        more = [dict(docs[0], FlightNum="F513A", Carrier="New Air"), dict(docs[0], FlightNum="F513B", Carrier=carrier)]
+        index(more)
+        got = props("MATCH (c:Carrier) RETURN *", "Carrier")
+        check("before a refresh the carriers are those of the last run", not isinstance(got, str)
+              and {i: p.get("flights") for i, p in got.items()} == dict(flights), got)
+        got = (ids("MATCH (f:Flight {id: 'F513A'}) RETURN *", "Flight"),
+               ids("MATCH (f:Flight {id: 'F513A'})-[o:OperatedBy]->(c:Carrier) RETURN *", "Flight"))
+        check("... and a flight whose carrier isn't built yet has no OperatedBy", got == ({"F513A"}, set()), got)
+        materialize.refresh(os_url)
+        after = Counter(d["Carrier"] for d in docs + more)
+        got = props("MATCH (c:Carrier) RETURN *", "Carrier")
+        stored = http("GET", f"{os_url}/flight_carriers/_count")["count"]
+        check("a refresh adds the new carrier and updates the others in place", not isinstance(got, str)
+              and {i: p.get("flights") for i, p in got.items()} == dict(after) and stored == len(after), f"{stored} documents, {got}")
+
+        # a refresh never deletes
+        http("POST", f"{os_url}/{source}/_delete_by_query?refresh=true", {"query": {"term": {"Carrier": "New Air"}}})
+        materialize.refresh(os_url)
+        got = ids("MATCH (c:Carrier) RETURN *", "Carrier")
+        check("a carrier whose flights are gone stays after a refresh", got == set(after), got)
+        materialize.drop(os_url)
+        materialize.build(os_url, source)
+        got = ids("MATCH (c:Carrier) RETURN *", "Carrier")
+        check("... and is gone after a rebuild", got == set(flights), got)
+    except Exception as e:  # noqa: BLE001
+        body = e.read().decode(errors="replace")[:400] if isinstance(e, urllib.error.HTTPError) else ""
+        check("materialized entities", False, f"{type(e).__name__}: {e} {body}")
+    finally:
+        try:
+            drop()
+        except Exception as e:  # noqa: BLE001  a failed cleanup must not stop the checks after this one
+            check("cleanup", False, f"{type(e).__name__}: {e}")
     return failed
 
 
@@ -3928,7 +4160,10 @@ def main(argv=None):
     failed += flights_check(a.fuse, a.opensearch)
     failed += event_index_check(a.fuse, a.opensearch)
     failed += flights_compare_check(a.fuse)
+    failed += r2rml_check(a.fuse)
+    failed += rdf_export_check(a.fuse)
     failed += filter_entity_check(a.fuse, a.opensearch)
+    failed += materialized_entities_check(a.fuse, a.opensearch)
     failed += subtypes_check(a.fuse, a.opensearch)
     failed += projection_other_ontology_check(a.fuse, a.opensearch)
     failed += otel_check(a.fuse, a.opensearch)

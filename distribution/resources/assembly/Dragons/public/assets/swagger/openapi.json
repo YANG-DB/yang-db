@@ -3252,7 +3252,7 @@
           {
             "name": "format",
             "in": "path",
-            "description": "data format",
+            "description": "JSON, XML (GraphML) or NTRIPLES (RDF, N-Triples; a graph or graphHierarchy cursor)",
             "required": true,
             "schema": {
               "type": "string"

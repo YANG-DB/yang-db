@@ -688,6 +688,10 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   - An octal number is read as decimal (`010` is 10, not 8), and a hexadecimal, exponent or decimal number on an integer property should fail when it is parsed.
 - Tests: `CypherWhereFormsTranslatorTest` (the methods ending in `Q119`) and refusals in the end-to-end text-filter check. Shown in the translator; not run on a cluster by hand.
 
+### Q130 — The GraphML export leaves out the properties · **open** (found 2026-12-31 while adding the RDF export, F48)
+- **Seen in the code and a unit test, not run on a cluster:** `GET …/page/{id}/format/XML/data` writes nodes and edges with their id and label only. `GraphMLWriter` writes `fields()`, which are the attached (computed) properties, while the cursors put an element's properties in `getProperties()`. `GraphMLWriterTests` has an entity with a `name` and expects a file without it.
+- **Not affected:** the JSON page, and the N-Triples format, which writes both.
+
 ### Q120 — With authentication on, a new query with the id of another caller's query replaced it · **fixed** on `main` (for 0.23.0) (found 2026-12-30 with two `read` keys on 0.22.1)
 - **Seen:** `POST /fuse/query/cypher` with the id of a query another caller created answered 201. That caller, an `admin` too, then got the new query's rows under their id, without an error. A `read` key can't delete a query (403), but could replace one.
 - **Cause:** the stores write a query under the id the request gives and never looked at what was there. The same held for the ids the engine derives from it: an inner query (`<id>-><name>`), and a `shortestPath()` probe (`<id>_shortestPath_<k>`), which is also deleted after it ran. A saved query shares its index with cursors, pages and API keys, so its id could also be theirs.
@@ -762,6 +766,14 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 ### Q128 — Test gaps from the 0.22.2 audit: `PathsTraversalCursor.boundTo` refusal and `ProjectionTransformer` ends that match nothing · **open** (filed 2026-12-31)
 - **Seen:** no test makes `PathsTraversalCursor.boundTo` throw (`no element of the path is bound to <tag>`); `PathsTraversalCursorTest` has four tests (the undirected ends and a saved row after going back) and none for it. `ProjectionTransformerTest` has one test (`testTransform`); none covers a relationship whose source tag matches no entity (dropped without an error) or whose target tag matches none (throws), the behaviour described in Q125.
 - **Fix idea:** a characterization test for each of the three behaviours, written before Q125 is changed. Units: small.
+
+### Q129 — An untyped node fails when an `Event` entity is mapped by an alias or an index pattern · **open, read from the code and shown by a unit test** (filed 2026-12-31, found with F51.3)
+- **Seen:** a search hit names its concrete index (`flights-000002`), but `VertexSchemaLabels` looks it up under the name in the index provider (`flights`, `flights-*`). It finds no type, and `DiscreteVertexConverter` throws "No vertex schema for document ...".
+- **Affected:** a node without a type, or with several, in an ontology with such an entity. The documents must have no `type` field.
+- **Not affected:** a node of one type (the type searched for decides), and an `Event` entity mapped by the index's own name.
+- **Why it matters:** the OpenTelemetry example suggests the pattern `otel-v1-apm-span-*`, and rebuilding a materialized entity behind an alias ([F51.3](F51_3_MATERIALIZED_ENTITIES.md)) needs this.
+- **Fix idea:** match patterns by name, and resolve aliases from the cluster when the schema is built. An alias can move, so that answer must not be kept for good.
+- Test: `VertexLabelResolutionTest.testAnIndexMappedByAnAliasIsResolvedOnlyWhenItsTypeWasSearched` records today's behaviour. Not run on a cluster.
 
 ### Q106 — A `graphHierarchy` cursor over a plain scan added up `maxNodes` over its pages · **fixed** (0.22.0; found 2026-12-28 in the review of Q104)
 - **Seen:** a paged read of one type was refused (422), or cut with `onBreach: truncate`, once its pages held more than `maxNodes` nodes together (5,000,000 in the image), though every page was below it. Any other cursor but `graph` counts a plain scan per page (Q68). The Dragons extension's `LogicalGraphCursorRequest` did the same.

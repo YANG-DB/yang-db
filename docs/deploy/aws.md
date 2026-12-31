@@ -38,6 +38,7 @@ Files used below, all in [docs/deploy/aws/](https://github.com/YANG-DB/yang-db/t
 | Protect the engine's API | Yes, from **0.16.0** (F1a), off by default: basic auth for operators and API keys (`Authorization: ApiKey ydb_...`) for programs, roles `read` and `admin`; see step 4. TLS stays on the load balancer |
 | Map your existing indices without copying them | Yes, from **0.12.0**: the `Event`, `Field` and `Derived` mappings. With 0.11.0, the data must be in YANG-DB's own layout (one document per entity and per relationship) |
 | Draft the ontology from your mappings | Yes, from **0.12.0**: the mapping assistant (`POST /fuse/mapping/suggest`, `tools/map_index.py`) suggests the ontology and index provider, checks them against the domain's data and registers them; with 0.11.0 you write them by hand |
+| Reuse an R2RML or RML mapping | Yes, from **0.23.0**, for [a subset](../revival/F48_R2RML_SUBSET.md): `POST /fuse/mapping/r2rml` turns it into an ontology and index provider and refuses what it doesn't support. It reads the indices' mappings only, so it needs no new permission |
 | Save a query's results, page through them | Yes (`cursorType=projection`, then `GET /fuse/query/{id}/projection`) |
 | Aggregate over saved results | Yes, from **0.13.0**, for any ontology: each saves to its own `projection_<ontology>` index. With 0.12.0, it fails with HTTP 500 for any ontology except the bundled Dragons one; reading them back works |
 | Count, sum, average and group in Cypher (`RETURN d.color, count(*), avg(d.power)`) | Yes, from **0.22.0**: [Counting and aggregating in Cypher](../tutorial/sample/dragons/cypher-count.md). OpenSearch computes the groups of one node type, and (after 0.22.2) of one hop to an entity derived from a field; for any other pattern with relationships, and for a `sum` or `avg` of decimals, the engine reads the matches, under the traversal budgets. No new permission is needed. **Finish a rolling upgrade before you use it**: an older task that reads a saved query with an aggregate answers plain rows |
@@ -73,6 +74,7 @@ Answer three questions before you start:
 The engine gets one IAM role (the stack creates it and prints its ARN as `TaskRoleArn`). It needs:
 
 - **read** on your indices: search, get, scroll, point in time, mappings;
+  the target index of a transform you run yourself ([F51.3](../revival/F51_3_MATERIALIZED_ENTITIES.md)) needs no more;
 - **write** only on the engine's own indices: `.idgenerator`, `fuse_system`, and `projection*` for saved results
   (one `projection_<ontology>` index per ontology, created on its first save, since 0.13; `projection` before);
 - since 0.15 `fuse_system` also holds one document per query and one per cursor (`kind: query` and `kind: cursor`;
