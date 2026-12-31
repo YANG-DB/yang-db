@@ -49,6 +49,33 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
+  /fuse/mapping/r2rml:
+    post:
+      summary: Import an R2RML or RML mapping (F48)
+      description: |
+        Turns a standard mapping into an ontology and an index provider, to be checked with
+        `POST /fuse/mapping/validate` and registered with `POST /fuse/mapping/register`. Registers nothing. Constructs
+        outside the supported subset (docs/revival/F48_R2RML_SUBSET.md) are refused, never dropped.
+      operationId: importR2rml
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/R2rmlRequest' }
+      responses:
+        '200':
+          description: The pair, in the format of a suggestion (without evidence and alternatives), with notes to read
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data: { $ref: '#/components/schemas/Suggestion' }
+        '400':
+          description: Not valid Turtle, or a construct that is not supported; the message lists every problem found
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
   /fuse/mapping/plugins:
     get:
       summary: The installed rules, namers, checks and recommenders
@@ -155,6 +182,17 @@ components:
           additionalProperties: { type: string }
           description: New names, applied last. "Type" renames an entity or relationship type, "Type.property" a property
           example: { Span: Operation, "Span.durationInNanos": duration }
+    R2rmlRequest:
+      type: object
+      required: [ontology, mapping]
+      properties:
+        ontology: { type: string, description: The name of the ontology it becomes }
+        mapping: { type: string, description: "The R2RML or RML document, in Turtle" }
+        indices:
+          type: object
+          additionalProperties: { type: string }
+          description: Table or source name -> the index (or pattern) that holds its rows. Default, the index of the same name
+          example: { EMP: hr-emp, DEPT: hr-dept }
     SuggestSettings:
       type: object
       description: Thresholds; every one is optional (SPEC.md §2, Settings).

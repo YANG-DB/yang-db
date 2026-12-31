@@ -255,6 +255,7 @@ Defined in [openapi.yaml](openapi.yaml):
 | Route | Does |
 |---|---|
 | `POST /fuse/mapping/suggest` | Body `{indices, ontology?, settings?, choices?, renames?}`. Returns a suggestion. HTTP 400 when no index matches. `choices` answers alternatives (`{"property:Flight.Carrier": "entity"}`); `renames` renames types and properties (`{"Span": "Operation", "Span.durationInNanos": "duration"}`). |
+| `POST /fuse/mapping/r2rml` | Body `{ontology, mapping, indices?}`. Imports an R2RML or RML mapping (Turtle) as a suggestion, or refuses it with a 400 that names every unsupported construct ([the supported subset](../../revival/F48_R2RML_SUBSET.md)). Not part of the pipeline of §2. |
 | `GET /fuse/mapping/plugins` | The installed plugins. |
 | `POST /fuse/mapping/validate` | Body `{ontology, indexProvider, settings?}` or `{registered: "<ontology>"}`. Returns the checks' report (§6) with the recommendations (§7). |
 | `POST /fuse/mapping/register` | Body `{ontology, indexProvider, force?, init?, settings?}`. Validates, then registers and initialises. 409 with the report on an error, unless forced. |

@@ -129,6 +129,11 @@ public class PageControllerRegistrar extends AppControllerRegistrarBase<PageCont
                         case XML:
                             return Results.xml(response.content());
 
+                        case NTRIPLES:
+                            // a refusal, or a page that isn't there, is answered as such and not as a graph
+                            return response.getData() == null ? Results.with(response, response.status().getStatus())
+                                    : Results.with(response.content()).type("application/n-triples");
+
                         default:
                             return Results.with(response);
                     }

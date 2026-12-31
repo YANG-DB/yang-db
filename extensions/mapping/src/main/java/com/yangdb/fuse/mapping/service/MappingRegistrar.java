@@ -30,11 +30,13 @@ import com.yangdb.fuse.mapping.api.ValidationReport;
 import com.yangdb.fuse.services.controllers.CatalogController;
 import com.yangdb.fuse.services.controllers.DataLoaderController;
 import com.yangdb.fuse.mapping.api.PluginInfo;
+import com.yangdb.fuse.mapping.api.R2rmlRequest;
 import com.yangdb.fuse.mapping.api.SuggestRequest;
 import com.yangdb.fuse.mapping.api.Suggestion;
 import com.yangdb.fuse.mapping.core.DefaultMappingAssistant;
 import com.yangdb.fuse.mapping.core.MappingPlugins;
 import com.yangdb.fuse.mapping.evidence.OpenSearchEvidenceSource;
+import com.yangdb.fuse.mapping.r2rml.R2rmlImporter;
 import com.yangdb.fuse.model.resourceInfo.FuseError;
 import com.yangdb.fuse.model.transport.ContentResponse;
 import com.yangdb.fuse.model.transport.Status;
@@ -50,6 +52,7 @@ import java.util.Optional;
  * The mapping assistant's routes (docs/spec/mapping/openapi.yaml):
  * <ul>
  *   <li>{@code POST /fuse/mapping/suggest}: a draft ontology and index provider for existing indices;</li>
+ *   <li>{@code POST /fuse/mapping/r2rml}: an ontology and index provider from an R2RML or RML mapping (F48);</li>
  *   <li>{@code POST /fuse/mapping/validate}: the checks' findings for a pair, given or registered (F32.2);</li>
  *   <li>{@code POST /fuse/mapping/register}: validate, then register and initialise; refused (409) on an error unless
  *   forced;</li>
@@ -70,6 +73,19 @@ public class MappingRegistrar implements AppRegistrar {
                 return Results.with(response, response.status().getStatus());
             } catch (IllegalArgumentException e) {
                 return Results.with(new FuseError("Mapping suggestion failed", e.getMessage()), 400).type("application/json");
+            }
+        });
+
+        /* the pair an R2RML or RML mapping describes, to validate and register like a suggestion (F48) */
+        app.post(BASE + "/r2rml", req -> {
+            R2rmlRequest request = req.body(R2rmlRequest.class);
+            try {
+                Suggestion suggestion = new R2rmlImporter(new OpenSearchEvidenceSource(app.require(Client.class))).read(request);
+                ContentResponse<Suggestion> response = ContentResponse.Builder.<Suggestion>builder(Status.OK, Status.BAD_REQUEST)
+                        .data(Optional.of(suggestion)).compose();
+                return Results.with(response, response.status().getStatus());
+            } catch (IllegalArgumentException e) {
+                return Results.with(new FuseError("R2RML import refused", e.getMessage()), 400).type("application/json");
             }
         });
 

@@ -1,0 +1,64 @@
+# The OpenSearch Dashboards flight sample in RML: the mapping of examples/flights/event as a standard one. Each document
+# is a flight and holds its two airports and its carrier.
+@prefix rr: <http://www.w3.org/ns/r2rml#> .
+@prefix rml: <http://semweb.mmlab.be/ns/rml#> .
+@prefix ql: <http://semweb.mmlab.be/ns/ql#> .
+@prefix ex: <http://example.com/flights#> .
+
+<#Flights>
+    rml:logicalSource [
+        rml:source "opensearch_dashboards_sample_data_flights" ;
+        rml:referenceFormulation ql:JSONPath ;
+        rml:iterator "$"
+    ] ;
+    rr:subjectMap [ rr:template "http://example.com/flight/{FlightNum}" ; rr:class ex:Flight ] ;
+    rr:predicateObjectMap [ rr:predicate ex:DepartsFrom ; rr:objectMap [ rr:template "http://example.com/airport/{OriginAirportID}" ] ] ;
+    rr:predicateObjectMap [ rr:predicate ex:ArrivesAt ; rr:objectMap [ rr:template "http://example.com/airport/{DestAirportID}" ] ] ;
+    rr:predicateObjectMap [ rr:predicate ex:OperatedBy ; rr:objectMap [ rr:parentTriplesMap <#Carriers> ] ] ;
+    rr:predicateObjectMap [ rr:predicate ex:flightNum ; rr:objectMap [ rml:reference "FlightNum" ] ] ;
+    rr:predicateObjectMap [ rr:predicate ex:timestamp ; rr:objectMap [ rml:reference "timestamp" ] ] ;
+    rr:predicateObjectMap [ rr:predicate ex:dayOfWeek ; rr:objectMap [ rml:reference "dayOfWeek" ] ] ;
+    rr:predicateObjectMap [ rr:predicate ex:price ; rr:objectMap [ rml:reference "AvgTicketPrice" ] ] ;
+    rr:predicateObjectMap [ rr:predicate ex:distanceKm ; rr:objectMap [ rml:reference "DistanceKilometers" ] ] ;
+    rr:predicateObjectMap [ rr:predicate ex:durationMin ; rr:objectMap [ rml:reference "FlightTimeMin" ] ] ;
+    rr:predicateObjectMap [ rr:predicate ex:delayMin ; rr:objectMap [ rml:reference "FlightDelayMin" ] ] ;
+    rr:predicateObjectMap [ rr:predicate ex:delayed ; rr:objectMap [ rml:reference "FlightDelay" ] ] ;
+    rr:predicateObjectMap [ rr:predicate ex:delayType ; rr:objectMap [ rml:reference "FlightDelayType" ] ] ;
+    rr:predicateObjectMap [ rr:predicate ex:cancelled ; rr:objectMap [ rml:reference "Cancelled" ] ] ;
+    rr:predicateObjectMap [ rr:predicate ex:originWeather ; rr:objectMap [ rml:reference "OriginWeather" ] ] ;
+    rr:predicateObjectMap [ rr:predicate ex:destWeather ; rr:objectMap [ rml:reference "DestWeather" ] ] .
+
+<#OriginAirports>
+    rml:logicalSource [
+        rml:source "opensearch_dashboards_sample_data_flights" ;
+        rml:referenceFormulation ql:JSONPath ;
+        rml:iterator "$"
+    ] ;
+    rr:subjectMap [ rr:template "http://example.com/airport/{OriginAirportID}" ; rr:class ex:Airport ] ;
+    rr:predicateObjectMap [ rr:predicate ex:name ; rr:objectMap [ rml:reference "Origin" ] ] ;
+    rr:predicateObjectMap [ rr:predicate ex:city ; rr:objectMap [ rml:reference "OriginCityName" ] ] ;
+    rr:predicateObjectMap [ rr:predicate ex:country ; rr:objectMap [ rml:reference "OriginCountry" ] ] ;
+    rr:predicateObjectMap [ rr:predicate ex:region ; rr:objectMap [ rml:reference "OriginRegion" ] ] ;
+    rr:predicateObjectMap [ rr:predicate ex:location ; rr:objectMap [ rml:reference "OriginLocation" ] ] .
+
+<#DestinationAirports>
+    rml:logicalSource [
+        rml:source "opensearch_dashboards_sample_data_flights" ;
+        rml:referenceFormulation ql:JSONPath ;
+        rml:iterator "$"
+    ] ;
+    rr:subjectMap [ rr:template "http://example.com/airport/{DestAirportID}" ; rr:class ex:Airport ] ;
+    rr:predicateObjectMap [ rr:predicate ex:name ; rr:objectMap [ rml:reference "Dest" ] ] ;
+    rr:predicateObjectMap [ rr:predicate ex:city ; rr:objectMap [ rml:reference "DestCityName" ] ] ;
+    rr:predicateObjectMap [ rr:predicate ex:country ; rr:objectMap [ rml:reference "DestCountry" ] ] ;
+    rr:predicateObjectMap [ rr:predicate ex:region ; rr:objectMap [ rml:reference "DestRegion" ] ] ;
+    rr:predicateObjectMap [ rr:predicate ex:location ; rr:objectMap [ rml:reference "DestLocation" ] ] .
+
+<#Carriers>
+    rml:logicalSource [
+        rml:source "opensearch_dashboards_sample_data_flights" ;
+        rml:referenceFormulation ql:JSONPath ;
+        rml:iterator "$"
+    ] ;
+    rr:subjectMap [ rr:template "http://example.com/carrier/{Carrier}" ; rr:class ex:Carrier ] ;
+    rr:predicateObjectMap [ rr:predicate ex:name ; rr:objectMap [ rml:reference "Carrier" ] ] .

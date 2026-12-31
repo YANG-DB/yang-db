@@ -6,6 +6,7 @@ nothing.
 
 ```
 POST /fuse/mapping/suggest    {"indices": ["otel_spans"], "ontology": "Traces", "choices": {...}, "renames": {...}}
+POST /fuse/mapping/r2rml      {"ontology": "Hr", "mapping": "<R2RML or RML, Turtle>", "indices": {"EMP": "hr-emp"}}
 POST /fuse/mapping/validate   {"ontology": {...}, "indexProvider": {...}}   or   {"registered": "Traces"}   (checks + recommendations)
 POST /fuse/mapping/register   {"ontology": {...}, "indexProvider": {...}}   (validates first; 409 on an error unless "force": true)
 GET  /fuse/mapping/plugins
@@ -42,6 +43,7 @@ The same flow as a CLI, [`tools/map_index.py`](../../tools/map_index.py), and a 
 | `rules` | The built-in rules: `native-layout`, `event-index`, `link`, `derived-entity`, `merge`, `names`, `renames` |
 | `checks` | The built-in checks: `ontology-match`, `indices`, `fields`, `unique-ids`, `link-coverage`, `derived`, `counts` |
 | `recommend` | The built-in recommenders: `index-mappings`, `index-patterns`, `start-points`, `query-size` |
+| `r2rml` | The import of R2RML and RML mappings (F48): the [supported subset](../../docs/revival/F48_R2RML_SUBSET.md), the rest refused |
 | `naming` | The built-in namer, `inflector` (English, with [evo-inflector](https://github.com/atteo/evo-inflector)) |
 | `evidence` | `OpenSearchEvidenceSource` (the engine's client) and `InMemoryEvidenceSource` (tests, offline) |
 | `core` | Plugin loading, the pipeline, the writer |
@@ -56,7 +58,7 @@ A rule named like a built-in rule replaces it. The built-in plugins are register
 
 ## Tests
 
-`ChoicesTest` asks again with answers to the alternatives and with renames. `RecommendTest` checks each recommender's advice on the OTel data and on data set up to need it (a text id, no
+`R2rmlImporterTest` imports published W3C and RML test cases and a mapping of the flights sample equal to the hand-written one, and refuses each unsupported construct. `ChoicesTest` asks again with answers to the alternatives and with renames. `RecommendTest` checks each recommender's advice on the OTel data and on data set up to need it (a text id, no
 `doc_values`, rolling indices, a large type). `ValidateTest` runs the checks on the hand-written mappings and every suggestion (no errors), and on seeded mistakes
 (each caught). `MappingAssistantTest` checks the suggestion for each reference dataset against the structure of its hand-written
 mapping: the OTel spans, the flights sample, a dataset in YANG-DB's layout, spans with logs, normalized indices with
