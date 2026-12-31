@@ -36,15 +36,16 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 
 /**
  * Created by roman.margolis on 12/09/2017.
  */
 public class DiscreteVertexConverter<E extends Element> implements ElementConverter<SearchHit, E> {
     //region Constructors
-    public DiscreteVertexConverter(ElementControllerContext context,Profiler profiler) {
+    public DiscreteVertexConverter(ElementControllerContext context, Profiler profiler, Function<String, Set<String>> indicesOf) {
         this.context = context;
-        this.labels = new VertexSchemaLabels(context.getSchemaProvider());
+        this.labels = new VertexSchemaLabels(context.getSchemaProvider(), indicesOf);
         this.searchedLabels = VertexSchemaLabels.searchedLabels(context);
 
         this.profiler = profiler;

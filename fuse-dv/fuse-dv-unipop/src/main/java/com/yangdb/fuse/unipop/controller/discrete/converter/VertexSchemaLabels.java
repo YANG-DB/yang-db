@@ -25,8 +25,12 @@ import com.yangdb.fuse.unipop.schemaProviders.GraphElementSchemaProvider;
 import com.yangdb.fuse.unipop.schemaProviders.GraphVertexSchema;
 import javaslang.collection.Stream;
 import org.apache.tinkerpop.gremlin.structure.T;
+import org.opensearch.action.support.IndicesOptions;
+import org.opensearch.common.regex.Regex;
+import org.opensearch.transport.client.Client;
 
 import java.util.*;
+import java.util.function.Function;
 
 /**
  * The vertex schema of a stored document.
@@ -36,14 +40,17 @@ import java.util.*;
  *   <li>Otherwise, a document with a {@code type} field: the schema whose {@code has(T.label, type)} constraint matches
  *       it (indices written by YANG-DB's loaders).</li>
  *   <li>A document without one, such as an existing event index (ROADMAP F21): the single vertex schema mapped to the
- *       document's index. An index that maps to more than one type can't be resolved this way.</li>
+ *       document's index, by its name, a pattern or an alias (KNOWN_ISSUES Q129). An index that maps to more than one
+ *       type can't be resolved this way.</li>
  * </ul>
  * Filter entities' schemas take no part in the last two: a document is its base entity's, and is a Filter entity only
  * when that was searched for (an untyped {@code (n)} returns the base).
  */
 public final class VertexSchemaLabels {
-    public VertexSchemaLabels(GraphElementSchemaProvider schemaProvider) {
+    /** @param indicesOf the indices behind an alias now ({@link #indicesOf}); asked only for a document no other rule names */
+    public VertexSchemaLabels(GraphElementSchemaProvider schemaProvider, Function<String, Set<String>> indicesOf) {
         this.schemaProvider = schemaProvider;
+        this.indicesOf = indicesOf;
         Stream.ofAll(schemaProvider.getVertexSchemas()).forEach(schema -> {
             if (schema.getFilterOf().isPresent()) {
                 filtersByBase.computeIfAbsent(schema.getFilterOf().get(), base -> new ArrayList<>()).add(schema);
@@ -77,8 +84,32 @@ public final class VertexSchemaLabels {
         GraphVertexSchema schema = type == null ? null : byType.get(type.toString());
         if (schema == null && index != null) {
             schema = byIndex.get(index);
+            if (schema == null) {
+                return behind.computeIfAbsent(index, this::mappedByPatternOrAlias);
+            }
         }
         return Optional.ofNullable(schema);
+    }
+
+    /** the one existing index mapping (its schema has an id field) whose pattern or alias covers the index */
+    private Optional<GraphVertexSchema> mappedByPatternOrAlias(String index) {
+        Set<String> labels = new HashSet<>();
+        GraphVertexSchema found = null;
+        for (GraphVertexSchema schema : Stream.ofAll(schemaProvider.getVertexSchemas())
+                .filter(schema -> !schema.getFilterOf().isPresent() && schema.getIdField().isPresent() && schema.getIndexPartitions().isPresent())) {
+            if (Stream.ofAll(schema.getIndexPartitions().get().getIndices()).exists(name -> name.contains("*")
+                    ? Regex.simpleMatch(name, index) : indicesOf.apply(name).contains(index))) {
+                labels.add(schema.getLabel());
+                found = schema;
+            }
+        }
+        return labels.size() == 1 ? Optional.of(found) : Optional.empty();
+    }
+
+    /** asks the cluster, each time: an alias can move */
+    public static Function<String, Set<String>> indicesOf(Client client) {
+        return name -> client.admin().indices().prepareGetMappings(name).setIndicesOptions(IndicesOptions.LENIENT_EXPAND_OPEN)
+                .get().mappings().keySet();
     }
 
     /**
@@ -127,6 +158,9 @@ public final class VertexSchemaLabels {
     }
 
     private final GraphElementSchemaProvider schemaProvider;
+    private final Function<String, Set<String>> indicesOf;
+    /** per index no name in the mapping equals: the schema of this search's documents in it */
+    private final Map<String, Optional<GraphVertexSchema>> behind = new HashMap<>();
     private final Map<String, GraphVertexSchema> byType = new HashMap<>();
     private final Map<String, GraphVertexSchema> byIndex = new HashMap<>();
     private final Map<String, Integer> schemasPerIndex = new HashMap<>();

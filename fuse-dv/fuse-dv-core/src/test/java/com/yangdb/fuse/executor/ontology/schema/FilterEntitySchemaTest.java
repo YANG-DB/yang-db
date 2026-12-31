@@ -222,7 +222,7 @@ public class FilterEntitySchemaTest {
     public void testTheBaseTypeResolvesToTheBaseThroughTheOntologyView() throws Exception {
         GraphElementSchemaProvider schema = dragons();
         com.yangdb.fuse.unipop.controller.discrete.converter.VertexSchemaLabels labels =
-                new com.yangdb.fuse.unipop.controller.discrete.converter.VertexSchemaLabels(schema);
+                new com.yangdb.fuse.unipop.controller.discrete.converter.VertexSchemaLabels(schema, name -> java.util.Collections.emptySet());
         Assert.assertEquals("Dragon", labels.schemaOf("Dragon", "dragon").get().getLabel());
         Assert.assertEquals("Dragon", labels.schemaOf("Dragon", "dragon", Collections.singleton("Dragon")).get().getLabel());
         Assert.assertEquals("BlackDragon", labels.schemaOf("Dragon", "dragon", Collections.singleton("BlackDragon")).get().getLabel());

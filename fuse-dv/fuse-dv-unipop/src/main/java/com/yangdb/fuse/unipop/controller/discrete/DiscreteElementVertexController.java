@@ -33,6 +33,7 @@ import com.yangdb.fuse.unipop.controller.common.context.CompositeControllerConte
 import com.yangdb.fuse.unipop.controller.common.converter.ElementConverter;
 import com.yangdb.fuse.unipop.controller.discrete.context.DiscreteElementControllerContext;
 import com.yangdb.fuse.unipop.controller.discrete.converter.DiscreteVertexConverter;
+import com.yangdb.fuse.unipop.controller.discrete.converter.VertexSchemaLabels;
 import com.yangdb.fuse.model.GlobalConstants;
 import com.yangdb.fuse.unipop.controller.promise.appender.SizeSearchAppender;
 import com.yangdb.fuse.unipop.controller.search.SearchBuilder;
@@ -176,7 +177,7 @@ public class DiscreteElementVertexController implements SearchQuery.SearchContro
         context.getStepDescriptor().getDescription().ifPresent(v->
                 profiler.get().setAnnotation(v,searchRequest.toString()));
         //convert hits to elements
-        ElementConverter<SearchHit, E> elementConverter = new DiscreteVertexConverter<>(context,profiler);
+        ElementConverter<SearchHit, E> elementConverter = new DiscreteVertexConverter<>(context, profiler, VertexSchemaLabels.indicesOf(client));
 
         // Q61: a javaslang Iterator, not a Stream: Stream.flatMap keeps its source's head, so every element read
         // stayed in memory until the whole result was read (2,000,000 rows filled a 2 GB heap)
@@ -206,7 +207,7 @@ public class DiscreteElementVertexController implements SearchQuery.SearchContro
         applyScoreOrder(searchRequest, limit, configuration.getElasticGraphMaxSearchSize());
         context.getStepDescriptor().getDescription().ifPresent(v ->
                 profiler.get().setAnnotation(v, searchRequest.toString()));
-        ElementConverter<SearchHit, E> elementConverter = new DiscreteVertexConverter<>(context, profiler);
+        ElementConverter<SearchHit, E> elementConverter = new DiscreteVertexConverter<>(context, profiler, VertexSchemaLabels.indicesOf(client));
         SearchHits found = searchRequest.execute().actionGet().getHits();
         SearchHit[] hits = found.getHits();
         // Q73: the engine's cap is lower than what the query asked for, and it left rows out

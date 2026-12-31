@@ -444,5 +444,5 @@ three entities; follow [the rules for the transform and its index](../../revival
 such as one field for the id. What to know when you query them:
 - **Answers are as old as the last run.** A document whose entity isn't built yet has no relationship to it, and an entity
   whose documents are gone stays until you rebuild its index.
-- **Map the index by its own name.** With an alias or a pattern, a query for the type works, but an untyped `(n)` fails
-  ([Q129](../../revival/KNOWN_ISSUES.md)).
+- **An alias or a pattern can name the index.** Two entities must not cover the same index: an untyped `(n)` could not tell
+  their documents apart, and fails.
