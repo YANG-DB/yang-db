@@ -468,6 +468,19 @@ var PLANNED = [
    {c:"data", id:"F48", t:"Standard mappings and RDF export", d:"R2RML and RML mappings imported; the mapped graph exported as N-Triples or Turtle.",
     l:[["Roadmap", RP]]}
   ]},
+ {v:"0.22.2", title:"Patch, prepared and not released: parallel queries, dates with a zone, shared ids, CSV loads and id filters", line:3, closed:true,
+  f:[
+   {c:"fix", id:"Q82", t:"Queries in parallel keep their own conditions", d:"Queries sent at the same time could fail, lose a condition or run with another request's, without an error. Releases 0.8.0 to 0.22.1 are affected. Until you upgrade, send queries to an engine one at a time (not enough for SPARQL).",
+    l:[["Known issue", G+"docs/revival/KNOWN_ISSUES.md"]]},
+   {c:"fix", id:"Q108", t:"Dates with a zone are stored right in any engine time zone", d:"An engine started in daylight saving time outside UTC stored dates with a zone too early. Load the affected files again.",
+    l:[["Known issue", G+"docs/revival/KNOWN_ISSUES.md"]]},
+   {c:"fix", id:"Q109", t:"Two types that share an id stay apart", d:"Saved projections could give a relationship to the wrong node or name the wrong target type, and hierarchyFlatten could refuse a parent and child as a cycle. Run saved projections again.",
+    l:[["Known issue", G+"docs/revival/KNOWN_ISSUES.md"]]},
+   {c:"fix", id:"Q112", t:"A CSV row fails when its entity can't be read", d:"The relationship was stored without its copied fields and counted as loaded. The load's answer now lists the row.",
+    l:[["Known issue", G+"docs/revival/KNOWN_ISSUES.md"]]},
+   {c:"fix", id:"Q90", t:"Range, prefix and text filters on a node's id", d:"They failed before. Where the documents don't keep the id in one known field they are refused with a 400 that says why.",
+    l:[["Known issue", G+"docs/revival/KNOWN_ISSUES.md"]]}
+  ]},
  {v:"0.22.1", date:"2026-12-29", line:3, os:"OpenSearch 3.10.1", java:"Java 21", latest:true,
   title:"A patch for Q107: parallel loads could store wrong dates",
   img:"ghcr.io/yang-db/yang.db:0.22.1",
