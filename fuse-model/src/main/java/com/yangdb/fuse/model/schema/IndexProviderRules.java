@@ -32,8 +32,8 @@ import java.util.*;
  *   <li>a {@code Filter} entity names its base ({@code of}) and a {@code query} on the allow-list
  *       ({@link FilterQuery}), and nothing that is the base's ({@code props}, {@code partition}, {@code idField},
  *       {@code fields}, {@code nested});</li>
- *   <li>{@code query} and {@code of} appear on {@code Filter} entities only; {@code idTemplate} is reserved (F51.2) and
- *       refused everywhere;</li>
+ *   <li>{@code query} and {@code of} appear on {@code Filter} entities only; {@code idTemplate} is allowed only inside an
+ *       {@code Event} entity's {@code materialized} block, whose rules are {@link MaterializedDefinition}'s (F51.3);</li>
  *   <li>{@code minEngineVersion}: an engine older than it refuses the provider. A provider that uses a kind newer than
  *       0.12 gets the version that kind needs, so engines from now on can refuse what they don't know.</li>
  * </ul>
@@ -107,7 +107,7 @@ public final class IndexProviderRules {
 
     private static void check(IndexProvider provider) {
         if (provider.getAdditionalProperties().containsKey(ID_TEMPLATE)) {
-            throw new IllegalArgumentException("\"" + ID_TEMPLATE + "\" is reserved for a later release and not supported");
+            throw new IllegalArgumentException("\"" + ID_TEMPLATE + "\" is only allowed inside an entity's \"materialized\" block");
         }
         for (Entity entity : provider.getEntities()) {
             checkEntity(provider, entity);
@@ -128,7 +128,12 @@ public final class IndexProviderRules {
         checkKind(owner, entity.getMapping(), ENTITY_KINDS);
         Map<String, Object> extra = entity.getAdditionalProperties();
         if (extra.containsKey(ID_TEMPLATE)) {
-            throw new IllegalArgumentException(owner + ": \"" + ID_TEMPLATE + "\" is reserved for a later release and not supported");
+            throw new IllegalArgumentException(owner + ": \"" + ID_TEMPLATE + "\" is only allowed inside a \"materialized\" block");
+        }
+        try {
+            MaterializedDefinition.of(entity);
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException(owner + ": " + e.getMessage());
         }
         if (!isFilter(entity)) {
             for (String key : Arrays.asList(QUERY, OF)) {
@@ -183,7 +188,7 @@ public final class IndexProviderRules {
         }
         checkKind(owner, relation.getMapping(), RELATION_KINDS);
         Map<String, Object> extra = relation.getAdditionalProperties();
-        for (String key : Arrays.asList(QUERY, OF, ID_TEMPLATE)) {
+        for (String key : Arrays.asList(QUERY, OF, ID_TEMPLATE, MaterializedDefinition.MATERIALIZED)) {
             if (extra.containsKey(key)) {
                 throw new IllegalArgumentException(owner + ": \"" + key + "\" is not supported on a relationship");
             }

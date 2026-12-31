@@ -36,6 +36,7 @@ curl -s -H 'Accept: application/json' -G 'http://localhost:8888/fuse/query/cyphe
 | `planner` | the planner's own count requests (`requests` by kind, `ms`) |
 | `steps[]` | one per plan op, in plan order: `step`, `asg` (`eNum`, `tag`, `kind`, `label`), `planOp`, `requests` (by kind), `hits`, `totalHits`, `ms`, `opensearchMs`, `estimate`, `actual`, `ratio` |
 | `unattributed` | requests that could not be tied to a step (see below) |
+| `materialized[]` | only with `fuse.materialized.enabled`: for each [materialized entity](components/IndexProvider.md#materialized-entities) of the ontology, also one the query doesn't name, the `index` that is read, its `status` and, when `finished`, `lastRun` (ISO 8601, UTC): the end of that run, so how old its data is, but for documents written during it. A failure's reason is on the admin's status call only. Looking it up is not counted in the requests or the times |
 | `totals` | `requests`, `hits`, `ms`, `opensearchMs`: the sums over steps, planner and unattributed |
 
 Request kinds are `search`, `scroll`, `clearScroll`, `msearch`, `count` (a search of size 0, the planner's estimates)

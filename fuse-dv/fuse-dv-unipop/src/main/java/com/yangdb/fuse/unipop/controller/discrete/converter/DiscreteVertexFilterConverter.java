@@ -39,15 +39,17 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.function.Function;
 
 /**
  * Created by Roman on 11/15/2017.
  */
 public class DiscreteVertexFilterConverter implements ElementConverter<SearchHit, Edge> {
     //region Constructor
-    public DiscreteVertexFilterConverter(VertexControllerContext context,Profiler profiler) {
+    public DiscreteVertexFilterConverter(VertexControllerContext context, Profiler profiler, Function<String, Set<String>> indicesOf) {
         this.context = context;
-        this.labels = new VertexSchemaLabels(context.getSchemaProvider());
+        this.labels = new VertexSchemaLabels(context.getSchemaProvider(), indicesOf);
         this.searchedLabels = VertexSchemaLabels.searchedLabels(context);
         this.profiler = profiler;
         context.getStepDescriptor().getDescription()
@@ -119,6 +121,6 @@ public class DiscreteVertexFilterConverter implements ElementConverter<SearchHit
     private Profiler profiler = Profiler.Noop.instance ;
     private VertexControllerContext context;
     private VertexSchemaLabels labels;
-    private java.util.Set<String> searchedLabels;
+    private Set<String> searchedLabels;
     //endregion
 }

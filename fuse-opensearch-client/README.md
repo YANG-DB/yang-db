@@ -60,6 +60,7 @@ explicit HTTP-port key. If it's absent, the old transport-port key is mapped to 
 | Writes | index → `indexAsync`, bulk → `bulkAsync`, delete → `deleteAsync`, update → `updateAsync` |
 | Indices admin | create → `indices().createAsync`, delete → `indices().deleteAsync`, exists → `indices().existsAsync` (client `GetIndexRequest`), refresh → `indices().refreshAsync`, get settings → `indices().getSettingsAsync`, update settings → `indices().putSettingsAsync` (`PUT /<index>/_settings`, the bulk-load profile), force merge → `indices().forceMergeAsync`, put mapping → `putMappingAsync`, get mappings → `getMappingAsync`, put template → `putTemplateAsync`, get templates → `getIndexTemplateAsync` (404 → empty list, as the transport action), delete template → `deleteTemplateAsync` |
 | Cluster admin | state → low-level `GET /_cluster/state/metadata[/indices]`, rebuilt into a `ClusterState` holding the cluster name and the indices' metadata (settings, mappings, aliases). Routing, nodes, blocks and templates are not populated |
+| Plugin APIs | `RestCallAction`: method, endpoint and JSON body → status and body, an error status included. For APIs without request classes, such as index transforms (F51.3) |
 
 `RestBridgeClient.supportedActions()` returns this set.
 

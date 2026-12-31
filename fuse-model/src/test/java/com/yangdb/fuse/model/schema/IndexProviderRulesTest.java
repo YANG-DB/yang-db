@@ -87,10 +87,10 @@ public class IndexProviderRulesTest {
     }
 
     @Test
-    public void testIdTemplateIsReservedAndRefused() throws Exception {
+    public void testIdTemplateOutsideAMaterializedBlockIsRefused() throws Exception {
         Assert.assertTrue(refusal(provider("{\"type\":\"S\",\"mapping\":\"Event\",\"partition\":\"static\","
                 + "\"props\":{\"values\":[\"s\"]},\"idField\":\"id\",\"idTemplate\":\"session:{user}\"}"), "0.19.0")
-                .contains("\"idTemplate\" is reserved"));
+                .contains("\"idTemplate\" is only allowed inside a \"materialized\" block"));
     }
 
     @Test

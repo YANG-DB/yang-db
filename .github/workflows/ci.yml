@@ -469,6 +469,13 @@ jobs:
       - name: A query on a missing index is an error (Q87)
         run: python3 docker/e2e/missing_index.py
 
+      # F51.3: the engine builds materialized entities with OpenSearch transforms; off by default, so this step turns it on
+      # (it stays on until the F1a step recreates the container)
+      - name: Materialized entities built by the engine (F51.3)
+        run: |
+          python3 docker/e2e/materialized_entities.py --enable-cmd "docker exec dragons-graph sh -c \
+            'printf \"\\nfuse.materialized.enabled = true\\n\" >> /opt/engine/config/application.conf' && docker restart dragons-graph"
+
       # Q86: an index provider posted to the catalog survives a restart of the same container
       - name: A posted index provider survives a restart
         run: python3 docker/e2e/provider_restart.py --restart-cmd "docker restart dragons-graph"

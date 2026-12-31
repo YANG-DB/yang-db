@@ -31,6 +31,7 @@ import com.yangdb.fuse.unipop.controller.common.context.CompositeControllerConte
 import com.yangdb.fuse.unipop.controller.common.converter.ElementConverter;
 import com.yangdb.fuse.unipop.controller.discrete.context.DiscreteVertexFilterControllerContext;
 import com.yangdb.fuse.unipop.controller.discrete.converter.DiscreteVertexFilterConverter;
+import com.yangdb.fuse.unipop.controller.discrete.converter.VertexSchemaLabels;
 import com.yangdb.fuse.model.GlobalConstants;
 import com.yangdb.fuse.unipop.controller.promise.appender.SizeSearchAppender;
 import com.yangdb.fuse.unipop.controller.search.SearchBuilder;
@@ -210,7 +211,7 @@ public class DiscreteVertexFilterController extends VertexControllerBase {
         context.getStepDescriptor().getDescription().ifPresent(v->
                 profiler.get().setAnnotation(v,searchRequest.toString()));
         //convert hits to elements
-        ElementConverter<SearchHit, Edge> converter = new DiscreteVertexFilterConverter(context,profiler);
+        ElementConverter<SearchHit, Edge> converter = new DiscreteVertexFilterConverter(context, profiler, VertexSchemaLabels.indicesOf(client));
 
         // Q61: a javaslang Iterator, not a Stream: Stream.flatMap keeps its source's head, so every element read
         // stayed in memory until the whole result was read (2,000,000 rows filled a 2 GB heap)

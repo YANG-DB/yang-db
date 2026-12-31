@@ -96,6 +96,7 @@ import org.opensearch.action.update.UpdateRequest;
 import org.opensearch.client.Request;
 import org.opensearch.client.RequestOptions;
 import org.opensearch.client.Response;
+import org.opensearch.client.ResponseException;
 import org.opensearch.client.ResponseListener;
 import org.opensearch.client.RestHighLevelClient;
 import org.opensearch.transport.client.support.AbstractClient;
@@ -125,6 +126,7 @@ import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -266,6 +268,8 @@ public class RestBridgeClient extends AbstractClient {
         h.put(GetIndexTemplatesAction.INSTANCE, RestBridgeClient::getTemplates);
         // admin: cluster
         h.put(ClusterStateAction.INSTANCE, RestBridgeClient::clusterState);
+        // the APIs of OpenSearch's plugins
+        h.put(RestCallAction.INSTANCE, RestBridgeClient::restCall);
         return h;
     }
 
@@ -496,6 +500,43 @@ public class RestBridgeClient extends AbstractClient {
                 l.onFailure(exception);
             }
         });
+    }
+
+    private static void restCall(RestBridgeClient c, ActionRequest r, ActionListener<Object> l) {
+        RestCallAction.Call call = (RestCallAction.Call) r;
+        Request request = new Request(call.method, call.endpoint);
+        request.setOptions(c.options);
+        if (call.json != null) {
+            request.setJsonEntity(call.json);
+        }
+        c.rest.getLowLevelClient().performRequestAsync(request, new ResponseListener() {
+            @Override
+            public void onSuccess(Response response) {
+                try {
+                    l.onResponse(answer(response));
+                } catch (Exception e) {
+                    l.onFailure(e);
+                }
+            }
+
+            @Override
+            public void onFailure(Exception exception) {
+                if (exception instanceof ResponseException) {
+                    onSuccess(((ResponseException) exception).getResponse());
+                } else {
+                    l.onFailure(exception);
+                }
+            }
+        });
+    }
+
+    private static RestCallAction.Answer answer(Response response) throws IOException {
+        if (response.getEntity() == null) {
+            return new RestCallAction.Answer(response.getStatusLine().getStatusCode(), "");
+        }
+        try (InputStream in = response.getEntity().getContent()) {
+            return new RestCallAction.Answer(response.getStatusLine().getStatusCode(), new String(in.readAllBytes(), StandardCharsets.UTF_8));
+        }
     }
 
     @SuppressWarnings("unchecked")

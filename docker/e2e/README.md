@@ -66,6 +66,11 @@ partial answer is an error; the cluster is red until the check ends). Run it onc
 python3 docker/e2e/missing_index.py
 ```
 
+## The engine builds materialized entities (F51.3)
+`materialized_entities.py` checks that the four calls are refused while `fuse.materialized.enabled` is unset, turns it on with
+`--enable-cmd`, and then builds, refreshes and drops entities on the real OpenSearch, a rebuild behind an alias included. The
+command is in the script's docstring.
+
 ## A restart keeps a posted index provider (Q86)
 `provider_restart.py` registers a small ontology and its index provider, restarts the engine and requires the same
 provider and the same rows:

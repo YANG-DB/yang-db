@@ -29,12 +29,14 @@ import com.yangdb.fuse.dispatcher.resource.PageResource;
 import com.yangdb.fuse.dispatcher.resource.QueryResource;
 import com.yangdb.fuse.dispatcher.resource.store.ResourceStore;
 import com.yangdb.fuse.dispatcher.urlSupplier.AppUrlSupplier;
+import com.yangdb.fuse.executor.materialized.MaterializedEntities;
 import com.yangdb.fuse.executor.ontology.schema.OntologySchemas;
 import com.yangdb.fuse.model.asgQuery.AsgEBase;
 import com.yangdb.fuse.model.asgQuery.AsgQuery;
 import com.yangdb.fuse.model.asgQuery.AsgQueryUtil;
 import com.yangdb.fuse.model.budget.BudgetScope;
 import com.yangdb.fuse.model.budget.TraversalBudget;
+import com.yangdb.fuse.model.profile.ProfileScope;
 import com.yangdb.fuse.model.query.EBase;
 import com.yangdb.fuse.model.query.Rel;
 import com.yangdb.fuse.model.query.entity.EEntityBase;
@@ -51,6 +53,7 @@ import org.opensearch.ExceptionsHelper;
 import org.opensearch.index.IndexNotFoundException;
 
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Created by lior.perry on 08/03/2017.
@@ -64,9 +67,27 @@ public class StandardPageDriver extends PageDriverBase {
         this.budgets = budgets;
         this.ontologies = ontologies;
     }
+
+    /** F51.3: when set, the profile of a call says how old the materialized entities of its ontology are */
+    @Inject(optional = true)
+    public void setMaterializedEntities(MaterializedEntities materialized) {
+        this.materialized = materialized;
+    }
     //endregion
 
     //region PageDriverBase Implementation
+    @Override
+    public Optional<Object> getData(String queryId, String cursorId, String pageId) {
+        ProfileScope profile = ProfileScope.current();
+        if (profile != null && materialized != null) {
+            ProfileScope.Phase outside = profile.enter(null); // not the query's own time
+            this.resourceStore.getQueryResource(queryId).ifPresent(query ->
+                    profile.setMaterialized(materialized.read(query.getAsgQuery().getOnt())));
+            profile.exit(outside);
+        }
+        return super.getData(queryId, cursorId, pageId);
+    }
+
     @Override
     protected PageResource<QueryResultBase> createResource(QueryResource queryResource, CursorResource cursorResource, String pageId, int pageSize) {
         PageResource<QueryResultBase> pageResource = new PageResource<>(pageId, pageSize);
@@ -146,5 +167,6 @@ public class StandardPageDriver extends PageDriverBase {
 
     private final TraversalBudgetSettings budgets;
     private final OntologySchemas ontologies;
+    private MaterializedEntities materialized;
     //endregion
 }

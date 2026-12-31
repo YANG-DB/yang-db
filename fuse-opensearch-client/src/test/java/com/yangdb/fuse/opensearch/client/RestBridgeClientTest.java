@@ -475,7 +475,7 @@ public class RestBridgeClientTest {
                 GetSettingsAction.INSTANCE, UpdateSettingsAction.INSTANCE, ForceMergeAction.INSTANCE,
                 PutMappingAction.INSTANCE, GetMappingsAction.INSTANCE,
                 PutIndexTemplateAction.INSTANCE, GetIndexTemplatesAction.INSTANCE, DeleteIndexTemplateAction.INSTANCE,
-                ClusterStateAction.INSTANCE)), RestBridgeClient.supportedActions());
+                ClusterStateAction.INSTANCE, RestCallAction.INSTANCE)), RestBridgeClient.supportedActions());
     }
 
     @Test

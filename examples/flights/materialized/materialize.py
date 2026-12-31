@@ -4,13 +4,14 @@
 Each entity file (Carrier.json, Shift.json, Route.json) holds what OpenSearch needs to keep one entity as an index:
 an ingest pipeline (it writes the entity's id), the index (its field types) and the transform (which fields make one
 entity, and what is computed for it). FlightSummaries.json and FlightSummaries-indexProvider.json map the resulting
-indices, next to the flights themselves, with the Event, Field and Derived kinds the engine already has. The engine
-does not run the transforms: this script, or you, do. Design: docs/revival/F51_3_MATERIALIZED_ENTITIES.md.
+indices, next to the flights themselves, with the Event, Field and Derived kinds the engine already has. This script
+runs the transforms; the engine can do it instead, from the "materialized" blocks of the index provider. Design: docs/revival/F51_3_MATERIALIZED_ENTITIES.md.
 
-Usage:  python3 materialize.py [--opensearch http://localhost:9200] [--fuse http://localhost:8888/fuse] [build|refresh|drop]
+Usage:  python3 materialize.py [--opensearch http://localhost:9200] [--fuse http://localhost:8888/fuse] [build|refresh|drop|register]
     build     create the pipelines, indices and transforms, wait for the first run, register the graph. Refuses an
               index that already exists: drop it first
     refresh   run the transforms again: entities are added and updated in place, but never deleted
+    register  only register the graph, for an engine that builds the entities itself
     drop      delete the transforms, indices and pipelines (the flights stay)
 The sample index must exist ("Add sample data", or load_flights.py --in-place). Python 3 standard library only.
 """
@@ -100,7 +101,7 @@ def register(fuse, source=SAMPLE_INDEX):
 
 def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("action", nargs="?", default="build", choices=["build", "refresh", "drop"])
+    p.add_argument("action", nargs="?", default="build", choices=["build", "refresh", "drop", "register"])
     p.add_argument("--fuse", default="http://localhost:8888/fuse", help="YANG-DB base URL")
     p.add_argument("--opensearch", default="http://localhost:9200", help="OpenSearch URL")
     a = p.parse_args(argv)
@@ -108,6 +109,8 @@ def main(argv=None):
         drop(a.opensearch)
     elif a.action == "refresh":
         refresh(a.opensearch)
+    elif a.action == "register":
+        register(a.fuse)
     else:
         build(a.opensearch)
         register(a.fuse)

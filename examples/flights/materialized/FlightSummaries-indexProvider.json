@@ -25,6 +25,31 @@
         "values": [
           "flight_carriers"
         ]
+      },
+      "materialized": {
+        "source": "opensearch_dashboards_sample_data_flights",
+        "key": [
+          {
+            "field": "Carrier",
+            "name": "carrier"
+          }
+        ],
+        "values": [
+          {
+            "name": "flights",
+            "function": "count"
+          },
+          {
+            "name": "delayMin",
+            "function": "sum",
+            "field": "FlightDelayMin"
+          },
+          {
+            "name": "avgPrice",
+            "function": "avg",
+            "field": "AvgTicketPrice"
+          }
+        ]
       }
     },
     {
@@ -36,6 +61,37 @@
         "values": [
           "flight_shifts"
         ]
+      },
+      "materialized": {
+        "source": "opensearch_dashboards_sample_data_flights",
+        "key": [
+          {
+            "field": "Carrier",
+            "name": "carrier"
+          },
+          {
+            "field": "timestamp",
+            "name": "start",
+            "interval": "6h"
+          }
+        ],
+        "idTemplate": "shift:{carrier}:{start}",
+        "values": [
+          {
+            "name": "flights",
+            "function": "count"
+          },
+          {
+            "name": "delayMin",
+            "function": "sum",
+            "field": "FlightDelayMin"
+          },
+          {
+            "name": "lastFlight",
+            "function": "max",
+            "field": "timestamp"
+          }
+        ]
       }
     },
     {
@@ -46,6 +102,31 @@
       "props": {
         "values": [
           "flight_routes"
+        ]
+      },
+      "materialized": {
+        "source": "opensearch_dashboards_sample_data_flights",
+        "key": [
+          {
+            "field": "OriginAirportID",
+            "name": "origin"
+          },
+          {
+            "field": "DestAirportID",
+            "name": "dest"
+          }
+        ],
+        "idTemplate": "route:{origin}:{dest}",
+        "values": [
+          {
+            "name": "flights",
+            "function": "count"
+          },
+          {
+            "name": "avgPrice",
+            "function": "avg",
+            "field": "AvgTicketPrice"
+          }
         ]
       }
     },

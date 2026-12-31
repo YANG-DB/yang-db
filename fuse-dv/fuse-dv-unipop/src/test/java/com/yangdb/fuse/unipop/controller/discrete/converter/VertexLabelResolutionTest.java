@@ -30,6 +30,7 @@ import org.unipop.query.StepDescriptor;
 import org.unipop.structure.UniGraph;
 
 import java.util.*;
+import java.util.function.Function;
 
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -48,6 +49,14 @@ public class VertexLabelResolutionTest {
                 new GraphElementConstraint.Impl(__.has("FlightNum", new ExistsP<>())),
                 Optional.empty(), Optional.of(new StaticIndexPartitions(FLIGHTS)), Collections.emptyList(),
                 Optional.of("FlightNum"));
+    }
+
+    private static final Function<String, Set<String>> NO_ALIAS = name -> Collections.emptySet();
+
+    /** an existing index mapped as an Event entity */
+    static GraphVertexSchema event(String type, String index) {
+        return new GraphVertexSchema.Impl(type, new GraphElementConstraint.Impl(__.has("key", new ExistsP<>())),
+                Optional.empty(), Optional.of(new StaticIndexPartitions(index)), Collections.emptyList(), Optional.of("key"));
     }
 
     /** the loader layout: a type field, one schema per index */
@@ -80,7 +89,7 @@ public class VertexLabelResolutionTest {
     public void testLabelFromTheTypeFieldInTheLoaderLayout() {
         GraphElementSchemaProvider schema = new GraphElementSchemaProvider.Impl(
                 Arrays.asList(loader("Dragon", "dragons"), loader("Horse", "horses")), Collections.emptyList());
-        VertexSchemaLabels labels = new VertexSchemaLabels(schema);
+        VertexSchemaLabels labels = new VertexSchemaLabels(schema, NO_ALIAS);
         Assert.assertEquals("Dragon", labels.schemaOf("Dragon", "anything").get().getLabel());
         Assert.assertEquals("Horse", labels.schemaOf("Horse", null).get().getLabel());
     }
@@ -89,20 +98,65 @@ public class VertexLabelResolutionTest {
     public void testLabelFromTheIndexWhenTheDocumentHasNoTypeField() {
         GraphElementSchemaProvider schema = new GraphElementSchemaProvider.Impl(
                 Arrays.asList(flight(), loader("Dragon", "dragons")), Collections.emptyList());
-        VertexSchemaLabels labels = new VertexSchemaLabels(schema);
+        VertexSchemaLabels labels = new VertexSchemaLabels(schema, NO_ALIAS);
         Assert.assertEquals("Flight", labels.schemaOf(null, FLIGHTS).get().getLabel());
         Assert.assertFalse(labels.schemaOf(null, "unknown").isPresent());
     }
 
     /** KNOWN_ISSUES Q129: a hit names its concrete index, the mapping an alias or a pattern */
     @Test
-    public void testAnIndexMappedByAnAliasIsResolvedOnlyWhenItsTypeWasSearched() {
+    public void testAnIndexMappedByAnAliasIsResolvedForAnUntypedSearch() {
         GraphElementSchemaProvider schema = new GraphElementSchemaProvider.Impl(
                 Arrays.asList(flight(), loader("Dragon", "dragons")), Collections.emptyList());
-        VertexSchemaLabels labels = new VertexSchemaLabels(schema);
+        List<String> asked = new ArrayList<>();
+        VertexSchemaLabels labels = new VertexSchemaLabels(schema, name -> {
+            asked.add(name);
+            return Collections.singleton(name + "-000002");
+        });
+        Set<String> both = new HashSet<>(Arrays.asList("Flight", "Dragon"));
+        Assert.assertEquals("Flight", labels.schemaOf(null, FLIGHTS + "-000002", both).get().getLabel());
+        Assert.assertEquals("Flight", labels.schemaOf(null, FLIGHTS + "-000002", Collections.emptySet()).get().getLabel());
+        Assert.assertEquals("one question per name, and none about the loader's", Collections.singletonList(FLIGHTS), asked);
+        Assert.assertFalse(labels.schemaOf(null, FLIGHTS + "-000001", both).isPresent());
+        Assert.assertEquals("not asked again for another index", Collections.singletonList(FLIGHTS), asked);
+    }
+
+    @Test
+    public void testAnIndexMappedByItsNameOrFoundByTypeAsksNothingOfTheCluster() {
+        GraphElementSchemaProvider schema = new GraphElementSchemaProvider.Impl(
+                Arrays.asList(flight(), loader("Dragon", "dragons")), Collections.emptyList());
+        VertexSchemaLabels labels = new VertexSchemaLabels(schema, name -> {
+            throw new AssertionError("asked for " + name);
+        });
+        Assert.assertEquals("Flight", labels.schemaOf(null, FLIGHTS).get().getLabel());
+        Assert.assertEquals("Dragon", labels.schemaOf("Dragon", "dragons-000002").get().getLabel());
         Assert.assertEquals("Flight", labels.schemaOf(null, FLIGHTS + "-000002", Collections.singleton("Flight")).get().getLabel());
-        Assert.assertFalse(labels.schemaOf(null, FLIGHTS + "-000002", new HashSet<>(Arrays.asList("Flight", "Dragon"))).isPresent());
-        Assert.assertFalse(labels.schemaOf(null, FLIGHTS + "-000002", Collections.emptySet()).isPresent());
+    }
+
+    @Test
+    public void testAnIndexMappedByAPatternIsResolvedForAnUntypedSearch() {
+        GraphElementSchemaProvider schema = new GraphElementSchemaProvider.Impl(
+                Arrays.asList(event("Span", "spans-*"), event("Log", "logs-*")), Collections.emptyList());
+        VertexSchemaLabels labels = new VertexSchemaLabels(schema, NO_ALIAS);
+        Assert.assertEquals("Span", labels.schemaOf(null, "spans-2026").get().getLabel());
+        Assert.assertEquals("Log", labels.schemaOf(null, "logs-2026").get().getLabel());
+        Assert.assertFalse(labels.schemaOf(null, "metrics-2026").isPresent());
+    }
+
+    @Test
+    public void testAnIndexTwoTypesNameIsNotGuessedThroughTheCluster() {
+        GraphElementSchemaProvider schema = new GraphElementSchemaProvider.Impl(
+                Arrays.asList(event("Span", "spans"), loader("Dragon", "spans")), Collections.emptyList());
+        VertexSchemaLabels labels = new VertexSchemaLabels(schema, Collections::singleton);
+        Assert.assertFalse(labels.schemaOf(null, "spans").isPresent());
+    }
+
+    @Test
+    public void testAnIndexTwoTypesCoverIsNotGuessed() {
+        GraphElementSchemaProvider schema = new GraphElementSchemaProvider.Impl(
+                Arrays.asList(event("Span", "spans-*"), event("Error", "errors")), Collections.emptyList());
+        VertexSchemaLabels labels = new VertexSchemaLabels(schema, name -> Collections.singleton("spans-2026"));
+        Assert.assertFalse(labels.schemaOf(null, "spans-2026").isPresent());
     }
 
     @Test
@@ -112,14 +166,14 @@ public class VertexLabelResolutionTest {
                 Optional.empty(), Optional.of(new StaticIndexPartitions(FLIGHTS)), Collections.emptyList());
         GraphElementSchemaProvider schema = new GraphElementSchemaProvider.Impl(
                 Arrays.asList(flight(), other), Collections.emptyList());
-        Assert.assertFalse(new VertexSchemaLabels(schema).schemaOf(null, FLIGHTS).isPresent());
+        Assert.assertFalse(new VertexSchemaLabels(schema, NO_ALIAS).schemaOf(null, FLIGHTS).isPresent());
     }
 
     @Test
     public void testConverterReadsTheIdFieldAndTheIndexLabel() {
         GraphElementSchemaProvider schema = new GraphElementSchemaProvider.Impl(
                 Collections.singletonList(flight()), Collections.emptyList());
-        DiscreteVertexConverter<Vertex> converter = new DiscreteVertexConverter<>(vertexSearch(schema, "Flight"), Profiler.Noop.instance);
+        DiscreteVertexConverter<Vertex> converter = new DiscreteVertexConverter<>(vertexSearch(schema, "Flight"), Profiler.Noop.instance, NO_ALIAS);
         Vertex vertex = converter.convert(hit("doc1", FLIGHTS, "{\"FlightNum\":\"F1\",\"Cancelled\":true}")).iterator().next();
         Assert.assertEquals("Flight", vertex.label());
         Assert.assertEquals("F1", vertex.id());
@@ -129,7 +183,7 @@ public class VertexLabelResolutionTest {
     public void testConverterReadsTheTypeField() {
         GraphElementSchemaProvider schema = new GraphElementSchemaProvider.Impl(
                 Arrays.asList(loader("Dragon", "dragons"), loader("Horse", "dragons")), Collections.emptyList());
-        DiscreteVertexConverter<Vertex> converter = new DiscreteVertexConverter<>(vertexSearch(schema), Profiler.Noop.instance);
+        DiscreteVertexConverter<Vertex> converter = new DiscreteVertexConverter<>(vertexSearch(schema), Profiler.Noop.instance, NO_ALIAS);
         Vertex vertex = converter.convert(hit("d1", "dragons", "{\"type\":\"Horse\",\"name\":\"h\"}")).iterator().next();
         Assert.assertEquals("Horse", vertex.label());
         Assert.assertEquals("d1", vertex.id());
@@ -267,7 +321,7 @@ public class VertexLabelResolutionTest {
     }
 
     static String label(GraphElementSchemaProvider schema, SearchHit hit, String... searched) {
-        return new DiscreteVertexConverter<Vertex>(vertexSearch(schema, searched), Profiler.Noop.instance)
+        return new DiscreteVertexConverter<Vertex>(vertexSearch(schema, searched), Profiler.Noop.instance, NO_ALIAS)
                 .convert(hit).iterator().next().label();
     }
 
@@ -282,7 +336,7 @@ public class VertexLabelResolutionTest {
         Assert.assertEquals("Flight", label(schema, hit));
         Assert.assertEquals("Flight", label(schema, hit, "Flight", "CancelledFlight"));
         Assert.assertEquals("CancelledFlight", label(schema, hit, "CancelledFlight", "Dragon"));
-        Assert.assertEquals("Flight", new VertexSchemaLabels(schema).schemaOf(null, FLIGHTS).get().getLabel());
+        Assert.assertEquals("Flight", new VertexSchemaLabels(schema, NO_ALIAS).schemaOf(null, FLIGHTS).get().getLabel());
     }
 
     @Test
@@ -293,7 +347,7 @@ public class VertexLabelResolutionTest {
         Assert.assertEquals("Dragon", label(schema, hit, "Dragon"));
         Assert.assertEquals("BlackDragon", label(schema, hit, "BlackDragon"));
         Assert.assertEquals("Dragon", label(schema, hit));
-        Assert.assertEquals("Dragon", new VertexSchemaLabels(schema).schemaOf("Dragon", "dragons").get().getLabel());
+        Assert.assertEquals("Dragon", new VertexSchemaLabels(schema, NO_ALIAS).schemaOf("Dragon", "dragons").get().getLabel());
     }
 
     /** a document of another type, found by a search for one label, keeps the type it stores */
@@ -301,7 +355,7 @@ public class VertexLabelResolutionTest {
     public void testADocumentOfAnotherTypeKeepsItsStoredType() {
         GraphElementSchemaProvider schema = new GraphElementSchemaProvider.Impl(
                 Arrays.asList(loader("Dragon", "shared"), loader("Horse", "shared"), blackDragon()), Collections.emptyList());
-        VertexSchemaLabels labels = new VertexSchemaLabels(schema);
+        VertexSchemaLabels labels = new VertexSchemaLabels(schema, NO_ALIAS);
         Set<String> dragon = Collections.singleton("Dragon");
         Assert.assertEquals("Horse", labels.schemaOf("Horse", "shared", dragon).get().getLabel());
         Assert.assertEquals("Horse", labels.schemaOf("Horse", "shared", Collections.singleton("BlackDragon")).get().getLabel());
@@ -314,7 +368,7 @@ public class VertexLabelResolutionTest {
     public void testAFilterEntityCheckedWithAnotherLabelIsStillTheFilterEntity() {
         GraphElementSchemaProvider schema = new GraphElementSchemaProvider.Impl(
                 Arrays.asList(loader("Dragon", "dragons"), loader("Horse", "horses"), blackDragon()), Collections.emptyList());
-        VertexSchemaLabels labels = new VertexSchemaLabels(schema);
+        VertexSchemaLabels labels = new VertexSchemaLabels(schema, NO_ALIAS);
         Set<String> searched = new HashSet<>(Arrays.asList("BlackDragon", "Horse"));
         Assert.assertEquals("BlackDragon", labels.schemaOf("Dragon", "dragons", searched).get().getLabel());
         Assert.assertEquals("Horse", labels.schemaOf("Horse", "horses", searched).get().getLabel());
@@ -330,7 +384,7 @@ public class VertexLabelResolutionTest {
         GraphElementSchemaProvider schema = new GraphElementSchemaProvider.Impl(
                 Arrays.asList(loader("Dragon", "dragons"), blackDragon(), redDragon), Collections.emptyList());
         try {
-            new VertexSchemaLabels(schema).schemaOf("Dragon", "dragons", new HashSet<>(Arrays.asList("BlackDragon", "RedDragon")));
+            new VertexSchemaLabels(schema, NO_ALIAS).schemaOf("Dragon", "dragons", new HashSet<>(Arrays.asList("BlackDragon", "RedDragon")));
             Assert.fail("a document was labelled with one of two Filter entities without knowing which it matched");
         } catch (IllegalArgumentException expected) {
             Assert.assertTrue(expected.getMessage(), expected.getMessage().contains("query each of them separately"));
@@ -347,7 +401,7 @@ public class VertexLabelResolutionTest {
                 Collections.singletonList(reached), Optional.of(Constraint.by(__.has(T.label, "CancelledFlight"))),
                 Collections.emptyList(), schema, 100);
         List<Edge> edges = new ArrayList<>();
-        new DiscreteVertexFilterConverter(context, Profiler.Noop.instance)
+        new DiscreteVertexFilterConverter(context, Profiler.Noop.instance, NO_ALIAS)
                 .convert(hit("doc1", FLIGHTS, "{\"FlightNum\":\"F1\",\"Cancelled\":true}")).forEach(edges::add);
         Assert.assertEquals(1, edges.size());
         // leaves the traverser's vertex (keyed by type and id), arrives at the Filter entity's
@@ -367,7 +421,7 @@ public class VertexLabelResolutionTest {
                 Collections.singletonList(reached), Optional.of(Constraint.by(__.has(T.label, "Flight"))),
                 Collections.emptyList(), schema, 100);
         List<Edge> edges = new ArrayList<>();
-        new DiscreteVertexFilterConverter(context, Profiler.Noop.instance)
+        new DiscreteVertexFilterConverter(context, Profiler.Noop.instance, NO_ALIAS)
                 .convert(hit("doc1", FLIGHTS, "{\"FlightNum\":\"F1\"}")).forEach(edges::add);
         Assert.assertEquals("Flight", edges.get(0).outVertex().label());
         Assert.assertEquals("Flight", edges.get(0).inVertex().label());

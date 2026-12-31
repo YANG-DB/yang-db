@@ -29,6 +29,24 @@ from .basic_cursor_request import BasicCursorRequest
 from .basic_cursor_request_cursor_type import BasicCursorRequestCursorType
 from .boolean_response import BooleanResponse
 from .budget_breach import BudgetBreach
+from .build_materialized_entity_response_400_type_1 import BuildMaterializedEntityResponse400Type1
+from .build_materialized_entity_response_400_type_1_data_type_1 import BuildMaterializedEntityResponse400Type1DataType1
+from .build_materialized_entity_response_400_type_1_error import BuildMaterializedEntityResponse400Type1Error
+from .build_materialized_entity_response_401_type_1 import BuildMaterializedEntityResponse401Type1
+from .build_materialized_entity_response_401_type_1_data_type_1 import BuildMaterializedEntityResponse401Type1DataType1
+from .build_materialized_entity_response_401_type_1_error import BuildMaterializedEntityResponse401Type1Error
+from .build_materialized_entity_response_403_type_1 import BuildMaterializedEntityResponse403Type1
+from .build_materialized_entity_response_403_type_1_data_type_1 import BuildMaterializedEntityResponse403Type1DataType1
+from .build_materialized_entity_response_403_type_1_error import BuildMaterializedEntityResponse403Type1Error
+from .build_materialized_entity_response_404_type_1 import BuildMaterializedEntityResponse404Type1
+from .build_materialized_entity_response_404_type_1_data_type_1 import BuildMaterializedEntityResponse404Type1DataType1
+from .build_materialized_entity_response_404_type_1_error import BuildMaterializedEntityResponse404Type1Error
+from .build_materialized_entity_response_409_type_1 import BuildMaterializedEntityResponse409Type1
+from .build_materialized_entity_response_409_type_1_data_type_1 import BuildMaterializedEntityResponse409Type1DataType1
+from .build_materialized_entity_response_409_type_1_error import BuildMaterializedEntityResponse409Type1Error
+from .build_materialized_entity_response_500_type_1 import BuildMaterializedEntityResponse500Type1
+from .build_materialized_entity_response_500_type_1_data_type_1 import BuildMaterializedEntityResponse500Type1DataType1
+from .build_materialized_entity_response_500_type_1_error import BuildMaterializedEntityResponse500Type1Error
 from .call_stored_query_response_401_type_1 import CallStoredQueryResponse401Type1
 from .call_stored_query_response_401_type_1_data_type_1 import CallStoredQueryResponse401Type1DataType1
 from .call_stored_query_response_401_type_1_error import CallStoredQueryResponse401Type1Error
@@ -264,6 +282,21 @@ from .delete_query_response_404_type_1_error import DeleteQueryResponse404Type1E
 from .delete_query_response_500_type_1 import DeleteQueryResponse500Type1
 from .delete_query_response_500_type_1_data_type_1 import DeleteQueryResponse500Type1DataType1
 from .delete_query_response_500_type_1_error import DeleteQueryResponse500Type1Error
+from .drop_materialized_entity_response_401_type_1 import DropMaterializedEntityResponse401Type1
+from .drop_materialized_entity_response_401_type_1_data_type_1 import DropMaterializedEntityResponse401Type1DataType1
+from .drop_materialized_entity_response_401_type_1_error import DropMaterializedEntityResponse401Type1Error
+from .drop_materialized_entity_response_403_type_1 import DropMaterializedEntityResponse403Type1
+from .drop_materialized_entity_response_403_type_1_data_type_1 import DropMaterializedEntityResponse403Type1DataType1
+from .drop_materialized_entity_response_403_type_1_error import DropMaterializedEntityResponse403Type1Error
+from .drop_materialized_entity_response_404_type_1 import DropMaterializedEntityResponse404Type1
+from .drop_materialized_entity_response_404_type_1_data_type_1 import DropMaterializedEntityResponse404Type1DataType1
+from .drop_materialized_entity_response_404_type_1_error import DropMaterializedEntityResponse404Type1Error
+from .drop_materialized_entity_response_409_type_1 import DropMaterializedEntityResponse409Type1
+from .drop_materialized_entity_response_409_type_1_data_type_1 import DropMaterializedEntityResponse409Type1DataType1
+from .drop_materialized_entity_response_409_type_1_error import DropMaterializedEntityResponse409Type1Error
+from .drop_materialized_entity_response_500_type_1 import DropMaterializedEntityResponse500Type1
+from .drop_materialized_entity_response_500_type_1_data_type_1 import DropMaterializedEntityResponse500Type1DataType1
+from .drop_materialized_entity_response_500_type_1_error import DropMaterializedEntityResponse500Type1Error
 from .error import Error
 from .error_budget import ErrorBudget
 from .execute_stored_query_request import ExecuteStoredQueryRequest
@@ -433,6 +466,21 @@ from .get_load_ontology_id_mapping_response_404_type_1_error import GetLoadOntol
 from .get_load_ontology_id_mapping_response_500_type_1 import GetLoadOntologyIdMappingResponse500Type1
 from .get_load_ontology_id_mapping_response_500_type_1_data_type_1 import GetLoadOntologyIdMappingResponse500Type1DataType1
 from .get_load_ontology_id_mapping_response_500_type_1_error import GetLoadOntologyIdMappingResponse500Type1Error
+from .get_materialized_entity_response_401_type_1 import GetMaterializedEntityResponse401Type1
+from .get_materialized_entity_response_401_type_1_data_type_1 import GetMaterializedEntityResponse401Type1DataType1
+from .get_materialized_entity_response_401_type_1_error import GetMaterializedEntityResponse401Type1Error
+from .get_materialized_entity_response_403_type_1 import GetMaterializedEntityResponse403Type1
+from .get_materialized_entity_response_403_type_1_data_type_1 import GetMaterializedEntityResponse403Type1DataType1
+from .get_materialized_entity_response_403_type_1_error import GetMaterializedEntityResponse403Type1Error
+from .get_materialized_entity_response_404_type_1 import GetMaterializedEntityResponse404Type1
+from .get_materialized_entity_response_404_type_1_data_type_1 import GetMaterializedEntityResponse404Type1DataType1
+from .get_materialized_entity_response_404_type_1_error import GetMaterializedEntityResponse404Type1Error
+from .get_materialized_entity_response_409_type_1 import GetMaterializedEntityResponse409Type1
+from .get_materialized_entity_response_409_type_1_data_type_1 import GetMaterializedEntityResponse409Type1DataType1
+from .get_materialized_entity_response_409_type_1_error import GetMaterializedEntityResponse409Type1Error
+from .get_materialized_entity_response_500_type_1 import GetMaterializedEntityResponse500Type1
+from .get_materialized_entity_response_500_type_1_data_type_1 import GetMaterializedEntityResponse500Type1DataType1
+from .get_materialized_entity_response_500_type_1_error import GetMaterializedEntityResponse500Type1Error
 from .get_neighbors_response_401_type_1 import GetNeighborsResponse401Type1
 from .get_neighbors_response_401_type_1_data_type_1 import GetNeighborsResponse401Type1DataType1
 from .get_neighbors_response_401_type_1_error import GetNeighborsResponse401Type1Error
@@ -665,6 +713,9 @@ from .list_schemas_response_500_type_1_error import ListSchemasResponse500Type1E
 from .logical_edge import LogicalEdge
 from .logical_graph import LogicalGraph
 from .logical_node import LogicalNode
+from .materialized_status import MaterializedStatus
+from .materialized_status_response import MaterializedStatusResponse
+from .materialized_status_status import MaterializedStatusStatus
 from .metadata import Metadata
 from .neighbourhood_cursor_request import NeighbourhoodCursorRequest
 from .neighbourhood_cursor_request_aggregate import NeighbourhoodCursorRequestAggregate
@@ -832,6 +883,24 @@ from .query_resource_info_type_type_1 import QueryResourceInfoTypeType1
 from .query_resource_info_type_type_2_type_1 import QueryResourceInfoTypeType2Type1
 from .query_resource_info_type_type_3_type_1 import QueryResourceInfoTypeType3Type1
 from .query_validation import QueryValidation
+from .refresh_materialized_entity_response_400_type_1 import RefreshMaterializedEntityResponse400Type1
+from .refresh_materialized_entity_response_400_type_1_data_type_1 import RefreshMaterializedEntityResponse400Type1DataType1
+from .refresh_materialized_entity_response_400_type_1_error import RefreshMaterializedEntityResponse400Type1Error
+from .refresh_materialized_entity_response_401_type_1 import RefreshMaterializedEntityResponse401Type1
+from .refresh_materialized_entity_response_401_type_1_data_type_1 import RefreshMaterializedEntityResponse401Type1DataType1
+from .refresh_materialized_entity_response_401_type_1_error import RefreshMaterializedEntityResponse401Type1Error
+from .refresh_materialized_entity_response_403_type_1 import RefreshMaterializedEntityResponse403Type1
+from .refresh_materialized_entity_response_403_type_1_data_type_1 import RefreshMaterializedEntityResponse403Type1DataType1
+from .refresh_materialized_entity_response_403_type_1_error import RefreshMaterializedEntityResponse403Type1Error
+from .refresh_materialized_entity_response_404_type_1 import RefreshMaterializedEntityResponse404Type1
+from .refresh_materialized_entity_response_404_type_1_data_type_1 import RefreshMaterializedEntityResponse404Type1DataType1
+from .refresh_materialized_entity_response_404_type_1_error import RefreshMaterializedEntityResponse404Type1Error
+from .refresh_materialized_entity_response_409_type_1 import RefreshMaterializedEntityResponse409Type1
+from .refresh_materialized_entity_response_409_type_1_data_type_1 import RefreshMaterializedEntityResponse409Type1DataType1
+from .refresh_materialized_entity_response_409_type_1_error import RefreshMaterializedEntityResponse409Type1Error
+from .refresh_materialized_entity_response_500_type_1 import RefreshMaterializedEntityResponse500Type1
+from .refresh_materialized_entity_response_500_type_1_data_type_1 import RefreshMaterializedEntityResponse500Type1DataType1
+from .refresh_materialized_entity_response_500_type_1_error import RefreshMaterializedEntityResponse500Type1Error
 from .revoke_api_key_response_401_type_1 import RevokeApiKeyResponse401Type1
 from .revoke_api_key_response_401_type_1_data_type_1 import RevokeApiKeyResponse401Type1DataType1
 from .revoke_api_key_response_401_type_1_error import RevokeApiKeyResponse401Type1Error
@@ -1119,6 +1188,24 @@ __all__ = (
     "BasicCursorRequestCursorType",
     "BooleanResponse",
     "BudgetBreach",
+    "BuildMaterializedEntityResponse400Type1",
+    "BuildMaterializedEntityResponse400Type1DataType1",
+    "BuildMaterializedEntityResponse400Type1Error",
+    "BuildMaterializedEntityResponse401Type1",
+    "BuildMaterializedEntityResponse401Type1DataType1",
+    "BuildMaterializedEntityResponse401Type1Error",
+    "BuildMaterializedEntityResponse403Type1",
+    "BuildMaterializedEntityResponse403Type1DataType1",
+    "BuildMaterializedEntityResponse403Type1Error",
+    "BuildMaterializedEntityResponse404Type1",
+    "BuildMaterializedEntityResponse404Type1DataType1",
+    "BuildMaterializedEntityResponse404Type1Error",
+    "BuildMaterializedEntityResponse409Type1",
+    "BuildMaterializedEntityResponse409Type1DataType1",
+    "BuildMaterializedEntityResponse409Type1Error",
+    "BuildMaterializedEntityResponse500Type1",
+    "BuildMaterializedEntityResponse500Type1DataType1",
+    "BuildMaterializedEntityResponse500Type1Error",
     "CallStoredQueryResponse401Type1",
     "CallStoredQueryResponse401Type1DataType1",
     "CallStoredQueryResponse401Type1Error",
@@ -1354,6 +1441,21 @@ __all__ = (
     "DeleteQueryResponse500Type1",
     "DeleteQueryResponse500Type1DataType1",
     "DeleteQueryResponse500Type1Error",
+    "DropMaterializedEntityResponse401Type1",
+    "DropMaterializedEntityResponse401Type1DataType1",
+    "DropMaterializedEntityResponse401Type1Error",
+    "DropMaterializedEntityResponse403Type1",
+    "DropMaterializedEntityResponse403Type1DataType1",
+    "DropMaterializedEntityResponse403Type1Error",
+    "DropMaterializedEntityResponse404Type1",
+    "DropMaterializedEntityResponse404Type1DataType1",
+    "DropMaterializedEntityResponse404Type1Error",
+    "DropMaterializedEntityResponse409Type1",
+    "DropMaterializedEntityResponse409Type1DataType1",
+    "DropMaterializedEntityResponse409Type1Error",
+    "DropMaterializedEntityResponse500Type1",
+    "DropMaterializedEntityResponse500Type1DataType1",
+    "DropMaterializedEntityResponse500Type1Error",
     "Error",
     "ErrorBudget",
     "ExecuteStoredQueryRequest",
@@ -1523,6 +1625,21 @@ __all__ = (
     "GetLoadOntologyIdMappingResponse500Type1",
     "GetLoadOntologyIdMappingResponse500Type1DataType1",
     "GetLoadOntologyIdMappingResponse500Type1Error",
+    "GetMaterializedEntityResponse401Type1",
+    "GetMaterializedEntityResponse401Type1DataType1",
+    "GetMaterializedEntityResponse401Type1Error",
+    "GetMaterializedEntityResponse403Type1",
+    "GetMaterializedEntityResponse403Type1DataType1",
+    "GetMaterializedEntityResponse403Type1Error",
+    "GetMaterializedEntityResponse404Type1",
+    "GetMaterializedEntityResponse404Type1DataType1",
+    "GetMaterializedEntityResponse404Type1Error",
+    "GetMaterializedEntityResponse409Type1",
+    "GetMaterializedEntityResponse409Type1DataType1",
+    "GetMaterializedEntityResponse409Type1Error",
+    "GetMaterializedEntityResponse500Type1",
+    "GetMaterializedEntityResponse500Type1DataType1",
+    "GetMaterializedEntityResponse500Type1Error",
     "GetNeighborsResponse401Type1",
     "GetNeighborsResponse401Type1DataType1",
     "GetNeighborsResponse401Type1Error",
@@ -1755,6 +1872,9 @@ __all__ = (
     "LogicalEdge",
     "LogicalGraph",
     "LogicalNode",
+    "MaterializedStatus",
+    "MaterializedStatusResponse",
+    "MaterializedStatusStatus",
     "Metadata",
     "NeighbourhoodCursorRequest",
     "NeighbourhoodCursorRequestAggregate",
@@ -1922,6 +2042,24 @@ __all__ = (
     "QueryResourceInfoTypeType2Type1",
     "QueryResourceInfoTypeType3Type1",
     "QueryValidation",
+    "RefreshMaterializedEntityResponse400Type1",
+    "RefreshMaterializedEntityResponse400Type1DataType1",
+    "RefreshMaterializedEntityResponse400Type1Error",
+    "RefreshMaterializedEntityResponse401Type1",
+    "RefreshMaterializedEntityResponse401Type1DataType1",
+    "RefreshMaterializedEntityResponse401Type1Error",
+    "RefreshMaterializedEntityResponse403Type1",
+    "RefreshMaterializedEntityResponse403Type1DataType1",
+    "RefreshMaterializedEntityResponse403Type1Error",
+    "RefreshMaterializedEntityResponse404Type1",
+    "RefreshMaterializedEntityResponse404Type1DataType1",
+    "RefreshMaterializedEntityResponse404Type1Error",
+    "RefreshMaterializedEntityResponse409Type1",
+    "RefreshMaterializedEntityResponse409Type1DataType1",
+    "RefreshMaterializedEntityResponse409Type1Error",
+    "RefreshMaterializedEntityResponse500Type1",
+    "RefreshMaterializedEntityResponse500Type1DataType1",
+    "RefreshMaterializedEntityResponse500Type1Error",
     "RevokeApiKeyResponse401Type1",
     "RevokeApiKeyResponse401Type1DataType1",
     "RevokeApiKeyResponse401Type1Error",

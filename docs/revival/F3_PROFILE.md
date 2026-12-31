@@ -274,3 +274,7 @@ check prints it per query rather than asserting it, until F3.2.
 2. Step attribution in the controllers; the planner phase; joining the estimates.
 3. The route parameter and the response field; the schema file.
 4. The tests above; the e2e checks; a docs section ("Profiling a query") in the Cypher tutorial and `docs/info/api.md`.
+
+**Added by F51.3 (2026-12-31).** `materialized[]`: the last run of each materialized entity of the query's ontology, read from
+OpenSearch when the page's rows are read, outside the timed phases. Absent when the feature is off or the ontology has none. A failed look-up gives
+the status `unknown` and never fails the query. The published schema has it; the copy in section 5 is the original design.

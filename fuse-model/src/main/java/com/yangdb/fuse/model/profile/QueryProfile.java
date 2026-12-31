@@ -35,6 +35,7 @@ import com.yangdb.fuse.model.execution.plan.relation.RelationOp;
 import com.yangdb.fuse.model.query.EBase;
 import com.yangdb.fuse.model.query.Rel;
 import com.yangdb.fuse.model.query.entity.ETyped;
+import com.yangdb.fuse.model.schema.MaterializedStatus;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -55,7 +56,7 @@ import java.util.TreeMap;
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 @JsonPropertyOrder({"version", "call", "queryId", "cursorId", "pageId", "translateMs", "rewriteMs", "planMs",
-        "executeMs", "rowsMs", "planner", "steps", "unattributed", "totals"})
+        "executeMs", "rowsMs", "planner", "steps", "unattributed", "totals", "materialized"})
 public class QueryProfile {
     public static final int VERSION = 1;
 
@@ -97,6 +98,7 @@ public class QueryProfile {
         totals.add(unattributed);
         totals.ms = round(totals.nanos / 1e6);
         profile.totals = totals;
+        profile.materialized = scope.getMaterialized() == null || scope.getMaterialized().isEmpty() ? null : scope.getMaterialized();
         return profile;
     }
 
@@ -236,6 +238,11 @@ public class QueryProfile {
 
     public Totals getTotals() {
         return totals;
+    }
+
+    /** F51.3: the last run of each materialized entity of the ontology; absent when there is none, or the feature is off */
+    public List<MaterializedStatus> getMaterialized() {
+        return materialized;
     }
     //endregion
 
@@ -427,5 +434,6 @@ public class QueryProfile {
     private List<Step> steps;
     private Part unattributed;
     private Totals totals;
+    private List<MaterializedStatus> materialized;
     //endregion
 }
