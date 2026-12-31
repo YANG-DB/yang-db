@@ -151,6 +151,7 @@ footer nav{display:flex;gap:16px}
       <table>
         <thead><tr><th>Release</th><th>OpenSearch</th><th>Java (JVM)</th><th>Connects over</th><th>Docker image</th><th>Branch</th><th>Released</th></tr></thead>
         <tbody>
+          <tr><th>0.22.2 <span class="plan">prepared</span></th><td>3.10.1 (Lucene 10.6)</td><td>21 (compiled for 21)</td><td>REST</td><td>not published yet</td><td><code>release/0.22.x</code></td><td>prepared, not released</td></tr>
           <tr><th><a href="https://github.com/YANG-DB/yang-db/releases/tag/v0.22.1">0.22.1</a> <span class="tag l">latest</span></th><td>3.10.1 (Lucene 10.6)</td><td>21 (compiled for 21)</td><td>REST</td><td><code>0.22.1</code>, <code>latest</code> &middot; amd64, arm64 &middot; Temurin 21</td><td><code>release/0.22.1</code></td><td>2026-12-29</td></tr>
           <tr><th><a href="https://github.com/YANG-DB/yang-db/releases/tag/v0.22.0">0.22.0</a></th><td>3.10.1 (Lucene 10.6)</td><td>21 (compiled for 21)</td><td>REST</td><td><code>0.22.0</code> &middot; amd64, arm64 &middot; Temurin 21</td><td><code>main</code></td><td>2026-12-29</td></tr>
           <tr><th><a href="https://github.com/YANG-DB/yang-db/releases/tag/v0.21.0">0.21.0</a></th><td>3.10.1 (Lucene 10.6)</td><td>21 (compiled for 21)</td><td>REST</td><td><code>0.21.0</code> &middot; amd64, arm64 &middot; Temurin 21</td><td><code>release/0.20.x</code></td><td>2026-12-28</td></tr>
@@ -293,6 +294,12 @@ footer nav{display:flex;gap:16px}
         reloaded or reindexed. <code>fuse_system</code> gets mapping version 2 (saved queries and cursors), and a graph load now
         changes <code>refresh_interval</code> and replicas while it runs, so a locked-down role needs the updated
         <code>fgac-role.json</code>. <a href="https://github.com/YANG-DB/yang-db/blob/main/docs/releases/v0.15.0.md">Notes</a></p></div>
+      <div><h3>0.22.1 &rarr; 0.22.2</h3><p>Prepared, not released yet. Same OpenSearch and Java: replace the image or distribution and restart. Five fixes: queries sent
+        at the same time could fail or get another query's conditions (Q82); dates with a zone were stored too early if the engine
+        started in daylight saving time outside UTC (Q108: load those files again); two types that share an id were mixed up in saved
+        projections (Q109: run them again); a CSV relationship row now fails when its entity can't be read (Q112); range, prefix
+        and text filters on <code>id</code> work, or answer a 400 that says why not (Q90).
+        <a href="https://github.com/YANG-DB/yang-db/blob/release/0.22.x/docs/releases/v0.22.2.md">Notes</a>, on the release branch once its PR is merged.</p></div>
       <div><h3>0.22.0 &rarr; 0.22.1</h3><p>Same OpenSearch and Java: replace the image or distribution and restart. Nothing is reloaded or reindexed
         by the upgrade. A patch for one bug (Q107): loads that run at the same time and hold <code>date</code> properties could
         store wrong dates and still report success. If you loaded dates in parallel on 0.22.0 or older, reload them from the source
