@@ -1475,12 +1475,12 @@ def cypher_count_page_check(fuse):
     return failed
 
 
-def flights_compare_check(fuse):
+def flights_compare_check(fuse, in_place_ontology="FlightEvents"):
     """ROADMAP F21.5: the same queries on the flights reshaped into YANG-DB's layout (Flights, flights_check) and on
     the sample index as it is (FlightEvents, event_index_check), loaded from the same 200 flights, return the same
     rows. The two ontologies share their names; only Route (computed by the reshaping loader) is missing in place.
     Returns the number of failed checks."""
-    print("\nIn place against reshaped: the same Cypher on FlightEvents and on Flights (F21.5)")
+    print(f"\nIn place against reshaped: the same Cypher on {in_place_ontology} and on Flights (F21.5)")
     docs = [json.loads(line) for line in open(FLIGHTS_FIXTURE) if line.strip()]
     carrier = sorted({d["Carrier"] for d in docs})[0]
     hub = sorted({d["OriginAirportID"] for d in docs}, key=lambda a: (-sum(d["OriginAirportID"] == a for d in docs), a))[0]
@@ -1501,7 +1501,7 @@ def flights_compare_check(fuse):
     ]
     failed = 0
     for query in queries:
-        reshaped, in_place = run(fuse, query, ontology="Flights"), run(fuse, query, ontology="FlightEvents")
+        reshaped, in_place = run(fuse, query, ontology="Flights"), run(fuse, query, ontology=in_place_ontology)
         a, b = _rows(reshaped), _rows(in_place)
         ok = not reshaped.get("error") and not in_place.get("error") and a is not None and a == b and sum(a.values()) > 0
         failed += not ok
@@ -1510,6 +1510,76 @@ def flights_compare_check(fuse):
         if not ok and a is not None and b is not None:
             print(f"        only reshaped: {list((a - b).items())[:2]}\n        only in place: {list((b - a).items())[:2]}")
     return failed
+
+
+R2RML_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "extensions", "mapping", "src", "test",
+                         "resources", "r2rml")
+
+
+def r2rml_check(fuse):
+    """ROADMAP F48: the flight sample described by an RML mapping is imported and registered, and answers like the
+    hand-written mapping of the same index (flights_compare_check). A mapping outside the supported subset is refused.
+    Runs after event_index_check, which creates the sample index. Returns the number of failed checks."""
+    print("\nR2RML / RML import: the flight sample from a standard mapping (F48)")
+
+    def check(title, ok, detail=""):
+        print(f"  {'PASS' if ok else 'FAIL':5} {title}{'' if ok else ': ' + detail}")
+        return not ok
+
+    failed = 0
+    try:
+        with open(os.path.join(R2RML_DIR, "w3c-D014d.ttl"), encoding="utf-8") as f:
+            refused = {"ontology": "Refused", "mapping": f.read()}
+        try:
+            http("POST", f"{fuse}/mapping/r2rml", refused)
+            failed += check("a mapping with rr:sqlQuery is refused", False, "imported")
+        except urllib.error.HTTPError as e:
+            body = e.read().decode(errors="replace")
+            failed += check("a mapping with rr:sqlQuery is refused (400, named)", e.code == 400 and "rr:sqlQuery" in body,
+                            f"HTTP {e.code}: {body[:300]}")
+        with open(os.path.join(R2RML_DIR, "flights.ttl"), encoding="utf-8") as f:
+            s = http("POST", f"{fuse}/mapping/r2rml", {"ontology": "RmlFlights", "mapping": f.read()})["data"]
+        kinds = {e["type"]: e["mapping"] for e in s["indexProvider"]["entities"]}
+        failed += check("POST /fuse/mapping/r2rml: Flight is Event, Airport and Carrier are Derived",
+                        kinds == {"Flight": "Event", "Airport": "Derived", "Carrier": "Derived"}, str(kinds))
+        types = {p["pType"]: p["type"] for p in s["ontology"]["properties"]}
+        failed += check("types without rr:datatype are the index's", (types.get("price"), types.get("timestamp")) == ("float", "date"),
+                        str(types))
+        reg = http("POST", f"{fuse}/mapping/register", {"ontology": s["ontology"], "indexProvider": s["indexProvider"]})["data"]
+        failed += check("the import registers", reg["registered"] and reg["initialized"], str(reg)[:300])
+    except urllib.error.HTTPError as e:
+        return failed + check("import and register", False, f"HTTP {e.code}: {e.read().decode(errors='replace')[:300]}")
+    except Exception as e:  # noqa: BLE001
+        return failed + check("import and register", False, f"{type(e).__name__}: {str(e)[:300]}")
+    return failed + flights_compare_check(fuse, "RmlFlights")
+
+
+def rdf_export_check(fuse):
+    """ROADMAP F48: a page of a graph as N-Triples has one rdf:type per entity and one triple per relationship of the
+    JSON page. Returns the number of failed checks."""
+    print("\nRDF export: a page of a graph as N-Triples (F48)")
+    query = "MATCH (p:Person)-[o:Own]->(d:Dragon) RETURN *"
+    r = run(fuse, query, cursor="graph")
+    try:
+        cursor = r["raw"]["data"]["cursorResourceInfos"][0]
+        page = cursor["pageResourceInfos"][0]
+        url = (f"{fuse}/query/{r['raw']['data']['resourceId']}/cursor/{cursor['resourceId']}/page/{page['resourceId']}"
+               "/format/NTRIPLES/data")
+        with urllib.request.urlopen(url, timeout=120) as resp:
+            media, lines = resp.headers.get_content_type(), resp.read().decode("ascii").splitlines()
+        triples = [re.match(r"^(<[^>]*>) (<[^>]*>) (.*) \.$", line) for line in lines]
+        typed = {m.group(1) for m in triples if m and m.group(2) == "<http://www.w3.org/1999/02/22-rdf-syntax-ns#type>"
+                 and m.group(3).startswith("<http://yangdb.org/")}
+        own = [m for m in triples if m and m.group(2) == "<http://yangdb.org/Own>"]
+        graph = page["data"]["assignments"][0]
+        ents, rels = len({(e["eType"], e["id"]) for e in graph["entities"]}), len(graph["relationships"])
+        ok = media == "application/n-triples" and all(triples) and len(typed) == ents > 0 and len(own) == rels > 0 \
+            and all(m.group(1) in typed and m.group(3) in typed for m in own)
+        got = f"{media}, {len(typed)} entities, {len(own)} Own triples, {sum(not m for m in triples)} unreadable lines; expected {ents} and {rels}"
+    except Exception as e:  # noqa: BLE001
+        ok, got = False, f"{type(e).__name__}: {str(e)[:300]}; {r.get('error')}"
+    print(f"  {'PASS' if ok else 'FAIL':5} {query}: {got}")
+    return int(not ok)
 
 
 def _ids_of(r, etype):
@@ -4062,6 +4132,8 @@ def main(argv=None):
     failed += flights_check(a.fuse, a.opensearch)
     failed += event_index_check(a.fuse, a.opensearch)
     failed += flights_compare_check(a.fuse)
+    failed += r2rml_check(a.fuse)
+    failed += rdf_export_check(a.fuse)
     failed += filter_entity_check(a.fuse, a.opensearch)
     failed += materialized_entities_check(a.fuse, a.opensearch)
     failed += subtypes_check(a.fuse, a.opensearch)

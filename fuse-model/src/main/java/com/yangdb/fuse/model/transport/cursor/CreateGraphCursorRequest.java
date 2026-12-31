@@ -81,7 +81,7 @@ public class CreateGraphCursorRequest extends CreateCursorRequest {
     private GraphFormat format = GraphFormat.JSON;
 
     public enum GraphFormat {
-        JSON,XML
+        JSON,XML,NTRIPLES
     }
     //endregion
 }

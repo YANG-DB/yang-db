@@ -23,6 +23,7 @@ package com.yangdb.fuse.client.export;
 
 
 import com.yangdb.fuse.client.export.graphml.GraphMLWriter;
+import com.yangdb.fuse.client.export.rdf.NTriplesWriter;
 import com.yangdb.fuse.model.transport.cursor.LogicalGraphCursorRequest;
 
 import java.util.HashMap;
@@ -40,7 +41,7 @@ public class GraphWriterStrategy {
         this.writerMap = new HashMap<>();
         this.writerMap.put(LogicalGraphCursorRequest.GraphFormat.XML,
                 new GraphMLWriter(true, emptyMap(), emptyMap(), GRAPHML_XMLNS, LABEL, LABEL));
-
+        this.writerMap.put(LogicalGraphCursorRequest.GraphFormat.NTRIPLES, new NTriplesWriter());
     }
 
     public Optional<GraphWriter> writer(LogicalGraphCursorRequest.GraphFormat format) {

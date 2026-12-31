@@ -50,6 +50,10 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.util.Iterator;
 
+/**
+ * Writes a graph in one format. A writer of a format that only has whole graphs implements
+ * {@link #writeGraph(OutputStream, Assignment)} alone; the other methods then throw UnsupportedOperationException.
+ */
 public interface GraphWriter {
     /**
      * Write the entire graph to a stream.
@@ -66,7 +70,9 @@ public interface GraphWriter {
      * @param v            the vertex to write.
      * @param direction    the direction of edges to write or null if no edges are to be written.
      */
-    void writeVertex(final OutputStream outputStream, final Entity v, final Rel.Direction direction) throws IOException;
+    default void writeVertex(final OutputStream outputStream, final Entity v, final Rel.Direction direction) throws IOException {
+        throw wholeGraphOnly();
+    }
 
     /**
      * Write a vertex to a stream without writing its edges.
@@ -74,7 +80,9 @@ public interface GraphWriter {
      * @param outputStream the stream to write to.
      * @param v            the vertex to write.
      */
-    void writeVertex(final OutputStream outputStream, final Entity v) throws IOException;
+    default void writeVertex(final OutputStream outputStream, final Entity v) throws IOException {
+        throw wholeGraphOnly();
+    }
 
 
     /**
@@ -109,7 +117,9 @@ public interface GraphWriter {
      * @param outputStream the stream to write to.
      * @param e the edge to write.
      */
-    void writeEdge(final OutputStream outputStream, final Relationship e) throws IOException;
+    default void writeEdge(final OutputStream outputStream, final Relationship e) throws IOException {
+        throw wholeGraphOnly();
+    }
 
     /**
      * Write a vertex property to a stream.
@@ -117,7 +127,9 @@ public interface GraphWriter {
      * @param outputStream the stream to write to.
      * @param vp the vertex property to write.
      */
-    void writeVertexProperty(final OutputStream outputStream, final Property vp) throws IOException;
+    default void writeVertexProperty(final OutputStream outputStream, final Property vp) throws IOException {
+        throw wholeGraphOnly();
+    }
 
     /**
      * Write a property to a stream.
@@ -125,7 +137,9 @@ public interface GraphWriter {
      * @param outputStream the stream to write to.
      * @param p the property to write.
      */
-    void writeProperty(final OutputStream outputStream, final Property p) throws IOException;
+    default void writeProperty(final OutputStream outputStream, final Property p) throws IOException {
+        throw wholeGraphOnly();
+    }
 
     /**
      * Writes an arbitrary object to the stream.
@@ -133,7 +147,13 @@ public interface GraphWriter {
      * @param outputStream the stream to write to.
      * @param object the object to write which will use the standard serializer set.
      */
-    void writeObject(final OutputStream outputStream, final Object object) throws IOException;
+    default void writeObject(final OutputStream outputStream, final Object object) throws IOException {
+        throw wholeGraphOnly();
+    }
+
+    private UnsupportedOperationException wholeGraphOnly() {
+        return new UnsupportedOperationException(String.format("%s only writes an entire Graph", this.getClass()));
+    }
 
     /**
      * Largely a marker interface for builder classes that construct a {@link GraphWriter}.

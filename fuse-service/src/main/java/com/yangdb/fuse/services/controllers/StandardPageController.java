@@ -167,6 +167,12 @@ public class StandardPageController implements PageController<PageController,Pag
                     .compose();
         } catch (PageReleasedException e) {
             return released(e);
+        } catch (FuseError.FuseErrorException e) {
+            if (!(e.getError() instanceof FuseError.Refusal)) {
+                throw e;
+            }
+            // F48: a graph the format can't express
+            return Builder.<Object>builder(BAD_REQUEST, BAD_REQUEST).data(Optional.empty()).error(e).compose();
         }
     }
 

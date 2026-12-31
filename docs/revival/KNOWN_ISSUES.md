@@ -688,6 +688,10 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
   - An octal number is read as decimal (`010` is 10, not 8), and a hexadecimal, exponent or decimal number on an integer property should fail when it is parsed.
 - Tests: `CypherWhereFormsTranslatorTest` (the methods ending in `Q119`) and refusals in the end-to-end text-filter check. Shown in the translator; not run on a cluster by hand.
 
+### Q130 — The GraphML export leaves out the properties · **open** (found 2026-12-31 while adding the RDF export, F48)
+- **Seen in the code and a unit test, not run on a cluster:** `GET …/page/{id}/format/XML/data` writes nodes and edges with their id and label only. `GraphMLWriter` writes `fields()`, which are the attached (computed) properties, while the cursors put an element's properties in `getProperties()`. `GraphMLWriterTests` has an entity with a `name` and expects a file without it.
+- **Not affected:** the JSON page, and the N-Triples format, which writes both.
+
 ### Q120 — With authentication on, a new query with the id of another caller's query replaced it · **fixed** on `main` (for 0.23.0) (found 2026-12-30 with two `read` keys on 0.22.1)
 - **Seen:** `POST /fuse/query/cypher` with the id of a query another caller created answered 201. That caller, an `admin` too, then got the new query's rows under their id, without an error. A `read` key can't delete a query (403), but could replace one.
 - **Cause:** the stores write a query under the id the request gives and never looked at what was there. The same held for the ids the engine derives from it: an inner query (`<id>-><name>`), and a `shortestPath()` probe (`<id>_shortestPath_<k>`), which is also deleted after it ran. A saved query shares its index with cursors, pages and API keys, so its id could also be theirs.
