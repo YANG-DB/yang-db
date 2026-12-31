@@ -36,6 +36,7 @@ import org.eclipse.rdf4j.rio.turtle.TurtleParser;
 import java.io.IOException;
 import java.io.StringReader;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -51,6 +52,11 @@ class R2rmlDocument {
     static final String RML = "http://semweb.mmlab.be/ns/rml#";
     /** the 2023 RML vocabulary, not supported */
     static final String RML_2023 = "http://w3id.org/rml/";
+
+    /** the classes a node of the supported subset may be typed with */
+    private static final Set<String> NODE_TYPES = new HashSet<>(Arrays.asList(RR + "TriplesMap", RR + "LogicalTable",
+            RR + "BaseTableOrView", RR + "TermMap", RR + "SubjectMap", RR + "PredicateMap", RR + "ObjectMap",
+            RR + "PredicateObjectMap", RR + "RefObjectMap", RR + "Join", RML + "LogicalSource"));
 
     private final Model model = new LinkedHashModel();
     private final Set<Statement> read = new HashSet<>();
@@ -138,8 +144,7 @@ class R2rmlDocument {
     List<String> unread() {
         List<String> refusals = new ArrayList<>();
         for (Statement s : model) {
-            boolean vocabularyType = s.getPredicate().equals(RDF.TYPE) && s.getObject() instanceof IRI
-                    && (((IRI) s.getObject()).getNamespace().equals(RR) || ((IRI) s.getObject()).getNamespace().equals(RML));
+            boolean vocabularyType = s.getPredicate().equals(RDF.TYPE) && NODE_TYPES.contains(s.getObject().stringValue());
             if (!vocabularyType && !read.contains(s)) {
                 refusals.add(name(s.getSubject()) + ": " + term(s.getPredicate()) + " " + term(s.getObject())
                         + " is not supported here");

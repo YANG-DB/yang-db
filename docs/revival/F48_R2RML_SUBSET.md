@@ -43,7 +43,11 @@ used as it is written, if it can be an index name (OpenSearch index names are lo
 flight with its two airports). One triples map per index is the `Event` entity, one vertex per document. Another one
 becomes a `Derived` entity when a relationship of the first points at its subject column in the same table and it has
 no relationship of its own. A class may have several such maps (origin and destination airport) if they give the same
-properties. Anything else is refused.
+properties and the same subject template. Anything else is refused, also when two tables, or two iterators of one
+source, are given the same index.
+
+**Rows with the same subject** are one resource in R2RML. Here each document of an `Event` entity is a vertex, so the
+subject's column must be unique. A note says so, and `validate` checks it.
 
 **Column names.** `"\"ENAME\""` (a delimited SQL identifier) is the field `ENAME`. An undelimited name is used as it is
 written: OpenSearch field names are case-sensitive and have no SQL folding. An RML reference is a plain path
@@ -61,7 +65,8 @@ the index can't be read, it is `string`, with a note.
 | `xsd:double`, `xsd:decimal` | `double` |
 | `xsd:date`, `xsd:dateTime` | `date` |
 
-The importer does not convert values. A datatype that differs from the index's field type is a note. `xsd:string` on an
+The importer does not convert values. A datatype of another kind than the index's field (a number on a keyword field) is
+refused. Between number types the wider one is used, with a note. `xsd:string` on an
 analysed (`text`) field gives the type `text`, which says how it is searched.
 
 ## What is refused
@@ -79,6 +84,8 @@ analysed (`text`) field gives the type `text`, which says how it is searched.
 | `rr:language` | literals have no language tag |
 | `rr:inverseExpression`, `rr:defaultGraph`, and any other term the table above does not list, FnO functions included | unread terms are never dropped |
 | no class, or several classes, on a triples map | see "Not decided" |
+| the same subject template with two classes, or a class with two subject templates | in R2RML one IRI is one resource; here an entity has one type, and its id leaves out the template |
+| a field inside an OpenSearch `nested` object | plain searches don't see it |
 | two different IRIs with the same last segment, a name used for a property and a relationship, a property that is a text in one triples map and a number or a date in another | the ontology has one namespace of short names |
 | the same predicate twice: on one entity as a property, or anywhere as a relationship | a relationship type has one target field |
 | a property named `type`, or `id` from another column than the subject's | the engine's own names |
@@ -90,16 +97,16 @@ analysed (`text`) field gives the type `text`, which says how it is searched.
 writes the page as [N-Triples](https://www.w3.org/TR/n-triples/), next to the `XML` (GraphML) that was there:
 
 - an entity is `<http://yangdb.org/{type}/{id}>` with an `rdf:type`; types, properties and relationships are
-  `<http://yangdb.org/{name}>`. A name that is an absolute IRI already (an ontology imported from OWL) is used as it is;
-- values keep the type they have in the JSON page (`xsd:string`, `xsd:int`, `xsd:long`, `xsd:double`, `xsd:boolean`), so a
-  date is a string. A list is one triple per value, null is no
-  triple, an object is its JSON text;
-- a relationship is one triple. Both its ends must be on the page, or the export is refused (400). If it has properties, an `rdf:Statement` that names the relationship carries them;
+  `<http://yangdb.org/{name}>`. A name with `://` is an IRI already (an ontology imported from OWL), and is used as it is;
+- values keep the type they have in the JSON page (`xsd:string`, `xsd:int`, `xsd:long`, `xsd:float`, `xsd:double`,
+  `xsd:boolean`), so a date is a string. A list is one triple per value, null is no triple, an object is its JSON text;
+- a relationship is one triple. Both its ends must be on the page, or the export is refused (400). If it has properties,
+  an `rdf:Statement` that names the relationship carries them;
 - it is one page, not a `materialize` of the whole graph. Page through a query for more.
 
 ## Not decided
 
-For the owner, with a recommendation. Nothing here is built.
+For the owner, with a recommendation. Two rows say what this slice does until it is decided; the rest is not built.
 
 | Question | Recommendation |
 |---|---|

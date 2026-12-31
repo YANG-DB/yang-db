@@ -201,7 +201,8 @@ public class R2rmlImporterTest {
         Assert.assertTrue(noted(read(new InMemoryEvidenceSource(), resource("hr.ttl"), "EMP", "hr-emp", "DEPT", "hr-dept"),
                 "the type of hr-emp.SAL could not be read from the index: string is used for salary"));
         Suggestion s = readHr(hrWith("rr:column \"SAL\"", "rr:column \"SAL\" ; rr:datatype xsd:integer"));
-        Assert.assertTrue(s.notes.toString(), noted(s, "the property salary is long in the mapping, but hr-emp.SAL is stored as double"));
+        Assert.assertTrue(s.notes.toString(), noted(s, "the property salary is long in the mapping, but hr-emp.SAL is stored as double: double is used"));
+        Assert.assertEquals("double", element(MAPPER.valueToTree(s.ontology).get("properties"), "pType", "salary").get("type").asText());
     }
 
     @Test
@@ -314,6 +315,78 @@ public class R2rmlImporterTest {
                 + " rr:subjectMap [ rr:template \"http://example.com/bag/{tag}\" ; rr:class ex:Bag ] ;"
                 + " rr:predicateObjectMap [ rr:predicate ex:lostAt ; rr:objectMap [ rr:template \"http://example.com/airport/{airport}\" ] ] .";
         refused(bags, "flights#lostAt", "no triples map says what its properties are there");
+    }
+
+    /** imports against the hr indices, and expects a refusal */
+    private static void refusedOnHr(String reason, String mapping, String... indices) {
+        try {
+            read(hr(), mapping, indices);
+        } catch (IllegalArgumentException e) {
+            Assert.assertTrue(e.getMessage(), e.getMessage().contains(reason));
+            return;
+        }
+        Assert.fail("not refused; expected " + reason);
+    }
+
+    @Test
+    public void testTwoTablesOrItemsOfOneIndexAreNotOneRow() throws Exception {
+        refusedOnHr("both make one entity of each document of hr", resource("hr.ttl"), "EMP", "hr", "DEPT", "hr");
+        refusedOnHr("both make one entity of each document of hr-", resource("hr.ttl"), "EMP", "hr-*", "DEPT", "hr-dept");
+        String items = resource("rml-0009b.ttl").replaceAll("rr:graph <[^>]*> ;", "").replace("sport.json", "student.json")
+                .replaceAll("(?s)rr:joinCondition \\[.*?\\]", "").replace("rr:parentTriplesMap <TriplesMap2>;", "rr:parentTriplesMap <TriplesMap2>");
+        refusedOnHr("needs an rr:joinCondition", items, "student.json", "student");
+    }
+
+    @Test
+    public void testOneResourceWithTwoClassesAndOneClassWithTwoTemplatesAreRefused() throws Exception {
+        refused(hrWith("http://data.example.com/department/{DEPTNO}", "http://data.example.com/employee/{DEPTNO}"), "have two classes");
+        refused(resource("flights.ttl").replace("airport/{DestAirportID}", "destination/{DestAirportID}"), "has two subject templates");
+    }
+
+    @Test
+    public void testADatatypeOfAnotherKindThanTheFieldIsRefused() throws Exception {
+        refusedOnHr("the property name is long in the mapping, but hr-dept.DNAME is stored as string",
+                hrWith("rr:column \"DNAME\"", "rr:column \"DNAME\" ; rr:datatype xsd:integer"), "EMP", "hr-emp", "DEPT", "hr-dept");
+    }
+
+    @Test
+    public void testAPropertyWithTwoNumberTypesGetsTheWiderOne() throws Exception {
+        String mapping = hrWith("[ rr:column \"SAL\" ]", "[ rr:column \"SAL\" ; rr:datatype xsd:int ]")
+                .replace("[ rr:predicate ex:location ; rr:objectMap [ rr:column \"LOC\" ] ]", "[ rr:predicate ex:salary ; rr:objectMap [ rr:column \"SUM\" ; rr:datatype xsd:long ] ]");
+        Suggestion s = read(new InMemoryEvidenceSource(), mapping, "EMP", "hr-emp", "DEPT", "hr-dept");
+        Assert.assertEquals("long", element(MAPPER.valueToTree(s.ontology).get("properties"), "pType", "salary").get("type").asText());
+    }
+
+    @Test
+    public void testAFieldInsideANestedObjectIsRefused() throws Exception {
+        Map<String, String> types = new HashMap<>();
+        types.put("items", "nested");
+        types.put("items.sku", "keyword");
+        types.put("FlightNum", "keyword");
+        InMemoryEvidenceSource source = new InMemoryEvidenceSource().mapped(FLIGHTS, Collections.emptyList(), types);
+        for (String field : new String[]{"\"OriginWeather\"", "{FlightNum}", "{OriginAirportID}"}) {
+            String nested = field.startsWith("{") ? "{items.sku}" : "\"items.sku\"";
+            try {
+                read(source, resource("flights.ttl").replace(field, nested));
+                Assert.fail(field);
+            } catch (IllegalArgumentException e) {
+                Assert.assertTrue(e.getMessage(), e.getMessage().contains("items.sku is inside the nested object items"));
+            }
+        }
+    }
+
+    @Test
+    public void testAnIndexOrColumnWithoutANameIsRefused() throws Exception {
+        for (String index : new String[]{null, "", "_all", "a,b"}) {
+            refusedOnHr("can't be an index name or pattern", resource("hr.ttl"), "EMP", index, "DEPT", "hr-dept");
+        }
+        refused(hrWith("employee/{EMPNO}", "employee/{}"), "names no column");
+        refused(hrWith("<#Employees>", "<#Employees> a rr:Nonsense ;"), "rdf:type rr:Nonsense is not supported here");
+    }
+
+    @Test
+    public void testThatDocumentsWithOneSubjectAreNotMergedIsNoted() throws Exception {
+        Assert.assertTrue(noted(readHr(resource("hr.ttl")), "documents with the same EMPNO are not merged"));
     }
 
     // ---------------------------------------------------------------- sources, names and the request

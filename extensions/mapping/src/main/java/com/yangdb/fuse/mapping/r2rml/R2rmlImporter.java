@@ -44,7 +44,7 @@ import static com.yangdb.fuse.mapping.r2rml.R2rmlDocument.term;
  * refused, is in docs/revival/F48_R2RML_SUBSET.md. It reads the indices' field types and changes nothing.
  */
 public class R2rmlImporter {
-    /** a name Cypher and the ontology can use */
+    /** a name the ontology can use (Cypher needs backticks for one with a -) */
     private static final Pattern SHORT_NAME = Pattern.compile("[\\p{L}_][\\p{L}\\p{N}_-]*");
 
     private final EvidenceSource evidence;
@@ -132,11 +132,19 @@ public class R2rmlImporter {
             Draft draft = new Draft();
             Map<TriplesMap, Map<String, PropertyRef>> properties = new HashMap<>();
             maps.forEach(m -> properties.put(m, properties(m)));
+            // a number that is an int in one map and a double in another: every map gets the wider type
+            properties.values().forEach(p -> p.forEach((name, ref) -> {
+                if (family(ref.type).equals("number")) ref.type = propertyTypes.get(name);
+            }));
+            subjects();
             maps.stream().collect(Collectors.groupingBy(m -> m.type, LinkedHashMap::new, Collectors.toList()))
                     .forEach((type, group) -> entity(draft, type, group, properties));
             Map<String, String> eventOf = new HashMap<>();
             maps.stream().filter(m -> !derived.contains(m)).forEach(m -> {
-                String other = eventOf.putIfAbsent(m.index, doc.name(m.node));
+                // two patterns may share an index
+                Set<String> read = new LinkedHashSet<>(evidence.resolve(Collections.singletonList(m.index)));
+                read.add(m.index);
+                String other = read.stream().map(i -> eventOf.putIfAbsent(i, doc.name(m.node))).filter(Objects::nonNull).findFirst().orElse(null);
                 if (other != null) {
                     problems.add(other + " and " + doc.name(m.node) + " both make one entity of each document of " + m.index
                             + ". A second one is supported only if a relationship of the first points at it in the same table"
@@ -159,15 +167,12 @@ public class R2rmlImporter {
                     throw new IllegalArgumentException("the template " + reference.template
                             + " is the subject of no triples map: the target's type is not known");
                 }
-                if (found.stream().map(m -> m.type).distinct().count() > 1) {
-                    throw new IllegalArgumentException("the template " + reference.template + " is the subject of several classes");
-                }
                 return found;
             }
             TriplesMap parent = maps.stream().filter(m -> m.node.equals(reference.parent)).findFirst().orElseThrow(() ->
                     new IllegalArgumentException("rr:parentTriplesMap " + doc.name(reference.parent) + " is not a triples map"));
             if (reference.field == null) {
-                if (!parent.table.equals(map.table)) {
+                if (!parent.rows.equals(map.rows)) {
                     throw new IllegalArgumentException("rr:parentTriplesMap of another table needs an rr:joinCondition");
                 }
                 reference.field = parent.subject.field;
@@ -178,9 +183,25 @@ public class R2rmlImporter {
             return Collections.singletonList(parent);
         }
 
+        /** in R2RML the same IRI is the same resource, whatever triples map makes it; here an entity has one type and an id */
+        private void subjects() {
+            for (int i = 0; i < maps.size(); i++) {
+                TriplesMap a = maps.get(i);
+                for (TriplesMap b : maps.subList(i + 1, maps.size())) {
+                    if (a.subject.sameIris(b.subject) && !a.type.equals(b.type)) {
+                        problems.add("the subjects " + a.subject + " have two classes, " + term(a.type) + " and " + term(b.type));
+                    }
+                    if (a.type.equals(b.type) && !a.subject.sameIris(b.subject)) {
+                        problems.add("the class " + term(a.type) + " has two subject templates, " + a.subject + " and " + b.subject
+                                + ": different resources could have the same id");
+                    }
+                }
+            }
+        }
+
         /** the target's id is read from the same field of the same documents as the reference */
         private boolean inline(TriplesMap map, TriplesMap.Reference reference, TriplesMap target) {
-            return target.index.equals(map.index) && target.subject.field.equals(reference.field);
+            return target.rows.equals(map.rows) && target.subject.field.equals(reference.field);
         }
 
         private void entity(Draft draft, IRI type, List<TriplesMap> group, Map<TriplesMap, Map<String, PropertyRef>> properties) {
@@ -203,9 +224,14 @@ public class R2rmlImporter {
                 entity.idField = first.subject.field;
             }
             draft.entities.add(entity);
+            if (!isDerived) {
+                notes.add("each document of " + first.index + " is one " + entity.type + ": documents with the same "
+                        + first.subject.field + " are not merged, as rows of one subject are in R2RML; validate checks that it is unique");
+            }
             for (TriplesMap m : group) {
                 notes.add(entity.type + " is " + term(type) + ", read from " + m.index + "; its id is the value of "
                         + m.subject.field + ", not the IRI " + m.subject);
+                topLevel(m, m.subject.field);
             }
         }
 
@@ -225,6 +251,8 @@ public class R2rmlImporter {
                 String before = propertyTypes.putIfAbsent(name, property.type);
                 if (before != null && !family(before).equals(family(property.type))) {
                     problems.add("the property " + name + " is " + before + " in one triples map and " + property.type + " in another");
+                } else if (before != null) {
+                    propertyTypes.put(name, wider(before, property.type));
                 }
                 properties.put(name, property);
             });
@@ -233,7 +261,7 @@ public class R2rmlImporter {
 
         /** the declared type, or without one the index's, as R2RML takes the SQL column's */
         private String type(TriplesMap map, String property, TriplesMap.Column column) {
-            Map<String, FieldInfo> known = fields.computeIfAbsent(map.index, this::fields);
+            Map<String, FieldInfo> known = topLevel(map, column.field);
             if (!property.equals(column.field) && known.containsKey(property)) {
                 notes.add("a document of " + map.index + " without " + column.field + " shows its own field " + property
                         + " as the property " + property);
@@ -248,11 +276,23 @@ public class R2rmlImporter {
             if (column.type == null || column.type.equals("string") && stored.equals("text")) {
                 return stored;
             }
-            if (!column.type.equals(stored)) {
-                notes.add("the property " + property + " is " + column.type + " in the mapping, but " + map.index + "."
+            if (!family(column.type).equals(family(stored))) {
+                problems.add("the property " + property + " is " + column.type + " in the mapping, but " + map.index + "."
                         + column.field + " is stored as " + stored + "; values are not converted");
+            } else if (!column.type.equals(stored)) {
+                notes.add("the property " + property + " is " + column.type + " in the mapping, but " + map.index + "."
+                        + column.field + " is stored as " + stored + ": " + wider(column.type, stored) + " is used");
             }
-            return column.type;
+            return wider(column.type, stored);
+        }
+
+        /** the index's fields; a field inside a nested object is a problem, since plain searches don't see it */
+        private Map<String, FieldInfo> topLevel(TriplesMap map, String field) {
+            Map<String, FieldInfo> known = fields.computeIfAbsent(map.index, this::fields);
+            if (known.containsKey(field) && known.get(field).nestedIn != null) {
+                problems.add(map.index + "." + field + " is inside the nested object " + known.get(field).nestedIn + ", which is not supported");
+            }
+            return known;
         }
 
         private Map<String, FieldInfo> fields(String index) {
@@ -271,6 +311,7 @@ public class R2rmlImporter {
             relation.pairs.add(new DraftRelation.Pair(name(map.type, "an entity type"), name(targets.get(0).type, "an entity type")));
             relation.indices.add(map.index);
             relation.targetIdField = reference.field;
+            topLevel(map, reference.field);
             if (derived.contains(targets.get(0))) {
                 Optional<TriplesMap> side = targets.stream().filter(t -> inline(map, reference, t)).findFirst();
                 if (!side.isPresent()) {
@@ -300,6 +341,15 @@ public class R2rmlImporter {
                 problems.add("the name " + name + " would mean " + before + " and " + meaning);
             }
             return name;
+        }
+
+        /** of two number types the one that holds both; otherwise the first */
+        private String wider(String a, String b) {
+            if (a.equals(b) || !family(a).equals("number")) {
+                return a;
+            }
+            Set<String> both = new HashSet<>(Arrays.asList(a, b));
+            return both.contains("float") || both.contains("double") ? "double" : "long";
         }
 
         private String family(String type) {

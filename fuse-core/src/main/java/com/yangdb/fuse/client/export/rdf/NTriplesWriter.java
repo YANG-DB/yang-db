@@ -26,6 +26,7 @@ import com.yangdb.fuse.client.export.GraphWriter;
 import com.yangdb.fuse.model.ontology.OntologyNameSpace;
 import com.yangdb.fuse.model.resourceInfo.FuseError;
 import com.yangdb.fuse.model.results.Assignment;
+import com.yangdb.fuse.model.results.AttachedProperty;
 import com.yangdb.fuse.model.results.Entity;
 import com.yangdb.fuse.model.results.Property;
 import com.yangdb.fuse.model.results.Relationship;
@@ -42,9 +43,12 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.io.OutputStreamWriter;
 import java.io.Writer;
+import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
@@ -70,20 +74,20 @@ public class NTriplesWriter implements GraphWriter {
             entities.computeIfAbsent(entity.geteID(), id -> new ArrayList<>()).add(entity);
             IRI subject = instance(entity.geteType(), entity.geteID());
             triple(out, subject, RDF.TYPE, name(entity.geteType()));
-            properties(out, subject, entity.getProperties(), entity.fields());
+            properties(out, subject, entity.getProperties(), entity.getAttachedProperties());
         }
         for (Relationship relationship : (Collection<Relationship>) g.getRelationships()) {
             IRI subject = end(entities, relationship, relationship.geteID1(), relationship.geteTag1());
             IRI predicate = name(relationship.getrType());
             IRI object = end(entities, relationship, relationship.geteID2(), relationship.geteTag2());
             triple(out, subject, predicate, object);
-            if (!relationship.getProperties().isEmpty() || !relationship.fields().isEmpty()) {
+            if (!relationship.getProperties().isEmpty() || !relationship.getAttachedProperties().isEmpty()) {
                 IRI statement = instance(relationship.getrType(), relationship.getrID());
                 triple(out, statement, RDF.TYPE, RDF.STATEMENT);
                 triple(out, statement, RDF.SUBJECT, subject);
                 triple(out, statement, RDF.PREDICATE, predicate);
                 triple(out, statement, RDF.OBJECT, object);
-                properties(out, statement, relationship.getProperties(), relationship.fields());
+                properties(out, statement, relationship.getProperties(), relationship.getAttachedProperties());
             }
         }
         out.flush();
@@ -107,12 +111,12 @@ public class NTriplesWriter implements GraphWriter {
         return entities.stream().map(Entity::geteType).distinct().collect(Collectors.toList());
     }
 
-    private static void properties(Writer out, IRI subject, Collection<Property> properties, Map<String, Object> attached) throws IOException {
+    private static void properties(Writer out, IRI subject, Collection<Property> properties, Collection<AttachedProperty> attached) throws IOException {
         for (Property property : properties) {
             value(out, subject, name(property.getpType()), property.getValue());
         }
-        for (Map.Entry<String, Object> property : attached.entrySet()) {
-            value(out, subject, name(property.getKey()), property.getValue());
+        for (AttachedProperty property : attached) {
+            value(out, subject, name(property.getpName()), property.getValue());
         }
     }
 
@@ -122,13 +126,24 @@ public class NTriplesWriter implements GraphWriter {
             for (Object item : (Iterable<?>) value) {
                 value(out, subject, predicate, item);
             }
+        } else if (value instanceof Object[]) {
+            value(out, subject, predicate, Arrays.asList((Object[]) value));
         } else if (value != null) {
             triple(out, subject, predicate, literal(value));
         }
     }
 
     private static Literal literal(Object value) throws JsonProcessingException {
-        return value instanceof Map ? RDF_VALUES.createLiteral(MAPPER.writeValueAsString(value)) : Literals.createLiteral(RDF_VALUES, value);
+        if (value instanceof Map) {
+            return RDF_VALUES.createLiteral(MAPPER.writeValueAsString(value));
+        }
+        if (value instanceof BigInteger) {
+            return RDF_VALUES.createLiteral((BigInteger) value);
+        }
+        if (value instanceof BigDecimal) {
+            return RDF_VALUES.createLiteral((BigDecimal) value);
+        }
+        return Literals.createLiteral(RDF_VALUES, value);
     }
 
     private static void triple(Writer out, IRI subject, IRI predicate, Value object) throws IOException {
@@ -140,9 +155,16 @@ public class NTriplesWriter implements GraphWriter {
         out.write(" .\n");
     }
 
-    /** xsd:string is N-Triples' default and not written; Unicode is escaped */
+    /**
+     * xsd:string is N-Triples' default and not written. Unicode is escaped here: rdf4j 3.6 writes a character beyond
+     * U+FFFF as two surrogates, which N-Triples does not allow.
+     */
     private static void term(Writer out, Value value) throws IOException {
-        NTriplesUtil.append(value, out, true, true);
+        StringBuilder text = new StringBuilder();
+        NTriplesUtil.append(value, text, true, false);
+        for (int c : text.codePoints().toArray()) {
+            out.write(c < 0x80 ? String.valueOf((char) c) : String.format(c > 0xFFFF ? "\\U%08X" : "\\u%04X", c));
+        }
     }
 
     /** a type or property name: an IRI already (an ontology imported from OWL), or a name in the YANG-DB namespace */

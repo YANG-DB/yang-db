@@ -43,6 +43,8 @@ class TriplesMapReader {
     private static final String JSON_PATH = "http://semweb.mmlab.be/ns/ql#JSONPath";
     /** a name OpenSearch accepts for an index */
     private static final Pattern INDEX_NAME = Pattern.compile("[^A-Z\\s\"*\\\\<>|,/?#:_+-][^A-Z\\s\"*\\\\<>|,/?#:]*");
+    /** what an "indices" entry may name: an index or a pattern */
+    private static final Pattern INDEX_PATTERN = Pattern.compile("[^A-Z\\s\"\\\\<>|,/?#:_+-][^A-Z\\s\"\\\\<>|,/?#:]*");
     /** a JSONPath reference that is a plain path */
     private static final Pattern PLAIN_PATH = Pattern.compile("[^\\s\\[\\]*?()'\"$.]+(\\.[^\\s\\[\\]*?()'\"$.]+)*");
     private static final Map<IRI, String> TYPES = new HashMap<>();
@@ -111,6 +113,7 @@ class TriplesMapReader {
                         + " Map the table, or index the query's result and map that");
             }
             map.table = unquoted(text(node, rr("tableName")));
+            map.rows = map.table;
             attempt(map.node, () -> map.index = index(map.table));
             return TriplesMapReader::unquoted;
         }
@@ -125,16 +128,23 @@ class TriplesMapReader {
             throw new IllegalArgumentException("rml:iterator \"" + iterator + "\" selects items inside " + map.table
                     + ". If an index holds one document per item, name it in \"indices\"");
         }
+        map.rows = map.table + " " + iterator;
         attempt(map.node, () -> map.index = index(map.table));
         return TriplesMapReader::path;
     }
 
     private String index(String table) {
-        String index = indices.getOrDefault(table, table);
-        if (!indices.containsKey(table) && !INDEX_NAME.matcher(table).matches()) {
+        if (indices.containsKey(table)) {
+            String index = indices.get(table);
+            if (index == null || !INDEX_PATTERN.matcher(index).matches()) {
+                throw new IllegalArgumentException("\"indices\" gives " + table + " the index \"" + index + "\", which can't be an index name or pattern");
+            }
+            return index;
+        }
+        if (!INDEX_NAME.matcher(table).matches()) {
             throw new IllegalArgumentException("\"" + table + "\" can't be an index name; say which index holds it in \"indices\"");
         }
-        return index;
+        return table;
     }
 
     private void subject(TriplesMap map, Set<Value> classes, UnaryOperator<String> toField) {

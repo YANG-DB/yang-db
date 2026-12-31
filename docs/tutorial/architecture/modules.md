@@ -329,7 +329,8 @@ It uses graphql-java 24.
 Module README: [extensions/mapping/README.md](https://github.com/YANG-DB/yang-db/blob/main/extensions/mapping/README.md)
 
 The mapping assistant (ROADMAP F32): reads existing indices and suggests an ontology and index provider for them
-(`/fuse/mapping`). It has a plugin interface of its own for other suggestion sources.
+(`/fuse/mapping`). It has a plugin interface of its own for other suggestion sources. It also imports R2RML and RML mappings
+([the supported subset](../../revival/F48_R2RML_SUBSET.md)).
 
 ### fuse-mcp
 Module README: [fuse-mcp/README.md](https://github.com/YANG-DB/yang-db/blob/main/fuse-mcp/README.md)

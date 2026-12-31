@@ -34,6 +34,8 @@ class TriplesMap {
     /** the table or source as the mapping names it, and the index that holds it */
     String table;
     String index;
+    /** what one row (or item) is: the table, or the source and its iterator. Two of them may be in one index */
+    String rows;
     Template subject;
     IRI type;
     /** predicate -> the field its literal is read from */

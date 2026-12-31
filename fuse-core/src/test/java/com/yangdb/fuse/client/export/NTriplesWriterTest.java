@@ -100,6 +100,8 @@ public class NTriplesWriterTest {
         Assert.assertTrue(triples, has(model, p1, NS + "nick", values.createLiteral("a")));
         Assert.assertTrue(triples, has(model, p1, NS + "nick", values.createLiteral("b")));
         Assert.assertTrue(triples, has(model, p1, NS + "location", values.createLiteral("{\"lat\":1}")));
+        // N-Triples has no surrogates; the parser above would accept them
+        Assert.assertTrue(triples, triples.contains("\\u00E9\\U0001F409"));
         Assert.assertEquals("the type and 7 values, none for null", 8, model.size());
     }
 
@@ -155,6 +157,20 @@ public class NTriplesWriterTest {
             Assert.assertTrue(e.getError() instanceof FuseError.Refusal);
             Assert.assertTrue(e.getMessage(), e.getMessage().contains("the type of d1"));
         }
+    }
+
+    @Test
+    public void testArraysBigNumbersAndNullAttachedPropertiesAreWritten() throws Exception {
+        Entity entity = entity("Person", "p1", "A", new Property("nick", new String[]{"a", "b"}),
+                new Property("big", new java.math.BigInteger("99999999999999999999")));
+        AttachedProperty nothing = new AttachedProperty();
+        nothing.setpName("nothing");
+        entity.setAttachedProperties(Collections.singletonList(nothing));
+        Model model = read(write(graph(new Entity[]{entity})));
+        Assert.assertTrue(has(model, NS + "Person/p1", NS + "nick", SimpleValueFactory.getInstance().createLiteral("b")));
+        Assert.assertTrue(has(model, NS + "Person/p1", NS + "big",
+                SimpleValueFactory.getInstance().createLiteral(new java.math.BigInteger("99999999999999999999"))));
+        Assert.assertEquals(4, model.size());
     }
 
     @Test

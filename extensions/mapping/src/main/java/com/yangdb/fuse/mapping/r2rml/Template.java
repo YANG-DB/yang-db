@@ -63,7 +63,11 @@ class Template {
         if (column == null) {
             throw new IllegalArgumentException("the template \"" + template + "\" has no column");
         }
-        return new Template(prefix, toField.apply(column), text.toString());
+        String field = toField.apply(column);
+        if (field.isEmpty()) {
+            throw new IllegalArgumentException("the template \"" + template + "\" names no column between its braces");
+        }
+        return new Template(prefix, field, text.toString());
     }
 
     /** the same IRIs, whatever the column is called */
