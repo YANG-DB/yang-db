@@ -21,6 +21,7 @@ clone, open [tutorial.html](tutorial.html).
 | `tutorial.html` | Opens the interactive page from a clone. |
 | `load_flights.py` | Reshapes the sample data into entities and relationships and loads them through YANG-DB's load API. It reads the sample file Dashboards ships, or with `--from-index`, a cluster's sample index. `--csv-dir` also writes the reshaped CSV files. With `--in-place` it reshapes nothing: it registers `event/` over the sample index, and creates that index first, as Dashboards does, if it is missing. |
 | `event/FlightEvents.json`, `event/FlightEvents-indexProvider.json` | The same graph over the sample index as it is (below). |
+| `materialized/` | Entities computed from the flights by OpenSearch transforms (below). |
 
 ## Querying the sample as it is (since 0.12.0)
 
@@ -55,6 +56,25 @@ the same tags, and the same relationship ends). It also checks these on the samp
 | `MATCH (f:Flight {id: '9HY9SWR'})-[d:DepartsFrom]->(a:Airport) RETURN *` (id from `FlightNum`; the documents have generated `_id`s) | 1 |
 | `MATCH (f:Flight) WHERE f.price > 570 RETURN *` (`price` is `AvgTicketPrice`) | flights above the median price |
 | `MATCH (a:Airport {city: ...}) RETURN *` (starts at a derived entity) | the city's airports |
+
+## Business entities built from the flights
+
+`materialized/` keeps three entities as indices of their own, built from the sample index by OpenSearch transforms, and
+queries them next to the flights (ontology `FlightSummaries`): `Carrier` and `Route` with their number of flights and
+average price, and `Shift`, a carrier's flights in one 6-hour window. The engine doesn't run the transforms; the script does.
+
+```
+python3 materialized/materialize.py            # build the indices and register the graph (takes up to a few minutes)
+python3 materialized/materialize.py refresh    # after the flights changed
+python3 materialized/materialize.py drop       # delete the three indices, not the flights
+```
+
+```cypher
+MATCH (c:Carrier)<-[o:ShiftOf]-(s:Shift) WHERE c.flights > 50 RETURN *
+MATCH (a:Airport {id: 'AICM'})<-[x:RouteFrom]-(r:Route)-[y:RouteTo]->(b:Airport) RETURN *
+```
+
+What a refresh does and doesn't do, and why: [F51_3_MATERIALIZED_ENTITIES.md](../../docs/revival/F51_3_MATERIALIZED_ENTITIES.md).
 
 ## Status
 

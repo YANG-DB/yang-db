@@ -1,0 +1,106 @@
+{
+  "pipeline": {
+    "description": "One document per carrier and 6-hour window: the entity's id, and no _doc_count (it would change the counts of later aggregations)",
+    "processors": [
+      {
+        "set": {
+          "field": "shiftId",
+          "value": "shift:{{{carrier}}}:{{{start}}}"
+        }
+      },
+      {
+        "remove": {
+          "field": "_doc_count",
+          "ignore_missing": true
+        }
+      }
+    ]
+  },
+  "index": {
+    "settings": {
+      "number_of_shards": 1,
+      "number_of_replicas": 0,
+      "default_pipeline": "flight_shifts"
+    },
+    "mappings": {
+      "dynamic": false,
+      "properties": {
+        "shiftId": {
+          "type": "keyword"
+        },
+        "carrier": {
+          "type": "keyword"
+        },
+        "start": {
+          "type": "date"
+        },
+        "flights": {
+          "type": "long"
+        },
+        "delayMin": {
+          "type": "long"
+        },
+        "lastFlight": {
+          "type": "date"
+        }
+      }
+    }
+  },
+  "transform": {
+    "description": "One document per carrier and 6-hour window",
+    "enabled": true,
+    "continuous": false,
+    "source_index": "opensearch_dashboards_sample_data_flights",
+    "target_index": "flight_shifts",
+    "page_size": 1000,
+    "data_selection_query": {
+      "bool": {
+        "filter": [
+          {
+            "exists": {
+              "field": "Carrier"
+            }
+          },
+          {
+            "exists": {
+              "field": "timestamp"
+            }
+          }
+        ]
+      }
+    },
+    "groups": [
+      {
+        "terms": {
+          "source_field": "Carrier",
+          "target_field": "carrier"
+        }
+      },
+      {
+        "date_histogram": {
+          "source_field": "timestamp",
+          "target_field": "start",
+          "fixed_interval": "6h",
+          "timezone": "UTC"
+        }
+      }
+    ],
+    "aggregations": {
+      "flights": {
+        "value_count": {
+          "field": "FlightNum"
+        }
+      },
+      "delayMin": {
+        "sum": {
+          "field": "FlightDelayMin"
+        }
+      },
+      "lastFlight": {
+        "max": {
+          "field": "timestamp"
+        }
+      }
+    }
+  }
+}

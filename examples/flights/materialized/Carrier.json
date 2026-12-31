@@ -1,0 +1,81 @@
+{
+  "pipeline": {
+    "description": "One document per carrier: the entity's id, and no _doc_count (it would change the counts of later aggregations)",
+    "processors": [
+      {
+        "remove": {
+          "field": "_doc_count",
+          "ignore_missing": true
+        }
+      }
+    ]
+  },
+  "index": {
+    "settings": {
+      "number_of_shards": 1,
+      "number_of_replicas": 0,
+      "default_pipeline": "flight_carriers"
+    },
+    "mappings": {
+      "dynamic": false,
+      "properties": {
+        "carrier": {
+          "type": "keyword"
+        },
+        "flights": {
+          "type": "long"
+        },
+        "delayMin": {
+          "type": "long"
+        },
+        "avgPrice": {
+          "type": "float"
+        }
+      }
+    }
+  },
+  "transform": {
+    "description": "One document per carrier",
+    "enabled": true,
+    "continuous": false,
+    "source_index": "opensearch_dashboards_sample_data_flights",
+    "target_index": "flight_carriers",
+    "page_size": 1000,
+    "data_selection_query": {
+      "bool": {
+        "filter": [
+          {
+            "exists": {
+              "field": "Carrier"
+            }
+          }
+        ]
+      }
+    },
+    "groups": [
+      {
+        "terms": {
+          "source_field": "Carrier",
+          "target_field": "carrier"
+        }
+      }
+    ],
+    "aggregations": {
+      "flights": {
+        "value_count": {
+          "field": "FlightNum"
+        }
+      },
+      "delayMin": {
+        "sum": {
+          "field": "FlightDelayMin"
+        }
+      },
+      "avgPrice": {
+        "avg": {
+          "field": "AvgTicketPrice"
+        }
+      }
+    }
+  }
+}
