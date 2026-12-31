@@ -41,6 +41,7 @@ import org.opensearch.search.aggregations.bucket.composite.CompositeValuesSource
 import org.opensearch.search.aggregations.bucket.composite.TermsValuesSourceBuilder;
 import org.opensearch.search.aggregations.bucket.filter.Filter;
 import org.opensearch.search.aggregations.metrics.Stats;
+import org.opensearch.search.aggregations.metrics.ValueCount;
 import org.opensearch.transport.client.Client;
 
 import java.util.ArrayList;
@@ -59,6 +60,7 @@ public final class VertexGroups {
     private static final String GROUPS = "groups";
     private static final String UNPROVEN = "unproven";
     private static final String STATS = "stats";
+    private static final String IDS = "id";
 
     /**
      * @param key    a value per key, null for the nodes without one; a date is in milliseconds
@@ -84,14 +86,16 @@ public final class VertexGroups {
     }
 
     /**
+     * @param ids     the fields that hold the ids of a hop's ends: a node without one of them isn't counted, and one with
+     *                several values is several matches, so {@link Answer#unproven()}. Empty for the nodes alone
      * @param keys    the fields to group by, name.keyword for a sub-field; without keys, all the nodes are one group
      * @param counted the fields {@link Group#having()} counts
      * @param measured the fields of {@link Group#measures()}: numbers and dates
      * @param size    the most groups to return: with as many, more may exist
      */
     public static Answer count(Client client, GraphElementSchemaProvider schemaProvider, TraversalConstraint node,
-                               Optional<PointInTimes.Handle> pointInTime, List<String> keys, List<String> counted,
-                               List<String> measured, int size) {
+                               Optional<PointInTimes.Handle> pointInTime, List<String> ids, List<String> keys,
+                               List<String> counted, List<String> measured, int size) {
         SearchBuilder searchBuilder = new SearchBuilder();
         DiscreteElementReduceController.appendVertexSearch(searchBuilder, new CompositeControllerContext.Impl(
                 new DiscreteElementControllerContext(null, null, ElementType.vertex, schemaProvider, Optional.of(node),
@@ -105,8 +109,16 @@ public final class VertexGroups {
         SearchRequestBuilder search = searchBuilder.build(client, false).setTrackTotalHits(true)
                 .addAggregation(groups(keys, counted, measured, size))
                 .addAggregation(AggregationBuilders.filter(UNPROVEN, unproven));
+        if (!ids.isEmpty()) {
+            BoolQueryBuilder withIds = QueryBuilders.boolQuery().filter(search.request().source().query());
+            ids.forEach(id -> withIds.filter(QueryBuilders.existsQuery(id)));
+            search.setQuery(withIds);
+            for (int i = 0; i < ids.size(); i++) {
+                search.addAggregation(AggregationBuilders.count(IDS + i).field(ids.get(i)));
+            }
+        }
         pointInTime.ifPresent(pit -> SearchHitScrollIterable.readPointInTime(search, pit));
-        return read(search.get(), keys.size(), counted.size(), measured.size());
+        return read(search.get(), ids.size(), keys.size(), counted.size(), measured.size());
     }
 
     private static AggregationBuilder groups(List<String> keys, List<String> counted, List<String> measured, int size) {
@@ -132,10 +144,15 @@ public final class VertexGroups {
         return groups;
     }
 
-    private static Answer read(SearchResponse response, int keys, int counted, int measured) {
+    private static Answer read(SearchResponse response, int ids, int keys, int counted, int measured) {
         Aggregations aggregations = response.getAggregations();
         if (((Filter) aggregations.get(UNPROVEN)).getDocCount() > 0) {
             return new Answer(Collections.emptyList(), "a document has a malformed value, a routing value of its own, or no value in a sub-field added later");
+        }
+        for (int i = 0; i < ids; i++) {
+            if (((ValueCount) aggregations.get(IDS + i)).getValue() != response.getHits().getTotalHits().value()) {
+                return new Answer(Collections.emptyList(), "a document holds several ids of an end of the hop");
+            }
         }
         List<Group> groups = new ArrayList<>();
         if (keys == 0) {

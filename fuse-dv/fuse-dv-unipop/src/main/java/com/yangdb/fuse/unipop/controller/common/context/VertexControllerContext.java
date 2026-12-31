@@ -85,9 +85,10 @@ public interface VertexControllerContext extends BulkContext, DirectionContext, 
             return bulkVertices.values();
         }
 
+        /** a vertex's id is text, but a document may hold it as a number */
         @Override
         public Vertex getVertex(Object id) {
-            return this.bulkVertices.get(id);
+            return id == null ? null : this.bulkVertices.get(id.toString());
         }
         //endregion
         //region Fields

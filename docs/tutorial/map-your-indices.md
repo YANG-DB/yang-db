@@ -254,7 +254,9 @@ These send a count to the fold. It is correct, and as slow as reading the matche
 - a document with its own routing value, or a malformed value kept by `ignore_malformed` (`_ignored`);
 - `count(DISTINCT ...)`: exact in YANG-DB, never pushed down, so it reads every match. OpenSearch's own `cardinality` aggregation is
   approximate, and YANG-DB doesn't use it for Cypher;
-- any pattern with a relationship.
+- any pattern with a relationship, except one hop to an entity derived from a field, counted in all or by the derived entity's `id` (after 0.22.2). Map that field as a
+  plain `keyword` with one value per document
+  ([the rules](sample/dragons/cypher-count.md#who-counts-opensearch-or-the-engine)).
 
 **Shards and replicas** don't change a result: `composite` pages through every group, unlike `terms`, which can be approximate over
 several shards (OpenSearch documentation). They change speed, which is not measured here. A shard that fails or a search that times out is
