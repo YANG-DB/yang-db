@@ -244,7 +244,7 @@ decoded body).
 | `Unauthorized` | 401: no key, or a wrong one, with authentication on | |
 | `Forbidden` | 403: the key's role is too low for the route | |
 | `NotFound` | 404: an unknown query, cursor or ontology | |
-| `Conflict` | 409: a cursor in a state that refuses the call (for example one that another engine task holds) | `retry_after`: seconds until asking again may continue the cursor; `None` when it does not help |
+| `Conflict` | 409: a cursor in a state that refuses the call (for example one that another engine task holds), or a query id that another caller's query has | `retry_after`: seconds until asking again may continue the cursor; `None` when it does not help |
 | `UnsupportedMediaType` | 415: the engine could not read the body; the answer is the web server's own `message`, `status`, `reason` | |
 | `BudgetExceeded` | 422: a traversal budget ran out with `on_breach="fail"` (a subclass of `Unprocessable`) | `budget`, `limit`, `hop` |
 | `NeighbourhoodTooLarge` | 422: a neighbourhood has more than `maxIds` nodes (a subclass of `Unprocessable`) | `limit`, `hop` |

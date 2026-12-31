@@ -32,6 +32,27 @@ public class ResourceStoreFactoryTest {
     }
 
     @Test
+    public void testQueryOfAnotherEngineTaskIsOwnedByItsCreator() {
+        //Q120: another task's query is only in the persistent store
+        persistent.addQueryResource(queryResource("q1", StorageType._volatile).withOwner("alice"));
+        Assert.assertTrue(factory.isOwnedByAnother("q1", "bob"));
+        Assert.assertFalse(factory.isOwnedByAnother("q1", "alice"));
+        Assert.assertFalse(factory.isOwnedByAnother("q2", "bob"));
+    }
+
+    @Test
+    public void testFailureToReadTheOwnerIsThrown() {
+        //Q120: an id that could not be checked is not taken as free
+        ResourceStoreFactory unreadable = new ResourceStoreFactory(new InMemoryResourceStore() {
+            @Override
+            public boolean isOwnedByAnother(String queryId, String caller) {
+                throw new IllegalStateException("fuse_system can't be read");
+            }
+        });
+        Assert.assertThrows(IllegalStateException.class, () -> unreadable.isOwnedByAnother("q1", "bob"));
+    }
+
+    @Test
     public void testQueryIsListedOnceWhenKeptInBothStores() {
         factory.addQueryResource(queryResource("q1", StorageType._volatile));
         Assert.assertEquals(1, factory.getQueryResources().size());

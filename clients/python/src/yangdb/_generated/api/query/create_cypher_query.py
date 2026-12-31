@@ -10,6 +10,7 @@ from ... import errors
 
 from ...models.create_cypher_query_response_400_type_1 import CreateCypherQueryResponse400Type1
 from ...models.create_cypher_query_response_401_type_1 import CreateCypherQueryResponse401Type1
+from ...models.create_cypher_query_response_409_type_1 import CreateCypherQueryResponse409Type1
 from ...models.create_cypher_query_response_422_type_1 import CreateCypherQueryResponse422Type1
 from ...models.create_cypher_query_response_500_type_1 import CreateCypherQueryResponse500Type1
 from ...models.cypher_query_request import CypherQueryRequest
@@ -45,7 +46,7 @@ def _get_kwargs(
 
 
 
-def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> CreateCypherQueryResponse400Type1 | Error | CreateCypherQueryResponse401Type1 | Error | CreateCypherQueryResponse422Type1 | Error | CreateCypherQueryResponse500Type1 | Error | QueryResourceInfoResponse | None:
+def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> CreateCypherQueryResponse400Type1 | Error | CreateCypherQueryResponse401Type1 | Error | CreateCypherQueryResponse409Type1 | Error | CreateCypherQueryResponse422Type1 | Error | CreateCypherQueryResponse500Type1 | Error | QueryResourceInfoResponse | None:
     if response.status_code == 201:
         response_201 = QueryResourceInfoResponse.from_dict(response.json())
 
@@ -101,6 +102,30 @@ def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Re
 
         return response_401
 
+    if response.status_code == 409:
+        def _parse_response_409(data: object) -> CreateCypherQueryResponse409Type1 | Error:
+            try:
+                if not isinstance(data, dict):
+                    raise TypeError()
+                response_409_type_0 = Error.from_dict(data)
+
+
+
+                return response_409_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            if not isinstance(data, dict):
+                raise TypeError()
+            response_409_type_1 = CreateCypherQueryResponse409Type1.from_dict(data)
+
+
+
+            return response_409_type_1
+
+        response_409 = _parse_response_409(response.json())
+
+        return response_409
+
     if response.status_code == 422:
         def _parse_response_422(data: object) -> CreateCypherQueryResponse422Type1 | Error:
             try:
@@ -155,7 +180,7 @@ def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Re
         return None
 
 
-def _build_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Response[CreateCypherQueryResponse400Type1 | Error | CreateCypherQueryResponse401Type1 | Error | CreateCypherQueryResponse422Type1 | Error | CreateCypherQueryResponse500Type1 | Error | QueryResourceInfoResponse]:
+def _build_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Response[CreateCypherQueryResponse400Type1 | Error | CreateCypherQueryResponse401Type1 | Error | CreateCypherQueryResponse409Type1 | Error | CreateCypherQueryResponse422Type1 | Error | CreateCypherQueryResponse500Type1 | Error | QueryResourceInfoResponse]:
     return Response(
         status_code=HTTPStatus(response.status_code),
         content=response.content,
@@ -169,7 +194,7 @@ def sync_detailed(
     client: AuthenticatedClient | Client,
     body: CypherQueryRequest,
 
-) -> Response[CreateCypherQueryResponse400Type1 | Error | CreateCypherQueryResponse401Type1 | Error | CreateCypherQueryResponse422Type1 | Error | CreateCypherQueryResponse500Type1 | Error | QueryResourceInfoResponse]:
+) -> Response[CreateCypherQueryResponse400Type1 | Error | CreateCypherQueryResponse401Type1 | Error | CreateCypherQueryResponse409Type1 | Error | CreateCypherQueryResponse422Type1 | Error | CreateCypherQueryResponse500Type1 | Error | QueryResourceInfoResponse]:
     """ submit a cypher query request
 
      submit a query to the engine
@@ -183,7 +208,7 @@ def sync_detailed(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[CreateCypherQueryResponse400Type1 | Error | CreateCypherQueryResponse401Type1 | Error | CreateCypherQueryResponse422Type1 | Error | CreateCypherQueryResponse500Type1 | Error | QueryResourceInfoResponse]
+        Response[CreateCypherQueryResponse400Type1 | Error | CreateCypherQueryResponse401Type1 | Error | CreateCypherQueryResponse409Type1 | Error | CreateCypherQueryResponse422Type1 | Error | CreateCypherQueryResponse500Type1 | Error | QueryResourceInfoResponse]
      """
 
 
@@ -203,7 +228,7 @@ def sync(
     client: AuthenticatedClient | Client,
     body: CypherQueryRequest,
 
-) -> CreateCypherQueryResponse400Type1 | Error | CreateCypherQueryResponse401Type1 | Error | CreateCypherQueryResponse422Type1 | Error | CreateCypherQueryResponse500Type1 | Error | QueryResourceInfoResponse | None:
+) -> CreateCypherQueryResponse400Type1 | Error | CreateCypherQueryResponse401Type1 | Error | CreateCypherQueryResponse409Type1 | Error | CreateCypherQueryResponse422Type1 | Error | CreateCypherQueryResponse500Type1 | Error | QueryResourceInfoResponse | None:
     """ submit a cypher query request
 
      submit a query to the engine
@@ -217,7 +242,7 @@ def sync(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        CreateCypherQueryResponse400Type1 | Error | CreateCypherQueryResponse401Type1 | Error | CreateCypherQueryResponse422Type1 | Error | CreateCypherQueryResponse500Type1 | Error | QueryResourceInfoResponse
+        CreateCypherQueryResponse400Type1 | Error | CreateCypherQueryResponse401Type1 | Error | CreateCypherQueryResponse409Type1 | Error | CreateCypherQueryResponse422Type1 | Error | CreateCypherQueryResponse500Type1 | Error | QueryResourceInfoResponse
      """
 
 
@@ -232,7 +257,7 @@ async def asyncio_detailed(
     client: AuthenticatedClient | Client,
     body: CypherQueryRequest,
 
-) -> Response[CreateCypherQueryResponse400Type1 | Error | CreateCypherQueryResponse401Type1 | Error | CreateCypherQueryResponse422Type1 | Error | CreateCypherQueryResponse500Type1 | Error | QueryResourceInfoResponse]:
+) -> Response[CreateCypherQueryResponse400Type1 | Error | CreateCypherQueryResponse401Type1 | Error | CreateCypherQueryResponse409Type1 | Error | CreateCypherQueryResponse422Type1 | Error | CreateCypherQueryResponse500Type1 | Error | QueryResourceInfoResponse]:
     """ submit a cypher query request
 
      submit a query to the engine
@@ -246,7 +271,7 @@ async def asyncio_detailed(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[CreateCypherQueryResponse400Type1 | Error | CreateCypherQueryResponse401Type1 | Error | CreateCypherQueryResponse422Type1 | Error | CreateCypherQueryResponse500Type1 | Error | QueryResourceInfoResponse]
+        Response[CreateCypherQueryResponse400Type1 | Error | CreateCypherQueryResponse401Type1 | Error | CreateCypherQueryResponse409Type1 | Error | CreateCypherQueryResponse422Type1 | Error | CreateCypherQueryResponse500Type1 | Error | QueryResourceInfoResponse]
      """
 
 
@@ -266,7 +291,7 @@ async def asyncio(
     client: AuthenticatedClient | Client,
     body: CypherQueryRequest,
 
-) -> CreateCypherQueryResponse400Type1 | Error | CreateCypherQueryResponse401Type1 | Error | CreateCypherQueryResponse422Type1 | Error | CreateCypherQueryResponse500Type1 | Error | QueryResourceInfoResponse | None:
+) -> CreateCypherQueryResponse400Type1 | Error | CreateCypherQueryResponse401Type1 | Error | CreateCypherQueryResponse409Type1 | Error | CreateCypherQueryResponse422Type1 | Error | CreateCypherQueryResponse500Type1 | Error | QueryResourceInfoResponse | None:
     """ submit a cypher query request
 
      submit a query to the engine
@@ -280,7 +305,7 @@ async def asyncio(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        CreateCypherQueryResponse400Type1 | Error | CreateCypherQueryResponse401Type1 | Error | CreateCypherQueryResponse422Type1 | Error | CreateCypherQueryResponse500Type1 | Error | QueryResourceInfoResponse
+        CreateCypherQueryResponse400Type1 | Error | CreateCypherQueryResponse401Type1 | Error | CreateCypherQueryResponse409Type1 | Error | CreateCypherQueryResponse422Type1 | Error | CreateCypherQueryResponse500Type1 | Error | QueryResourceInfoResponse
      """
 
 

@@ -915,6 +915,33 @@ public class PersistentResourceStoreIT implements BaseITMarker {
                 client.prepareGet(PersistentResourceStore.SYSTEM, "o2").get().getSource().containsKey(SystemResourceKind.OWNER));
     }
 
+    /** Q120: what stops a new query from taking the id of a saved one, also after a restart or on another engine task */
+    @Test
+    public void testSavedQueryIsOwnedByAnotherOnlyForOtherCallersAndUntilItExpires() {
+        dropSystemIndex();
+        Assert.assertFalse("no index yet", store.isOwnedByAnother("o1", "bob"));
+        store.getQueryResources();
+        org.slf4j.MDC.put(com.yangdb.fuse.dispatcher.resource.store.ResourceOwner.MDC_KEY, "alice");
+        try {
+            store.addQueryResource(queryResource("o1", "owned"));
+            Query query = Query.Builder.instance().withName("old").withOnt("Dragons").build();
+            store.addQueryResource(new QueryResource(new CreateQueryRequest("old", "old", query), query, null,
+                    new QueryMetadata(StorageType._volatile, "old", "old", false, 1000L, 1L), PlanWithCost.EMPTY_PLAN));
+        } finally {
+            org.slf4j.MDC.remove(com.yangdb.fuse.dispatcher.resource.store.ResourceOwner.MDC_KEY);
+        }
+        store.addQueryResource(queryResource("o2", "no owner"));
+        new SystemIndexApiKeyStore(() -> client).create(new ApiKeyRecord("k9", "etl", "read", "abc123", 1000L, "admin", 5000L, null, null));
+
+        Assert.assertTrue(store.isOwnedByAnother("o1", "bob"));
+        Assert.assertFalse(store.isOwnedByAnother("o1", "alice"));
+        Assert.assertEquals("read back with its owner", "alice", store.getQueryResource("o1").get().getOwner());
+        Assert.assertFalse("expired", store.isOwnedByAnother("old", "bob"));
+        Assert.assertFalse("no owner", store.isOwnedByAnother("o2", "bob"));
+        Assert.assertFalse("unknown", store.isOwnedByAnother("nope", "bob"));
+        Assert.assertTrue("a document of another kind", store.isOwnedByAnother("api_key:k9", "alice"));
+    }
+
     @Test
     public void testApiKeyRoundTripRevokeAndTheQueryListingNeverShowsKeys() {
         SystemIndexApiKeyStore keys = new SystemIndexApiKeyStore(() -> client);

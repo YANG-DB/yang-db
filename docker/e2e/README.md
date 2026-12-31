@@ -105,7 +105,7 @@ failure, the job uploads the suite output and the YANG-DB and OpenSearch contain
 ## With API authentication on (F1a)
 `auth_e2e.py` checks the engine with `fuse.auth.enabled = true`: health open, 401 without or with wrong credentials,
 401 on `/sys/*` and `/fuse/metrics`, an admin creates a `read` key, the key runs documented queries, 403 for it on
-admin routes, the config answer redacted, a revoked key refused. CI's Docker e2e job runs it last: it recreates the
+admin routes, 409 for another caller's query id, the config answer redacted, a revoked key refused. CI's Docker e2e job runs it last: it recreates the
 engine container with `YANGDB_ADMIN_PASSWORD_HASH` set (`tools/hash_password.py`), appends `auth_on.conf` to its config
 and restarts it. Every script here sends the `YANGDB_AUTH` environment variable, when set, as the `Authorization`
 header (`ApiKey ydb_...` or `Basic ...`), so the suite also runs against an engine with authentication on:

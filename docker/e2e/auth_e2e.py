@@ -9,7 +9,7 @@ admin's password hash in YANGDB_ADMIN_PASSWORD_HASH (the hash comes from the env
 
 Checks: health stays open; 401 without or with wrong credentials; 401 on /sys/* and /fuse/metrics without
 credentials; an admin creates a read key; the key works (whoami, the Python client's health() and cypher(), documented
-queries through YANGDB_AUTH); 403 for the read key on admin routes and on deletes; /fuse/internal/config is redacted; a revoked key is refused. Exits non-zero on any failure.
+queries through YANGDB_AUTH); 403 for the read key on admin routes and on deletes; 409 for another caller's query id; /fuse/internal/config is redacted; a revoked key is refused. Exits non-zero on any failure.
 Python 3 standard library only, but for the Python client check (clients/python installed, or httpx and attrs for its
 source tree).
 """
@@ -124,6 +124,16 @@ def main(argv=None):
     check(s == 403, "the read key can't delete a query: 403", s)
     s, _, _ = call(f, "DELETE", "/fuse/query/e2e-auth-delete/cursor/1", reader)
     check(s == 403, "the read key can't delete a cursor: 403", s)
+    # Q120: a query id belongs to its creator (before, the new query replaced the other caller's)
+    mine = {"id": "e2e-auth-owner", "name": "e2e-auth-owner", "ontology": "Dragons", "query": "MATCH (d:Dragon) RETURN d"}
+    s, _, _ = call(f, "POST", "/fuse/query/cypher", admin, mine)
+    check(s == 201, "the admin creates a query", s)
+    s, body, _ = call(f, "POST", "/fuse/query/cypher", reader, dict(mine, query="MATCH (p:Person) RETURN p"))
+    check(s == 409, "the read key can't take the admin's query id: 409", f"{s} {str(body)[:200]}")
+    s, _, _ = call(f, "POST", "/fuse/query/cypher", admin, mine)
+    check(s == 201, "the admin uses their own id again: 201", s)
+    s, _, _ = call(f, "DELETE", "/fuse/query/e2e-auth-owner", admin)
+    check(s == 202, "the admin deletes that query: 202", s)
     s, _, _ = call(f, "DELETE", "/fuse/query/e2e-auth-delete", admin)
     check(s == 202, "the admin deletes the query: 202", s)
     s, _, _ = call(f, "DELETE", "/fuse/query/e2e-auth-delete", admin)

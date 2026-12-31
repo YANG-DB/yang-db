@@ -29,6 +29,7 @@ import com.yangdb.fuse.dispatcher.query.QueryTransformer;
 import com.yangdb.fuse.dispatcher.resource.CursorResource;
 import com.yangdb.fuse.dispatcher.resource.PageResource;
 import com.yangdb.fuse.dispatcher.resource.QueryResource;
+import com.yangdb.fuse.dispatcher.resource.store.ResourceOwner;
 import com.yangdb.fuse.dispatcher.resource.store.ResourceStore;
 import com.yangdb.fuse.dispatcher.urlSupplier.AppUrlSupplier;
 import com.yangdb.fuse.dispatcher.utils.GraphApiUtils;
@@ -377,6 +378,7 @@ public abstract class QueryDriverBase implements QueryDriver {
      */
     private Optional<QueryResourceInfo> create(CreateQueryRequest request, QueryMetadata metadata, Query query) {
         try {
+            refuseAnotherCallersId(metadata.getId());
             AsgQuery asgQuery = transform(query);
             asgQuery = rewrite(asgQuery);
 
@@ -389,7 +391,7 @@ public abstract class QueryDriverBase implements QueryDriver {
             //create inner query
             final List<QueryResource> innerQuery = compositeQuery(request, metadata, asgQuery);
             //outer most query resource
-            this.resourceStore.addQueryResource(createResource(request, query, asgQuery, metadata)
+            this.store(createResource(request, query, asgQuery, metadata)
                     .withInnerQueryResources(innerQuery));
 
             return Optional.of(new QueryResourceInfo(
@@ -405,6 +407,22 @@ public abstract class QueryDriverBase implements QueryDriver {
             return Optional.of(new QueryResourceInfo().error(
                     new FuseError(Query.class.getSimpleName(),err)));
         }
+    }
+
+    /**
+     * Q120: an id that another caller's query has is refused (409): the new query would replace that one, and its
+     * creator would read the new query's rows. Not checked when authentication is off
+     */
+    private void refuseAnotherCallersId(String queryId) {
+        final String caller = ResourceOwner.current();
+        if (caller != null && this.resourceStore.isOwnedByAnother(queryId, caller)) {
+            throw new FuseError.FuseErrorException(new FuseError.Conflict(Query.class.getSimpleName(),
+                    "The query id[" + queryId + "] is taken by another caller: use another id"));
+        }
+    }
+
+    private void store(QueryResource query) {
+        this.resourceStore.addQueryResource(query.withOwner(ResourceOwner.current()));
     }
 
     /**
@@ -472,6 +490,7 @@ public abstract class QueryDriverBase implements QueryDriver {
         //inner recursive query hierarchy - only one level hierarchy allowed
 //        final List<QueryResource> innerQuery = compositeQuery(request, metadata, outer);
 
+        refuseAnotherCallersId(metadata.getId() + "->" + inner.getName());
         Query query = inner.getOrigin();
         final QueryResource resource = createResource(
                 new CreateQueryRequest(request.getId() + "->" + inner.getName(),
@@ -484,7 +503,7 @@ public abstract class QueryDriverBase implements QueryDriver {
                         metadata.isSearchPlan(),
                         metadata.getCreationTime(),
                         metadata.getTtl()));
-        this.resourceStore.addQueryResource(resource);
+        this.store(resource);
         return resource;
         //return query resource
     }
@@ -499,6 +518,7 @@ public abstract class QueryDriverBase implements QueryDriver {
      */
     protected Optional<QueryResourceInfo> create(CreateJsonQueryRequest request, QueryMetadata metadata) {
         try {
+            refuseAnotherCallersId(metadata.getId());
             QueryInfo<String> queryInfo = new QueryInfo<>(request.getQuery(), request.getName(), request.getType(), request.getOntology())
                     .parameters(request.getParameters());
             AsgQuery asgQuery = transform(queryInfo);
@@ -533,7 +553,7 @@ public abstract class QueryDriverBase implements QueryDriver {
             final List<QueryResource> innerQuery = compositeQuery(request, metadata, asgQuery);
 
             //outer most query resource
-            this.resourceStore.addQueryResource(createResource(
+            this.store(createResource(
                     new CreateQueryRequest(request.getId(),
                             request.getName(),
                             build,
@@ -593,6 +613,8 @@ public abstract class QueryDriverBase implements QueryDriver {
 
     private boolean shortestPathRungHasRow(CreateJsonQueryRequest request, QueryMetadata metadata, QueryInfo<String> queryInfo, int k) {
         final String probeId = metadata.getId() + "_shortestPath_" + k;
+        // before the try: its finally deletes the probe
+        refuseAnotherCallersId(probeId);
         try {
             AsgQuery rung = AsgShortestPath.rung(transform(queryInfo), k);
             rung.setName(metadata.getName());
@@ -605,7 +627,7 @@ public abstract class QueryDriverBase implements QueryDriver {
             final QueryMetadata probe = new QueryMetadata(metadata.getType(), metadata.getStorageType(), probeId,
                     metadata.getName(), metadata.isSearchPlan(), System.currentTimeMillis(), metadata.getTtl());
             final Query build = Query.Builder.instance().withOnt(rung.getOnt()).withName(queryInfo.getQueryName()).build();
-            this.resourceStore.addQueryResource(createResource(new CreateQueryRequest(probeId, request.getName(), build,
+            this.store(createResource(new CreateQueryRequest(probeId, request.getName(), build,
                     request.getPlanTraceOptions(), new CreatePathsCursorRequest()), build, rung, probe));
             final Optional<CursorResourceInfo> cursor = this.cursorDriver.create(probeId, new CreatePathsCursorRequest());
             if (!cursor.isPresent() || cursor.get().getError() != null) {

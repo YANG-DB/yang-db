@@ -152,8 +152,11 @@ public class OpenApiStatusesTest {
         Status unprocessable = controller.create(jsonRequest()).status();
         when(driver.create(any(CreateJsonQueryRequest.class))).thenReturn(failed(new FuseError("Query", "failed")));
         Status failed = controller.create(jsonRequest()).status();
+        when(driver.create(any(CreateJsonQueryRequest.class))).thenReturn(failed(new FuseError.Conflict("Query", "taken")));
+        Status taken = controller.create(jsonRequest()).status();
         for (String path : QUERY_CREATE) {
             assertSuccess(created, "post", path);
+            assertDocuments(taken, "post", path);
             assertDocuments(refused, "post", path);
             assertDocuments(unprocessable, "post", path);
             assertDocuments(failed, "post", path);
@@ -161,11 +164,13 @@ public class OpenApiStatusesTest {
     }
 
     @Test
-    public void testCallRouteDocuments201() {
+    public void testCallRouteDocuments201AndTheTakenId() {
         QueryDriver driver = mock(QueryDriver.class);
         when(driver.call(any(ExecuteStoredQueryRequest.class))).thenReturn(Optional.of(new QueryResourceInfo()));
         StandardQueryController controller = new StandardQueryController(driver, null, null);
         assertSuccess(controller.callAndFetch(new ExecuteStoredQueryRequest()).status(), "post", "/query/call");
+        when(driver.call(any(ExecuteStoredQueryRequest.class))).thenReturn(failed(new FuseError.Conflict("Query", "taken")));
+        assertDocuments(controller.callAndFetch(new ExecuteStoredQueryRequest()).status(), "post", "/query/call");
     }
 
     @Test

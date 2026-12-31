@@ -1185,6 +1185,9 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
           "422": {
             "$ref": "#/components/responses/Unprocessable"
           },
@@ -1224,6 +1227,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
           },
           "500": {
             "$ref": "#/components/responses/ServerError"
@@ -1266,6 +1272,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
           },
           "422": {
             "$ref": "#/components/responses/Unprocessable"
@@ -1677,6 +1686,9 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
           "422": {
             "$ref": "#/components/responses/Unprocessable"
           },
@@ -1883,6 +1895,9 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
           "422": {
             "$ref": "#/components/responses/Unprocessable"
           },
@@ -2088,6 +2103,9 @@
           },
           "401": {
             "$ref": "#/components/responses/Unauthorized"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
           },
           "422": {
             "$ref": "#/components/responses/Unprocessable"
@@ -2527,6 +2545,9 @@
           "404": {
             "$ref": "#/components/responses/NotFound",
             "description": "Unknown language"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
           },
           "422": {
             "$ref": "#/components/responses/Unprocessable"
@@ -11486,7 +11507,7 @@
         }
       },
       "Conflict": {
-        "description": "Conflict: the cursor or query is in a state that refuses the call, such as a cursor whose iterator was lost in a restart (Q46, Q55), or that another engine task holds (F35.3b). In the second case the `Retry-After` header and `retryAfterSeconds` say when to ask again: a cursor on a point in time then continues on the task that is asked. Without them, asking again does not help. Where the error is depends on the route: the body itself (authentication, an unknown language), `data` (the `/run` routes), `data.error` (query create and `nextPageData`) or `error` (page create, where it is the exception: its text is `message`, with `budget`, `limit` and `hop` next to it).",
+        "description": "Conflict: the cursor or query is in a state that refuses the call, such as a cursor whose iterator was lost in a restart (Q46, Q55), or that another engine task holds (F35.3b). In the second case the `Retry-After` header and `retryAfterSeconds` say when to ask again: a cursor on a point in time then continues on the task that is asked. Without them, asking again does not help. Creating or calling a query answers it, with authentication on, when the id belongs to a query another caller created (Q120): use another id. Where the error is depends on the route: the body itself (authentication, an unknown language), `data` (the `/run` routes), `data.error` (query create and `nextPageData`) or `error` (page create, where it is the exception: its text is `message`, with `budget`, `limit` and `hop` next to it).",
         "headers": {
           "Retry-After": {
             "description": "seconds until the other engine task's hold on the cursor runs out; only on a page of a cursor another engine task holds",

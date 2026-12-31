@@ -10,6 +10,7 @@ from ... import errors
 
 from ...models.create_sparql_query_response_400_type_1 import CreateSparqlQueryResponse400Type1
 from ...models.create_sparql_query_response_401_type_1 import CreateSparqlQueryResponse401Type1
+from ...models.create_sparql_query_response_409_type_1 import CreateSparqlQueryResponse409Type1
 from ...models.create_sparql_query_response_422_type_1 import CreateSparqlQueryResponse422Type1
 from ...models.create_sparql_query_response_500_type_1 import CreateSparqlQueryResponse500Type1
 from ...models.error import Error
@@ -45,7 +46,7 @@ def _get_kwargs(
 
 
 
-def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> CreateSparqlQueryResponse400Type1 | Error | CreateSparqlQueryResponse401Type1 | Error | CreateSparqlQueryResponse422Type1 | Error | CreateSparqlQueryResponse500Type1 | Error | QueryResourceInfoResponse | None:
+def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> CreateSparqlQueryResponse400Type1 | Error | CreateSparqlQueryResponse401Type1 | Error | CreateSparqlQueryResponse409Type1 | Error | CreateSparqlQueryResponse422Type1 | Error | CreateSparqlQueryResponse500Type1 | Error | QueryResourceInfoResponse | None:
     if response.status_code == 201:
         response_201 = QueryResourceInfoResponse.from_dict(response.json())
 
@@ -101,6 +102,30 @@ def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Re
 
         return response_401
 
+    if response.status_code == 409:
+        def _parse_response_409(data: object) -> CreateSparqlQueryResponse409Type1 | Error:
+            try:
+                if not isinstance(data, dict):
+                    raise TypeError()
+                response_409_type_0 = Error.from_dict(data)
+
+
+
+                return response_409_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            if not isinstance(data, dict):
+                raise TypeError()
+            response_409_type_1 = CreateSparqlQueryResponse409Type1.from_dict(data)
+
+
+
+            return response_409_type_1
+
+        response_409 = _parse_response_409(response.json())
+
+        return response_409
+
     if response.status_code == 422:
         def _parse_response_422(data: object) -> CreateSparqlQueryResponse422Type1 | Error:
             try:
@@ -155,7 +180,7 @@ def _parse_response(*, client: AuthenticatedClient | Client, response: httpx2.Re
         return None
 
 
-def _build_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Response[CreateSparqlQueryResponse400Type1 | Error | CreateSparqlQueryResponse401Type1 | Error | CreateSparqlQueryResponse422Type1 | Error | CreateSparqlQueryResponse500Type1 | Error | QueryResourceInfoResponse]:
+def _build_response(*, client: AuthenticatedClient | Client, response: httpx2.Response) -> Response[CreateSparqlQueryResponse400Type1 | Error | CreateSparqlQueryResponse401Type1 | Error | CreateSparqlQueryResponse409Type1 | Error | CreateSparqlQueryResponse422Type1 | Error | CreateSparqlQueryResponse500Type1 | Error | QueryResourceInfoResponse]:
     return Response(
         status_code=HTTPStatus(response.status_code),
         content=response.content,
@@ -169,7 +194,7 @@ def sync_detailed(
     client: AuthenticatedClient | Client,
     body: SparqlQueryRequest,
 
-) -> Response[CreateSparqlQueryResponse400Type1 | Error | CreateSparqlQueryResponse401Type1 | Error | CreateSparqlQueryResponse422Type1 | Error | CreateSparqlQueryResponse500Type1 | Error | QueryResourceInfoResponse]:
+) -> Response[CreateSparqlQueryResponse400Type1 | Error | CreateSparqlQueryResponse401Type1 | Error | CreateSparqlQueryResponse409Type1 | Error | CreateSparqlQueryResponse422Type1 | Error | CreateSparqlQueryResponse500Type1 | Error | QueryResourceInfoResponse]:
     """ submit a sparql query request
 
      submit a sparql to the engine
@@ -185,7 +210,7 @@ def sync_detailed(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[CreateSparqlQueryResponse400Type1 | Error | CreateSparqlQueryResponse401Type1 | Error | CreateSparqlQueryResponse422Type1 | Error | CreateSparqlQueryResponse500Type1 | Error | QueryResourceInfoResponse]
+        Response[CreateSparqlQueryResponse400Type1 | Error | CreateSparqlQueryResponse401Type1 | Error | CreateSparqlQueryResponse409Type1 | Error | CreateSparqlQueryResponse422Type1 | Error | CreateSparqlQueryResponse500Type1 | Error | QueryResourceInfoResponse]
      """
 
 
@@ -205,7 +230,7 @@ def sync(
     client: AuthenticatedClient | Client,
     body: SparqlQueryRequest,
 
-) -> CreateSparqlQueryResponse400Type1 | Error | CreateSparqlQueryResponse401Type1 | Error | CreateSparqlQueryResponse422Type1 | Error | CreateSparqlQueryResponse500Type1 | Error | QueryResourceInfoResponse | None:
+) -> CreateSparqlQueryResponse400Type1 | Error | CreateSparqlQueryResponse401Type1 | Error | CreateSparqlQueryResponse409Type1 | Error | CreateSparqlQueryResponse422Type1 | Error | CreateSparqlQueryResponse500Type1 | Error | QueryResourceInfoResponse | None:
     """ submit a sparql query request
 
      submit a sparql to the engine
@@ -221,7 +246,7 @@ def sync(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        CreateSparqlQueryResponse400Type1 | Error | CreateSparqlQueryResponse401Type1 | Error | CreateSparqlQueryResponse422Type1 | Error | CreateSparqlQueryResponse500Type1 | Error | QueryResourceInfoResponse
+        CreateSparqlQueryResponse400Type1 | Error | CreateSparqlQueryResponse401Type1 | Error | CreateSparqlQueryResponse409Type1 | Error | CreateSparqlQueryResponse422Type1 | Error | CreateSparqlQueryResponse500Type1 | Error | QueryResourceInfoResponse
      """
 
 
@@ -236,7 +261,7 @@ async def asyncio_detailed(
     client: AuthenticatedClient | Client,
     body: SparqlQueryRequest,
 
-) -> Response[CreateSparqlQueryResponse400Type1 | Error | CreateSparqlQueryResponse401Type1 | Error | CreateSparqlQueryResponse422Type1 | Error | CreateSparqlQueryResponse500Type1 | Error | QueryResourceInfoResponse]:
+) -> Response[CreateSparqlQueryResponse400Type1 | Error | CreateSparqlQueryResponse401Type1 | Error | CreateSparqlQueryResponse409Type1 | Error | CreateSparqlQueryResponse422Type1 | Error | CreateSparqlQueryResponse500Type1 | Error | QueryResourceInfoResponse]:
     """ submit a sparql query request
 
      submit a sparql to the engine
@@ -252,7 +277,7 @@ async def asyncio_detailed(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[CreateSparqlQueryResponse400Type1 | Error | CreateSparqlQueryResponse401Type1 | Error | CreateSparqlQueryResponse422Type1 | Error | CreateSparqlQueryResponse500Type1 | Error | QueryResourceInfoResponse]
+        Response[CreateSparqlQueryResponse400Type1 | Error | CreateSparqlQueryResponse401Type1 | Error | CreateSparqlQueryResponse409Type1 | Error | CreateSparqlQueryResponse422Type1 | Error | CreateSparqlQueryResponse500Type1 | Error | QueryResourceInfoResponse]
      """
 
 
@@ -272,7 +297,7 @@ async def asyncio(
     client: AuthenticatedClient | Client,
     body: SparqlQueryRequest,
 
-) -> CreateSparqlQueryResponse400Type1 | Error | CreateSparqlQueryResponse401Type1 | Error | CreateSparqlQueryResponse422Type1 | Error | CreateSparqlQueryResponse500Type1 | Error | QueryResourceInfoResponse | None:
+) -> CreateSparqlQueryResponse400Type1 | Error | CreateSparqlQueryResponse401Type1 | Error | CreateSparqlQueryResponse409Type1 | Error | CreateSparqlQueryResponse422Type1 | Error | CreateSparqlQueryResponse500Type1 | Error | QueryResourceInfoResponse | None:
     """ submit a sparql query request
 
      submit a sparql to the engine
@@ -288,7 +313,7 @@ async def asyncio(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        CreateSparqlQueryResponse400Type1 | Error | CreateSparqlQueryResponse401Type1 | Error | CreateSparqlQueryResponse422Type1 | Error | CreateSparqlQueryResponse500Type1 | Error | QueryResourceInfoResponse
+        CreateSparqlQueryResponse400Type1 | Error | CreateSparqlQueryResponse401Type1 | Error | CreateSparqlQueryResponse409Type1 | Error | CreateSparqlQueryResponse422Type1 | Error | CreateSparqlQueryResponse500Type1 | Error | QueryResourceInfoResponse
      """
 
 

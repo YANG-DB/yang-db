@@ -133,8 +133,10 @@ The engine gets one IAM role (the stack creates it and prints its ARN as `TaskRo
 - since 0.16 (F1a) `fuse_system` also holds the API keys (`kind: api_key`, document id `api_key:<id>`): name, role,
   creator, times, and only the SHA-256 of the key's secret, never the secret. They are kept there even with
   `fuse.resources.durable = false`, and a query listing never shows them. With authentication on, query and cursor
-  documents carry the caller's name in `owner` (recorded only: any `read` principal still sees every query until F14).
-  The same `index` permission on `fuse_system` covers them;
+  documents carry the caller's name in `owner` (any `read` principal still sees every query until F14). Since 0.23.0 a
+  new query can't take the id of another caller's query (409, Q120): the engine reads `fuse_system` for that before it
+  creates a query, so with authentication on a failure to read it fails the query. The same `index` and `read` on
+  `fuse_system` cover all of it;
 - a CSV load of relationships reads the entity indices (a multi-get, for the fields copied onto the relationship), so the
   role needs read there too. Since 0.23.0 a row whose entity can't be read fails and is listed in the answer (Q112);
   before, it was stored without those fields;

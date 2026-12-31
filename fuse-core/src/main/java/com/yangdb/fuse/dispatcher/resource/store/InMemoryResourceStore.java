@@ -131,6 +131,13 @@ public class InMemoryResourceStore implements ResourceStore {
         return true;
     }
 
+    /** looking doesn't count as use: another caller's attempts don't keep the query from expiring */
+    @Override
+    public boolean isOwnedByAnother(String queryId, String caller) {
+        final QueryResource query = this.queryResources.get(queryId);
+        return query != null && query.getOwner() != null && !query.getOwner().equals(caller);
+    }
+
     @Override
     public boolean deleteQueryResource(String queryId) {
         this.lastUsed.remove(queryId);

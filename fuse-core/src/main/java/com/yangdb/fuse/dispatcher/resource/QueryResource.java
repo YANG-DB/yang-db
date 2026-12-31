@@ -94,6 +94,16 @@ public class QueryResource {
         rowsPaged.remove(cursorId);
     }
 
+    /** the caller that created the query ({@link com.yangdb.fuse.dispatcher.resource.store.ResourceOwner}), null when not known */
+    public QueryResource withOwner(String owner) {
+        this.owner = owner;
+        return this;
+    }
+
+    public String getOwner() {
+        return owner;
+    }
+
     public void addInnerQueryResource(QueryResource resource) {
         this.innerQueryResources.put(resource.getQueryMetadata().getId(), resource);
     }
@@ -204,6 +214,7 @@ public class QueryResource {
 
     //region Fields
     private boolean restored;
+    private String owner;
     private Query query;
     private CreateQueryRequest request;
     private QueryMetadata queryMetadata;

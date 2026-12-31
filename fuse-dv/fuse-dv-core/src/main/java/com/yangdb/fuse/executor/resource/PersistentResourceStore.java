@@ -285,7 +285,8 @@ public class PersistentResourceStore implements ResourceStore {
         final Optional<PlanWithCost<Plan, PlanDetailedCost>> plan = hit.get(PLAN) == null ? Optional.empty()
                 : planCodec.decode(hit.get(PLAN).toString(), asgQuery);
         final QueryResource resource = new QueryResource(request, query, asgQuery, queryMetadata,
-                plan.orElse(PlanWithCost.EMPTY_PLAN)).markRestored();
+                plan.orElse(PlanWithCost.EMPTY_PLAN)).markRestored()
+                .withOwner(hit.get(SystemResourceKind.OWNER) == null ? null : hit.get(SystemResourceKind.OWNER).toString());
         if (plan.isPresent() && hit.get(MAX_ROWS) != null)
             resource.withMaxRows(Integer.parseInt(hit.get(MAX_ROWS).toString()));
         return resource;
@@ -439,6 +440,21 @@ public class PersistentResourceStore implements ResourceStore {
         final GetResponse response = client.prepareGet(SYSTEM, queryId).get();
         if (!isQueryResource(response) || response.getSource().get(PLAN) == null) return Optional.empty();
         return Optional.of(response.getSource().get(PLAN).toString());
+    }
+
+    /** also true for a document of another kind (ids are shared in the system index): a query must not overwrite it */
+    @Override
+    public boolean isOwnedByAnother(String queryId, String caller) {
+        final GetResponse response;
+        try {
+            response = client.prepareGet(SYSTEM, queryId).get();
+        } catch (IndexNotFoundException e) {
+            return false;
+        }
+        if (!response.isExists()) return false;
+        if (!isQueryResource(response)) return true;
+        final Object owner = response.getSource().get(SystemResourceKind.OWNER);
+        return owner != null && !owner.equals(caller) && !isExpired(response.getSource());
     }
 
     @Override

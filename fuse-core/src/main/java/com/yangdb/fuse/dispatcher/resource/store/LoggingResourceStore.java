@@ -98,6 +98,11 @@ public class LoggingResourceStore implements ResourceStore {
     }
 
     @Override
+    public boolean isOwnedByAnother(String queryId, String caller) {
+        return this.innerResourceStore.isOwnedByAnother(queryId, caller);
+    }
+
+    @Override
     public boolean deleteQueryResource(String queryId) {
         Optional<QueryResource> queryResourceToDelete = this.innerResourceStore.getQueryResource(queryId);
         boolean b = this.innerResourceStore.deleteQueryResource(queryId);
