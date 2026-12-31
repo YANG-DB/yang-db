@@ -39,6 +39,7 @@ import com.yangdb.fuse.unipop.schemaProviders.GraphEdgeSchema;
 import com.yangdb.fuse.unipop.schemaProviders.GraphElementPropertySchema;
 import com.yangdb.fuse.unipop.schemaProviders.GraphVertexSchema;
 import com.yangdb.fuse.unipop.schemaProviders.SchemaFields;
+import com.yangdb.fuse.unipop.schemaProviders.indexPartitions.IndexPartitions;
 import com.yangdb.fuse.unipop.schemaProviders.indexPartitions.NestedIndexPartitions;
 import org.apache.tinkerpop.gremlin.process.traversal.Compare;
 import org.apache.tinkerpop.gremlin.process.traversal.Step;
@@ -266,8 +267,10 @@ final class AggregatePushdown {
         if (idField.isPresent() && (!onlyLabel(node) || source.getFilterOf().isPresent())) {
             return "two documents may have one id in the field '" + idField.get() + "', and a condition then holds for both";
         }
-        // a document whose type field names another entity is that entity, though it has the id field
-        if (idField.isPresent() && ProjectionAggregator.field(mapping, GlobalConstants.TYPE) != null) {
+        // a document whose type field names another entity is that entity, though it has the id field. Unless the mapping
+        // takes in new fields, a document may have a type that the mapping doesn't show
+        if (idField.isPresent() && (ProjectionAggregator.field(mapping, GlobalConstants.TYPE) != null
+                || !Set.of("true", "strict").contains(String.valueOf(mapping.getOrDefault("dynamic", true))))) {
             return "a document may be of another type than '" + source.getLabel() + "'";
         }
         List<GraphEdgeSchema> schemas = new ArrayList<>();
@@ -276,6 +279,10 @@ final class AggregatePushdown {
                 || !schemas.get(0).getEndB().get().getLabel().equals(Optional.of(targets.iterator().next()))
                 || !ids(schemas.get(0).getEndA().get()).equals(Collections.singletonList(idField.orElse(GlobalConstants._ID)))) {
             return "the relationship is not one field of the node's document";
+        }
+        // the engine reads the relationship from its own index, which may be a filtered alias of the node's
+        if (!indices(schemas.get(0).getIndexPartitions()).equals(indices(source.getIndexPartitions()))) {
+            return "the relationship is read from another index or alias than the node";
         }
         end = schemas.get(0).getEndB().get();
         List<GraphEdgeSchema> sources = DerivedVertexSearch.sources(context.getSchemaProvider(), targets.iterator().next());
@@ -290,6 +297,12 @@ final class AggregatePushdown {
         return null;
     }
 
+    private static Set<String> indices(Optional<IndexPartitions> partitions) {
+        Set<String> indices = new HashSet<>();
+        partitions.ifPresent(p -> p.getIndices().forEach(indices::add));
+        return indices;
+    }
+
     private static List<String> ids(GraphEdgeSchema.End end) {
         List<String> fields = new ArrayList<>();
         end.getIdFields().forEach(fields::add);
@@ -302,7 +315,9 @@ final class AggregatePushdown {
             return ids.get(0);
         }
         // the fold reads other types by the mapping of a field with the property's own name, which this one hasn't
-        if (!column.isKey() || property.getType() == null || !Set.of("STRING", "TEXT").contains(property.getType().toUpperCase())) {
+        // and an entity's type is its own, whatever the document says
+        if (!column.isKey() || GlobalConstants.TYPE.equals(property.getName()) || property.getType() == null
+                || !Set.of("STRING", "TEXT").contains(property.getType().toUpperCase())) {
             return null;
         }
         return end.getRedundantProperty(new GraphElementPropertySchema.Impl(property.getName(), property.getType()))
@@ -400,7 +415,7 @@ final class AggregatePushdown {
                 }
             }
             for (int i = 0; i < types.size(); i++) {
-                if (!sameInDocument(group.key().get(i), types.get(i))) {
+                if (!sameInDocument(group.key().get(i), types.get(i)) || i == endId && decimal(group.key().get(i))) {
                     why = "the documents may write the key " + group.key().get(i) + " in another way";
                     return null;
                 }
@@ -441,6 +456,11 @@ final class AggregatePushdown {
             default:
                 return true;
         }
+    }
+
+    /** the engine finds no end by an id that a document writes as a decimal, and the index doesn't show how it is written */
+    private static boolean decimal(Object id) {
+        return DECIMAL.matcher(id.toString()).matches() && !WHOLE.matcher(id.toString()).matches();
     }
 
     /**

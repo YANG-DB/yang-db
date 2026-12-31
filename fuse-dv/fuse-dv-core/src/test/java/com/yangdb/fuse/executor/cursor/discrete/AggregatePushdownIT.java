@@ -80,6 +80,7 @@ import org.apache.tinkerpop.gremlin.process.traversal.dsl.graph.GraphTraversal;
 import org.apache.tinkerpop.gremlin.process.traversal.dsl.graph.GraphTraversalSource;
 import org.apache.tinkerpop.gremlin.structure.Direction;
 import org.apache.tinkerpop.gremlin.structure.T;
+import org.apache.tinkerpop.gremlin.structure.Vertex;
 import org.junit.After;
 import org.junit.AfterClass;
 import org.junit.Before;
@@ -148,6 +149,10 @@ public class AggregatePushdownIT implements BaseITMarker {
     /** Airports are derived from both types of node, not only the pattern's */
     private boolean everySource;
     private Traversal<?, ?> endCondition;
+    /** where the relationship is read from */
+    private String relationships = INDEX;
+    /** the Airport has a property named type, from the document's airportCity */
+    private boolean typeOfTheEnd;
 
     @BeforeClass
     public static void connect() {
@@ -262,18 +267,19 @@ public class AggregatePushdownIT implements BaseITMarker {
         // an event index's entity (F21): its id is a field, which two documents may share
         nodes.add(new GraphVertexSchema.Impl("Flight", new GraphElementConstraint.Impl(__.start().has("num", new ExistsP<>())), Optional.empty(),
                 Optional.of(index), properties, Optional.of("num")));
-        List<GraphEdgeSchema> all = Arrays.asList(at("Dragon", GlobalConstants._ID, __.start().has(T.label, "Dragon"), index),
-                at("Flight", "num", __.start().has("num", new ExistsP<>()), index));
+        StaticIndexPartitions edges = new StaticIndexPartitions(relationships);
+        List<GraphEdgeSchema> all = Arrays.asList(at("Dragon", GlobalConstants._ID, __.start().has(T.label, "Dragon"), edges),
+                at("Flight", "num", __.start().has("num", new ExistsP<>()), edges));
         return new GraphElementSchemaProvider.Impl(nodes, everySource ? all : all.subList(label.equals("Flight") ? 1 : 0, label.equals("Flight") ? 2 : 1));
     }
 
     /** a Field relationship to a Derived entity, as GraphElementSchemaProviderJsonFactory makes it */
-    private static GraphEdgeSchema at(String source, String idField, Traversal<?, ?> constraint, StaticIndexPartitions index) {
+    private GraphEdgeSchema at(String source, String idField, Traversal<?, ?> constraint, StaticIndexPartitions index) {
         return new GraphEdgeSchema.Impl("At", new GraphElementConstraint.Impl(constraint),
                 Optional.of(new GraphEdgeSchema.End.Impl(Collections.singletonList(idField), Optional.of(source),
                         Collections.emptyList(), Optional.empty(), Optional.of(index))),
                 Optional.of(new GraphEdgeSchema.End.Impl(Collections.singletonList("airport"), Optional.of("Airport"), Arrays.asList(
-                        new GraphRedundantPropertySchema.Impl("city", "airportCity", "string"),
+                        new GraphRedundantPropertySchema.Impl(typeOfTheEnd ? "type" : "city", "airportCity", "string"),
                         new GraphRedundantPropertySchema.Impl("power", "power", "int")), Optional.empty(), Optional.empty())),
                 Direction.OUT, Optional.empty(), Optional.empty(), Optional.of(index), Collections.emptyList(),
                 new HashSet<>(Arrays.asList(GraphEdgeSchema.Application.endA, GraphEdgeSchema.Application.endB)));
@@ -376,6 +382,16 @@ public class AggregatePushdownIT implements BaseITMarker {
 
     private static Column end(String property) {
         return Column.key("a." + property, "a", property);
+    }
+
+    /** the matches of the pattern itself, without an aggregate, as {@code node-airport} */
+    private String matches(String source, boolean fromTheEnd) throws Exception {
+        hop(source, fromTheEnd);
+        List<String> matches = new ArrayList<>();
+        context(columns(COUNT)).getTraversal().forEachRemaining(path ->
+                matches.add(((Vertex) path.get("d")).id() + "-" + ((Vertex) path.get("a")).id()));
+        Collections.sort(matches);
+        return matches.toString();
     }
 
     private static TableQueryResult read(com.yangdb.fuse.dispatcher.cursor.Cursor<?> cursor, OnBreach onBreach) {
@@ -699,6 +715,75 @@ public class AggregatePushdownIT implements BaseITMarker {
     }
 
     @Test
+    public void testAPlainHopFindsWholeNumbersAndBooleansThatDocumentsWriteWithoutQuotes() throws Exception {
+        for (String type : Arrays.asList("keyword", "long")) {
+            for (String[] ids : new String[][]{{"'5'", "'7'"}, {"'5'", "7"}, {"5", "'7'"}, {"5", "7"}, {"5", "[7,8]"}}) {
+                numbered(type, "'num':" + ids[0] + ",'airport':" + ids[1]);
+                String expected = ids[1].startsWith("[") ? "[5-7, 5-8]" : "[5-7]";
+                assertEquals(type + " from the node " + Arrays.toString(ids), expected, matches("Flight", false));
+                assertEquals(type + " from the end " + Arrays.toString(ids), expected, matches("Flight", true));
+            }
+        }
+        numbered("keyword", "'num':'a','airport':true", "'num':false,'airport':'JFK'");
+        assertEquals("[a-true, false-JFK]", matches("Flight", false));
+        assertEquals("[a-true, false-JFK]", matches("Flight", true));
+        nodes("Dragon", "'airport':7", "'airport':'7'");
+        assertEquals("a document's own id is always text", "[0-7, 1-7]", matches("Dragon", false));
+        assertEquals("[0-7, 1-7]", matches("Dragon", true));
+    }
+
+    @Test
+    public void testAPlainHopFromTheEndTakesNoDecimalForAnotherId() throws Exception {
+        numbered("keyword", "'num':'a','airport':1.10", "'num':'b','airport':'1.1'", "'num':'c','airport':'1.10'");
+        assertEquals("a is of 1.10, which its document's reader calls 1.1", "[b-1.1, c-1.10]", matches("Flight", true));
+        numbered("double", "'num':1.5,'airport':2.5");
+        assertEquals("[]", matches("Flight", false));
+        assertEquals("[]", matches("Flight", true));
+        numbered("keyword", "'num':'a','airport':1.5");
+        hop("Flight", true);
+        assertEquals("[]", folded(end("id"), COUNT));
+        hop("Flight", false);
+        assertEquals("[[1.5, 1]]", folded(end("id"), COUNT));
+    }
+
+    @Test
+    public void testANullInAnArrayOfIdsIsNoId() throws Exception {
+        for (String num : Arrays.asList("'5'", "5")) {
+            numbered("keyword", "'num':" + num + ",'airport':['JFK',null]", "'num':'6','airport':[null]");
+            assertEquals("[5-JFK]", matches("Flight", false));
+            assertEquals("[5-JFK]", matches("Flight", true));
+            assertEquals("[[JFK, 1]]", hop("Flight", true, end("id"), COUNT));
+        }
+        numbered("keyword", "'num':[null,'5'],'airport':[null,'JFK']");
+        assertEquals("[5-JFK]", matches("Flight", false));
+        assertEquals("[5-JFK]", matches("Flight", true));
+        assertEquals("[[JFK, 1]]", hop("Flight", true, end("id"), COUNT));
+    }
+
+    /** new Flights, whose ids and airports are of this field type */
+    private static void numbered(String type, String... documents) {
+        client.admin().indices().prepareDelete(INDEX).setIndicesOptions(IndicesOptions.lenientExpandOpen()).get();
+        index(FIELDS.substring(FIELDS.indexOf(",") + 1) + NAME + ",'num':{'type':'" + type + "'},'airport':{'type':'" + type
+                + "'},'airportCity':{'type':'keyword'}", documents);
+    }
+
+    @Test
+    public void testARelationshipReadFromAFilteredAliasIsLeftToTheFold() throws Exception {
+        nodes("Flight", "'power':1,'airport':'JFK'", "'power':5,'airport':'JFK'");
+        client.admin().indices().prepareAliases().addAlias(INDEX, INDEX + "_strong", QueryBuilders.rangeQuery("power").gte(3)).get();
+        relationships = INDEX + "_strong";
+        assertEquals("[[JFK, 1]]", hop("Flight", false, end("id"), COUNT));
+        assertEquals("[[1]]", hop("Flight", false, COUNT));
+    }
+
+    @Test
+    public void testTheTypeOfTheEndIsItsEntitysNotAFieldsValue() throws Exception {
+        typeOfTheEnd = true;
+        nodes("Flight", "'airport':'JFK','airportCity':'hub'");
+        assertEquals("[[JFK, Airport, 1]]", hop("Flight", false, end("id"), end("type"), COUNT));
+    }
+
+    @Test
     public void testAPropertyOfADerivedEndNeedsItsIdAndOneValuePerId() throws Exception {
         index(FIELDS + NAME + AIRPORT, "'airport':'JFK','airportCity':'New York'", "'airport':'JFK','airportCity':'New York'",
                 "'airport':'LGA','airportCity':'New York'");
@@ -743,6 +828,11 @@ public class AggregatePushdownIT implements BaseITMarker {
         index(FIELDS + NAME + AIRPORT, "'num':'1','airport':'JFK'", "'num':'2','airport':'JFK','type':'Dragon'");
         hop("Flight", true);
         assertEquals("the second document is a Dragon", "[[JFK, 1]]", folded(end("id"), COUNT));
+        client.admin().indices().delete(new DeleteIndexRequest(INDEX)).actionGet();
+        client.admin().indices().prepareCreate(INDEX).setMapping(("{'dynamic':false,'properties':{" + (NAME + AIRPORT).substring(1) + "}}")
+                .replace('\'', '"')).get();
+        add(0, "'num':'1','airport':'JFK'", "'num':'2','airport':'JFK','type':'Dragon'");
+        assertEquals("the mapping doesn't show the type", "[[JFK, 1]]", folded(end("id"), COUNT));
     }
 
     @Test

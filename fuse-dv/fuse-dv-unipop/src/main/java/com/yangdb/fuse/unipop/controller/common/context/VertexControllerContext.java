@@ -85,10 +85,13 @@ public interface VertexControllerContext extends BulkContext, DirectionContext, 
             return bulkVertices.values();
         }
 
-        /** a vertex's id is text, but a document may hold it as a number */
+        /**
+         * a vertex's id is text, but a document may hold it as a whole number or a boolean. A decimal is no id: the
+         * index holds 1.10 as it is written, the document's reader returns 1.1, and that may be another vertex
+         */
         @Override
         public Vertex getVertex(Object id) {
-            return id == null ? null : this.bulkVertices.get(id.toString());
+            return id == null || id instanceof Double || id instanceof Float ? null : this.bulkVertices.get(id.toString());
         }
         //endregion
         //region Fields

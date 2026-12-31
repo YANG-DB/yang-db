@@ -30,8 +30,13 @@ import java.util.*;
 public class MapHelper {
     //region Public Static Methods
     static public <T> Optional<T> value(Map<String, Object> map, String key) {
-        List<T> values = values(map, key);
+        List<T> values = present(map, key);
         return values.isEmpty() ? Optional.empty() : Optional.of(values.get(0));
+    }
+
+    /** the values without the nulls an array may hold, which OpenSearch doesn't index */
+    static public <T> List<T> present(Map<String, Object> map, String key) {
+        return Stream.ofAll(MapHelper.<T>values(map, key)).filter(Objects::nonNull).toJavaList();
     }
 
     static public <T> List<T> values(Map<String, Object> map, String key) {
@@ -94,9 +99,10 @@ public class MapHelper {
             } else {
                 if (List.class.isAssignableFrom(mapValue.getClass())) {
                     List<T> list = (List<T>)mapValue;
-                    if (list.size() > 0 && Map.class.isAssignableFrom(list.get(0).getClass())) {
+                    if (list.stream().anyMatch(value -> value instanceof Map)) {
                         final int pathIndexRec = index + 1;
                         return Stream.ofAll(list)
+                                .filter(value -> value instanceof Map)
                                 .map(value -> (Map<String, Object>)value)
                                 .flatMap(listMap -> MapHelper.<T>values(listMap, path, pathIndexRec))
                                 .toJavaList();

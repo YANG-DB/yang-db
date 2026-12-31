@@ -248,7 +248,7 @@ keys are counted by the fold in slice 2.
 
 These send a count to the fold. It is correct, and as slow as reading the matches:
 
-- a property that is **renamed** (the ontology name differs from the field), or a type with its **own `idField`**, subtypes or several indices;
+- a property that is **renamed** (the ontology name differs from the field), or a type with its **own `idField`** (except in the hop below), subtypes or several indices;
 - a mapping that changes `_source`, `_routing` or `_field_names`, uses `copy_to`, or sets a field option the engine doesn't know to be harmless
   (`normalizer` and `null_value` change the indexed value, so they are not on the list);
 - a document with its own routing value, or a malformed value kept by `ignore_malformed` (`_ignored`);

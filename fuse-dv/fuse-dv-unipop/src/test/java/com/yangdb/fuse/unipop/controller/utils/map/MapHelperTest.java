@@ -31,6 +31,18 @@ public class MapHelperTest {
     }
 
     @Test
+    public void testANullInAnArrayIsNoValue() {
+        Map<String, Object> doc = doc();
+        doc.put("num", Arrays.asList(null, "5"));
+        doc.put("none", Collections.singletonList(null));
+        doc.put("airport", Arrays.asList(null, Collections.singletonMap("id", Arrays.asList(null, "JFK")), Collections.singletonMap("id", "LHR")));
+        Assert.assertEquals(Optional.of("5"), MapHelper.value(doc, "num"));
+        Assert.assertEquals(Optional.empty(), MapHelper.value(doc, "none"));
+        Assert.assertEquals(Arrays.asList("JFK", "LHR"), MapHelper.present(doc, "airport.id"));
+        Assert.assertEquals("as the document has it", Arrays.asList(null, "5"), MapHelper.values(doc, "num"));
+    }
+
+    @Test
     public void nothingBeyondOneSubField() {
         Assert.assertEquals(Optional.empty(), MapHelper.value(doc(), "userId.keyword.more"));
         Assert.assertEquals(Optional.empty(), MapHelper.value(doc(), "missing.keyword"));

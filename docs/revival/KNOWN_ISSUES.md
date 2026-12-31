@@ -700,13 +700,33 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 - **Limits:** two callers who create the same new id at the same moment can both pass the check, and the later write wins. When `fuse_system` can't be read, the query fails instead of being created; `POST /fuse/query/call` and the `/run` routes can carry that error in a 201 body, as they do other errors. Saving a query is best-effort: when it fails, other engine tasks see its id as free. With several engine tasks, one that still holds the old query in memory keeps answering 409 until its copy expires, also after an `admin` deleted the query through another task. A create refused at a derived id (`<id>-><name>`, or `call[<id>]` of a parameterized query) can leave the parts made before it stored under the refused caller's name. Any `read` caller still reads every query and moves every cursor (F14).
 - Tests: `QueryDriverBaseQueryIdOwnerTest`, `ResourceStoreFactoryTest`, `PersistentResourceStoreIT`, `StandardQueryControllerRefusalStatusTest`, `OpenApiStatusesTest`, `docker/e2e/auth_e2e.py`.
 
-### Q131 — A hop lost the matches whose id a document writes as a number in a `keyword` field · **fixed** on `main` (for 0.23.0) (found 2026-12-31 by the tests of F18 slice 4)
-- **Seen:** with `"num": 5` or `"airport": 7` (no quotes) in a `Field` relationship's document, `(f:Flight)-[:At]->(a:Airport)` returned the match from one end of the plan and dropped it from the other. No error. The same for `true`.
+### Q131 — A hop lost the matches whose id a document writes as a whole number or a boolean, without quotes · **fixed** on `main` (for 0.23.0) (found 2026-12-31 by the tests of F18 slice 4)
+- **Seen:** with `"num": 5` or `"airport": 7` in a `Field` relationship's document, `(f:Flight)-[:At]->(a:Airport)` returned the match from one end of the plan and dropped it from the other. No error. The same for `true`.
 - **Cause:** the hop pairs a relationship with the nodes it came from by id (`VertexControllerContext.getVertex`). An id read by the node's search is text; the one read from the relationship's document kept its JSON type, and `5` isn't `"5"`.
-- **Fix:** the id is looked up by its text.
-- **What clients see:** rows, and counts, that were missing. Nothing else changes.
-- **Left:** a decimal such as `1.10` without quotes is read as `1.1`, while the index holds `1.10`. The match is still lost: from both ends if it is the node's `idField`, from the derived end if it is that end's id. Write ids with quotes.
-- Tests: `AggregatePushdownIT.testAnIdTheDocumentWritesAsANumberIsItsText`.
+- **Fix:** a whole number or a boolean is looked up by its text.
+- **What clients see:** rows, and counts, that were missing, on every hop and not only in aggregates. This holds for an id in a `keyword` field and in a `long` one. In a `double` field the match is found from the `idField`'s end, and still lost from the derived end, whose id is then `7.0`. An id written with quotes, and a document's own `_id`, give the same answers as before in `keyword` and `long` fields.
+- **Left:** an id written as a decimal without quotes (`1.5`, `1.10`) is not looked up, in a field of any type, so the hop still loses the match from the end that holds it. The index holds `1.10` and the document's reader returns `1.1`, which may be another node's id: the first version of this fix, never released, could attach the match to that node. A hop from the node to the derived end still names the end `1.1`, as before, so a second hop from there reads the matches of `1.1`. Write ids with quotes.
+- Tests: `AggregatePushdownIT.testAPlainHopFindsWholeNumbersAndBooleansThatDocumentsWriteWithoutQuotes`, `testAPlainHopFromTheEndTakesNoDecimalForAnotherId`, `testAnIdTheDocumentWritesAsANumberIsItsText`.
+
+### Q132 — A search that starts at a derived entity ignores the Point in Time of a consistent cursor · **open, read from the code** · severity: silent missing rows (filed 2026-12-31, found with F18 slice 4)
+- **Seen:** `DerivedVertexSearch.collect` (`fuse-dv-unipop`) sends its own search of the index as it is now. The rest of the query reads the cursor's Point in Time (`SearchHitScrollIterable`). If the last document with an id was deleted or changed after the cursor was opened, that derived node isn't found, and its matches are missing from the snapshot. A node's properties also come from the current documents. A new id has no match in the snapshot, but a query of the derived node alone returns it.
+- **The same** in the first search of a count filter (`WHERE count(r) > 1`): `DiscreteVertexController.filterByAggregation` runs its aggregation on the current documents.
+- **Affected:** consistent cursors on queries whose plan starts at a derived entity, or with a count filter, while the index is written to. A count that OpenSearch computes reads the Point in Time (`VertexGroups`).
+- **Workaround:** none in the query, because the planner chooses the end to start at. Don't write to the index while such a cursor is read.
+- **Fix idea:** give both searches the cursor's Point in Time, as `VertexGroups` gets it. Units: small.
+
+### Q133 — A null in an array of ids made a hop fail · **fixed** on `main` (for 0.23.0) (found 2026-12-31 with F18 slice 4)
+- **Seen:** with `"airport": ["JFK", null]` in a `Field` relationship's document, a hop from the node failed with a `NullPointerException`. Q131's fix widened it to documents whose own id is a number, which had been skipped.
+  An `idField` whose array starts with a null (`[null, "5"]`) failed too, and so did a path through an array of objects that starts with one.
+- **Fix:** nulls are left out when ids are read (`MapHelper.present`), as OpenSearch leaves them out of the index. A property keeps its array as the document has it.
+- **Left:** an array in an array (`[["JFK"]]`) is still misread by the engine.
+- Tests: `AggregatePushdownIT.testANullInAnArrayOfIdsIsNoId`, `MapHelperTest.testANullInAnArrayIsNoValue`.
+
+### Q134 — A count filter on a relationship may drop every node whose id is in a numeric field · **open, read from the code, not run** · severity: silent missing rows (filed 2026-12-31 from the Q131 audit)
+- **Seen:** `DiscreteVertexController.filterByAggregation` keeps the nodes whose id is among the keys of a `terms` aggregation. A node's id is text. The keys of a `long` or `double` field are numbers (`SearchAggDataItem.id`), so none would be equal.
+- **Affected:** a filter on the number of relationships per node (`WHERE count(r) > 1`), when the relationship's id field is numeric. Engine-created indices hold these ids as text.
+- **Workaround:** map id fields as `keyword`.
+- **Fix idea:** compare with the bucket's `getKeyAsString()`, after a test that shows the fault. Units: small.
 
 ### Q121 — `=~` (and V1 `like`) with text in more than one place matches rows it should not; `=~ '.*'` keeps nodes that lack the property · **open, read from the code** · severity: silent wrong answers (filed 2026-12-31 from the Q119 audit; not run on a cluster)
 - **Seen:** `LikeUtil.applyWildcardRules` (`fuse-dv-asg`, used by `LikeConstraintTransformationAsgStrategy` and `LikeAnyConstraintTransformationAsgStrategy`) splits the pattern on `*` and turns each piece of text into a separate filter ANDed with the others: `piece*` for an anchored first piece, `*piece` for an anchored last one, `*piece*` otherwise (an `eq` on the ngrams field where the index has one). The order and the overlap of the pieces are lost. `p.name =~ '.*a.*b.*'` also matches "ba", and `'a.*a'` matches "a".

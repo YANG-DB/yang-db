@@ -284,7 +284,7 @@ public class DiscreteEdgeConverter<E extends Element> implements ElementConverte
         if (idField.equals(GlobalConstants._ID)) {
             return Collections.singletonList(dataItem.id());
         } else {
-            return MapHelper.values(dataItem.properties(), idField);
+            return MapHelper.present(dataItem.properties(), idField);
         }
     }
 
@@ -324,7 +324,7 @@ public class DiscreteEdgeConverter<E extends Element> implements ElementConverte
 
         // a document with a list of targets (items: [{id, name}, ..]) does not say here which value is whose
         boolean oneTarget = Stream.ofAll(endSchema.getIdFields())
-                .flatMap(idField -> MapHelper.values(properties, idField)).size() <= 1;
+                .flatMap(idField -> MapHelper.present(properties, idField)).size() <= 1;
         for (GraphRedundantPropertySchema redundantPropertySchema : redundantPropertySchemas) {
             String field = redundantPropertySchema.getPropertyRedundantName();
             Object propertyValue = properties.get(field);
