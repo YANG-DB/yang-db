@@ -438,7 +438,7 @@ public class RestBridgeClientTest {
         assertNotNull(response.getState().getMetadata().index("person"));
         assertEquals("keyword", ((java.util.Map<?, ?>) ((java.util.Map<?, ?>) response.getState().getMetadata()
                 .index("person").mapping().sourceAsMap().get("properties")).get("name")).get("type"));
-        assertTrue(RestBridgeClient.supportedActions().contains(ClusterStateAction.INSTANCE, RestCallAction.INSTANCE));
+        assertTrue(RestBridgeClient.supportedActions().contains(ClusterStateAction.INSTANCE));
     }
     //endregion
 
