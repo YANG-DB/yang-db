@@ -128,8 +128,15 @@ public class MaterializedEntities {
         }
         refuseWhileRunning(definition);
         JsonNode source = check(ontology, definition);
-        if (!built.path("properties").equals(index(ontology, definition, source, false).at("/mappings/properties"))) {
-            throw conflict("the types of the source's fields have changed" + rebuild);
+        // field by field: an index template that matches the index's name may have added others
+        JsonNode expected = index(ontology, definition, source, false).at("/mappings/properties");
+        for (Iterator<String> fields = expected.fieldNames(); fields.hasNext(); ) {
+            String field = fields.next();
+            String was = built.path("properties").path(field).path("type").asText();
+            String is = expected.path(field).path("type").asText();
+            if (!was.equals(is)) {
+                throw conflict("the types of the source's fields have changed (" + field + " is " + was + ", and would be " + is + ")" + rebuild);
+            }
         }
         call("PUT", PIPELINES + id(definition), pipeline(definition, source));
         startTransform(definition, source);

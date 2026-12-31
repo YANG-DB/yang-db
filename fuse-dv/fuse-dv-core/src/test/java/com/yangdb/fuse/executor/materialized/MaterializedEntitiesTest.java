@@ -399,8 +399,15 @@ public class MaterializedEntitiesTest {
     public void testARefreshIsRefusedWhenAFieldOfTheSourceHasAnotherType() throws Exception {
         built();
         stored.put("/flights", JSON.readTree("{\"mappings\":" + FLIGHTS.replace("integer", "float") + "}"));
-        assertError(FuseError.Conflict.class, "types of the source's fields have changed", () -> entities.refresh("Shifts", "Shift"));
+        assertError(FuseError.Conflict.class, "types of the source's fields have changed (delay is long, and would be double)", () -> entities.refresh("Shifts", "Shift"));
         Assert.assertTrue("the entity stays as it was", stored.containsKey(TRANSFORM));
+    }
+
+    @Test
+    public void testARefreshIgnoresFieldsThatAnIndexTemplateAdded() {
+        built();
+        ((ObjectNode) stored.get("/shifts").at("/mappings/properties")).putObject("distanceKm").put("type", "float");
+        Assert.assertEquals(MaterializedStatus.RUNNING, entities.refresh("Shifts", "Shift").getStatus());
     }
 
     @Test
