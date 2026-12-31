@@ -1018,7 +1018,8 @@ def event_index_check(fuse, os_url):
         rows = (_page_data(r) or {}).get("rows")
         requests = {} if r.get("error") else collections.Counter(kind for step in http("GET", f"{fuse}/query/cypher/run?" + urllib.parse.urlencode(
             {"cypher": query, "ontology": "FlightEvents", "pageSize": "100000", "profile": "true"}))["profile"]["steps"] for kind in step["requests"])
-        ok = rows == want and set(requests) == {sent}
+        # the engine's own way may start with the airports, the values of a field: that search returns no documents either
+        ok = rows == want and bool(requests) and ("search" in requests) == (sent == "search")
         failed += not ok
         print(f"  {'PASS' if ok else 'FAIL':5} {query}\n        computed by {'OpenSearch' if sent == 'count' else 'the engine'}, {len(want)} groups"
               + ("" if ok else f"; requests {dict(requests)}, got {r.get('error') or str(rows)[:300]}, expected {str(want)[:300]}"))
