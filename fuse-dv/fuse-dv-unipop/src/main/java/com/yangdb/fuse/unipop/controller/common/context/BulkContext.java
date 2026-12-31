@@ -29,5 +29,6 @@ public interface BulkContext {
     boolean isEmpty();
     long getBulkSize();
     Iterable<Vertex> getBulkVertices();
+    /** @param id as a document holds it: a text, a whole number or a boolean; null when the bulk has no vertex with it */
     Vertex getVertex(Object id);
 }
