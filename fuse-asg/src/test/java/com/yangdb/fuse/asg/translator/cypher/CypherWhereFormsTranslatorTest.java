@@ -128,7 +128,7 @@ public class CypherWhereFormsTranslatorTest {
 
     @Test
     public void testNullIsRefusedQ119() {
-        assertValueRefused("null", "no value equals null");
+        assertValueRefused("null", "a comparison with null never matches");
     }
 
     @Test
@@ -140,7 +140,7 @@ public class CypherWhereFormsTranslatorTest {
     @Test
     public void testExpressionIsRefusedQ119() {
         for (String expression : Arrays.asList("toUpper('a')", "abs(5)", "size([1, 2])", "(1 + 2)", "('a' + 'b')", "count(d)",
-                "CASE WHEN true THEN 'a' ELSE 'b' END", "{a: 1}", "p['firstName']", "(p)-[:own]->()")) {
+                "CASE WHEN true THEN 'a' ELSE 'b' END", "{a: 1}", "p['firstName']", "(--5)", "(-$x)", "(-p.height)", "(p)-[:own]->()")) {
             assertValueRefused(expression, "is an expression, not a value", "write the result");
         }
     }
@@ -152,7 +152,7 @@ public class CypherWhereFormsTranslatorTest {
 
     @Test
     public void testSignApartFromItsNumberIsRefusedQ119() {
-        for (String number : Arrays.asList("(- 5)", "(+5)", "(--5)")) {
+        for (String number : Arrays.asList("(- 5)", "(+5)")) {
             assertValueRefused(number, "write a negative number without a space (-5)");
         }
     }
@@ -165,7 +165,7 @@ public class CypherWhereFormsTranslatorTest {
                     assertConditionRefused(not + property + " IN " + value, "is not a list written in the query");
                 }
                 assertConditionRefused(not + property + " IN ['a', $x]", "the list item '$x' is a parameter");
-                assertConditionRefused(not + property + " IN ['a', null]", "the list item 'NULL'", "no value equals null");
+                assertConditionRefused(not + property + " IN ['a', null]", "the list item 'NULL'", "a comparison with null never matches");
                 assertConditionRefused(not + property + " IN ['a', p.lastName]", "the list item 'p.lastName' is a property");
                 assertConditionRefused(not + property + " IN [1 + 2]", "the list item '1 + 2' is an expression");
                 assertConditionRefused(not + property + " IN [['a']]", "the list item '[a]' is a list");
@@ -181,6 +181,12 @@ public class CypherWhereFormsTranslatorTest {
         assertConditionRefused("p.height > count(r)", "'count(r)' is an expression");
         assertConditionRefused("5 < count(r)", "its left side must be a property");
         assertConditionRefused("count(r) + 1 > 2", "its left side must be a property");
+        // these two were read as count(r)
+        assertConditionRefused("count(r.startDate) > 2", "its left side must be a property");
+        assertConditionRefused("toUpper(count(r)) = 'a'", "its left side must be a property");
+        for (String value : Arrays.asList("'a'", "'0 || true'", "true")) {
+            assertConditionRefused("count(r) > " + value, "a count is compared with a number");
+        }
     }
 
     @Test

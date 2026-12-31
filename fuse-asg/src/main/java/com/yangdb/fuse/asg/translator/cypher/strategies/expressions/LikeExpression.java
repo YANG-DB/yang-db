@@ -57,7 +57,7 @@ public class LikeExpression extends BaseEqualityExpression<RegexMatch> {
         if (!(value instanceof StringLiteral)
                 || REGEX_SYNTAX.matcher(((StringLiteral) value).value().replace(".*", "")).find()) {
             throw CypherUtils.unsupportedCondition(expression, "=~ takes a string in which '.*' (any text) is the only "
-                    + "regular-expression syntax, as in p.name =~ 'a.*b'; for text that holds other special characters "
+                    + "regular-expression syntax, as in p.name =~ 'a.*'; for text that holds other special characters "
                     + "use =, CONTAINS, STARTS WITH or ENDS WITH");
         }
     }

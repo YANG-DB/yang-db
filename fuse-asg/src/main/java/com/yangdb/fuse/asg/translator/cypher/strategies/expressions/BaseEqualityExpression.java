@@ -38,6 +38,7 @@ import org.opencypher.v9_0.expressions.BinaryOperatorExpression;
 import org.opencypher.v9_0.expressions.ListLiteral;
 import org.opencypher.v9_0.expressions.Literal;
 import org.opencypher.v9_0.expressions.Null;
+import org.opencypher.v9_0.expressions.NumberLiteral;
 import org.opencypher.v9_0.expressions.Parameter;
 import org.opencypher.v9_0.expressions.Property;
 import org.opencypher.v9_0.expressions.UnaryAdd;
@@ -61,7 +62,7 @@ public abstract class BaseEqualityExpression<T extends BinaryOperatorExpression>
 
         Optional<String> keyNameOp = getKeyName(lhs);
         if (!keyNameOp.isPresent()) {
-            throw CypherUtils.unsupportedCondition(expression, "its left side must be a property of a pattern variable, such as p.name");
+            throw CypherUtils.unsupportedCondition(expression, "its left side must be a property of a pattern variable, such as p.name, or count(r) of a variable");
         }
 
         checkValue(expression, rhs);
@@ -92,7 +93,7 @@ public abstract class BaseEqualityExpression<T extends BinaryOperatorExpression>
             return "is a parameter, which only knn() reads; write the value itself in the query";
         }
         if (value instanceof Null) {
-            return "matches nothing: no value equals null; leave it out";
+            return "is not a value: a comparison with null never matches a row";
         }
         if (value instanceof Property) {
             return "is a property, not a value; return both properties and compare them in the client";
@@ -100,7 +101,8 @@ public abstract class BaseEqualityExpression<T extends BinaryOperatorExpression>
         if (value instanceof ListLiteral) {
             return "is a list, not one value; to match any value of a list use IN, as in p.name IN ['a', 'b']";
         }
-        if (value instanceof UnarySubtract || value instanceof UnaryAdd) {
+        if ((value instanceof UnarySubtract && ((UnarySubtract) value).rhs() instanceof NumberLiteral)
+                || (value instanceof UnaryAdd && ((UnaryAdd) value).rhs() instanceof NumberLiteral)) {
             return "is an expression, not a value; write a negative number without a space (-5) and a positive one without a sign (5)";
         }
         return "is an expression, not a value; compute it first and write the result in the query";

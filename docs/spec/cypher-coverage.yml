@@ -297,7 +297,7 @@ rows:
     group: operator
     status: partial
     evidence: test:CypherWhereFormsTranslatorTest#testOnlyDotStarOfARegularExpressionIsAccepted
-    note: "only .* is supported; other regular-expression syntax is refused, and so is NOT of it"
+    note: "only .* is accepted, and with several of them order and overlap are not checked on a node; other regular-expression syntax is refused, and so is NOT of it"
   - id: op-isnull
     feature: "IS NULL / IS NOT NULL"
     group: operator
