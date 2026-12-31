@@ -1,0 +1,100 @@
+{
+  "pipeline": {
+    "description": "One document per origin and destination airport: the entity's id, whole numbers as such (a transform writes 56.0), and no _doc_count (it would change the counts of later aggregations)",
+    "processors": [
+      {
+        "set": {
+          "field": "routeId",
+          "value": "route:{{{origin}}}:{{{dest}}}"
+        }
+      },
+      {
+        "script": {
+          "source": "ctx.flights = ((Number) ctx.flights).longValue();"
+        }
+      },
+      {
+        "remove": {
+          "field": "_doc_count"
+        }
+      }
+    ]
+  },
+  "index": {
+    "settings": {
+      "number_of_shards": 1,
+      "number_of_replicas": 0,
+      "default_pipeline": "flight_routes"
+    },
+    "mappings": {
+      "dynamic": false,
+      "properties": {
+        "routeId": {
+          "type": "keyword"
+        },
+        "origin": {
+          "type": "keyword"
+        },
+        "dest": {
+          "type": "keyword"
+        },
+        "flights": {
+          "type": "long"
+        },
+        "avgPrice": {
+          "type": "float"
+        }
+      }
+    }
+  },
+  "transform": {
+    "description": "One document per origin and destination airport",
+    "enabled": true,
+    "continuous": false,
+    "source_index": "opensearch_dashboards_sample_data_flights",
+    "target_index": "flight_routes",
+    "page_size": 1000,
+    "data_selection_query": {
+      "bool": {
+        "filter": [
+          {
+            "exists": {
+              "field": "OriginAirportID"
+            }
+          },
+          {
+            "exists": {
+              "field": "DestAirportID"
+            }
+          }
+        ]
+      }
+    },
+    "groups": [
+      {
+        "terms": {
+          "source_field": "OriginAirportID",
+          "target_field": "origin"
+        }
+      },
+      {
+        "terms": {
+          "source_field": "DestAirportID",
+          "target_field": "dest"
+        }
+      }
+    ],
+    "aggregations": {
+      "flights": {
+        "value_count": {
+          "field": "FlightNum"
+        }
+      },
+      "avgPrice": {
+        "avg": {
+          "field": "AvgTicketPrice"
+        }
+      }
+    }
+  }
+}
