@@ -699,9 +699,9 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 ### Q121 — A hop lost the matches whose id a document writes as a number in a `keyword` field · **fixed** on `main` (for 0.23.0) (found 2026-12-31 by the tests of F18 slice 4)
 - **Seen:** with `"num": 5` or `"airport": 7` (no quotes) in a `Field` relationship's document, `(f:Flight)-[:At]->(a:Airport)` returned the match from one end of the plan and dropped it from the other. No error. The same for `true`.
 - **Cause:** the hop pairs a relationship with the nodes it came from by id (`VertexControllerContext.getVertex`). An id read by the node's search is text; the one read from the relationship's document kept its JSON type, and `5` isn't `"5"`.
-- **Fix:** an id that isn't found is looked up by its text.
+- **Fix:** the id is looked up by its text.
 - **What clients see:** rows, and counts, that were missing. Nothing else changes.
-- **Left:** a decimal such as `1.10` without quotes is read as `1.1`, while the index holds `1.10`. A plan that starts at the derived end still loses it. Write ids with quotes.
+- **Left:** a decimal such as `1.10` without quotes is read as `1.1`, while the index holds `1.10`. The match is still lost: from both ends if it is the node's `idField`, from the derived end if it is that end's id. Write ids with quotes.
 - Tests: `AggregatePushdownIT.testAnIdTheDocumentWritesAsANumberIsItsText`.
 
 ### Q106 — A `graphHierarchy` cursor over a plain scan added up `maxNodes` over its pages · **fixed** (0.22.0; found 2026-12-28 in the review of Q104)

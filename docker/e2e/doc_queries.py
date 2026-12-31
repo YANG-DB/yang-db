@@ -1008,8 +1008,9 @@ def event_index_check(fuse, os_url):
         (departs + "count(*) AS n", [[len(docs)]], "count"),
         (departs + "a.id, count(*) AS n ORDER BY n DESC, a.id",
          sorted(([i, n] for i, n in origins.items()), key=lambda row: (-row[1], row[0])), "count"),
-        (departs + "a.id, a.name, count(*) AS n", sorted([i, name, n] for (i, name), n in by_airport.items()), "count"),
+        (departs + "a.id, a.name, count(*) AS n", sorted([i, name, n] for (i, name), n in by_airport.items()), "search"),
         ("MATCH (c:Carrier)<-[o:OperatedBy]-(f:Flight) RETURN c.id, count(f) AS n", sorted([c, n] for c, n in carriers.items()), "count"),
+        ("MATCH (f:Flight)-[o:OperatedBy]->(c:Carrier) RETURN c.id, c.name, count(*) AS n", sorted([c, c, n] for c, n in carriers.items()), "count"),
         (departs + "a.country, count(*) AS n", sorted([c, n] for c, n in by_country.items()), "search"),
         (departs + "a.id, max(f.price) AS dearest", sorted([i, p] for i, p in dearest.items()), "search"),
     ]:

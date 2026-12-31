@@ -431,10 +431,11 @@ and `VertexGroups` sends slice 2's search with a filter: the field exists. The r
 | In the query | Who computes | Why |
 |---|---|---|
 | `count(*)`, `count(e)`, `count(e.id)`, key `e.id` | OpenSearch | the field is the id |
-| a text property of `e` as a key, beside `e.id` | OpenSearch, if each id has one value for it | the engine takes it from the first document of the id or from each match's own, as the plan goes. If all the documents of an id agree, both are the same |
+| a text property of `e` as a key, beside `e.id` | OpenSearch, if `e` is derived by this relationship from this type only, `n` has no condition, and each id has one value for it | the engine takes it from the first document that has the id, also one the query doesn't match, or from each match's own, as the plan goes. If all the documents of an id are counted and agree, both are the same |
 | a property of `e` without `e.id`, or inside an aggregate | the engine | the answer wouldn't show whether they agree |
 | properties of `n` and a `WHERE` on it, when `n`'s id is the document's `_id` | OpenSearch | as for one node |
 | the same, when `n` is an `Event` entity with an `idField` | the engine | nothing proves that its ids are unique. If two documents share one, a match has the properties of either, and a `WHERE` that one passes lets both through |
+| `n` is an `Event` entity and its index has a `type` field | the engine | a document whose `type` names another entity is read as that entity |
 | a condition on `e` or on the relationship; an undirected hop; a second hop; `DISTINCT` | the engine | not built |
 | the relationship type starts at several types in different indices, or the field is a path (`resource.service`), has `ignore_above`, or isn't a `keyword` | the engine | not one index, or the indexed value may not be the document's |
 
@@ -442,8 +443,9 @@ and `VertexGroups` sends slice 2's search with a filter: the field exists. The r
   documents, for the end's field and for the `idField`, and the fold counts if they differ.
 - **Limits that no longer apply.** A pushed hop isn't stopped by the 1,000,000 matches, the 10,000 values of a derived entity or the
   traversal budgets, where the fold's answer is partial and flagged.
-- **Known limit:** an id written as an unquoted decimal (`1.10`) is `1.1` in the document's reader. As a key it goes to the fold. In a `count` without the
-  key, OpenSearch counts the match, and the engine loses it when its plan starts at the derived end.
+- **Known limits, which the index doesn't show.** An id written as an unquoted decimal (`1.10`) is `1.1` in the document's reader, so the engine can lose
+  the match, and OpenSearch counts it. In `e`'s id the fold also counts if `e.id` is a key; in the `idField` nothing shows it. An array with a null or
+  another array in it (`["JFK", null]`, `[["JFK"]]`) is one id for OpenSearch; the engine fails on the first and misreads the second.
 - **Most useful next:** `avg(f.price)` or a `WHERE` on an `Event` entity. It needs a promise that the `idField` is unique, such as F49's constraints.
 
 **Slice 4's speed was not measured.**

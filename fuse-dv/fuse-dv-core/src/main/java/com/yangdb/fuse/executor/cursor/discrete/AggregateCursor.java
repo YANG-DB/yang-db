@@ -130,7 +130,7 @@ public class AggregateCursor extends BaseCursor {
             boolean unbounded = !distinct && readsEachMatchOnce(plan, traversal.getSchemaProvider(), mappings);
             return new AggregateCursor(traversal, paths, maxGroups,
                     unbounded ? Long.MAX_VALUE : paths.distinctMatches().maxTracked(), stored(traversal, mappings),
-                    unbounded || !distinct && mappings.size() == 1 && isOneHop(plan) ? AggregatePushdown.of(traversal, mappings.iterator().next()) : null);
+                    unbounded || !distinct && mappings.size() == 1 && hasRelationship(plan) ? AggregatePushdown.of(traversal, mappings.iterator().next()) : null);
         }
 
         private final CursorFactory matches;
@@ -158,12 +158,9 @@ public class AggregateCursor extends BaseCursor {
         return mappings.size() == 1;
     }
 
-    /** two nodes and the relationship between them: {@link AggregatePushdown} knows whether OpenSearch can count it */
-    static boolean isOneHop(Plan plan) {
-        List<PlanOp> ops = PlanUtil.<Plan>flat(plan).getOps();
-        return ops.stream().filter(op -> op instanceof EntityOp).count() == 2
-                && ops.stream().filter(op -> op instanceof RelationOp).count() == 1
-                && ops.stream().noneMatch(op -> op instanceof UnionOp);
+    /** {@link AggregatePushdown} knows which patterns with a relationship OpenSearch can count */
+    private static boolean hasRelationship(Plan plan) {
+        return PlanUtil.<Plan>flat(plan).getOps().stream().anyMatch(op -> op instanceof RelationOp);
     }
 
     /**

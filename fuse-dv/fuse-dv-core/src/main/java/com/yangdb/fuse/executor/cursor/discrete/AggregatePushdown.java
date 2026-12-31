@@ -36,7 +36,7 @@ import com.yangdb.fuse.unipop.controller.utils.traversal.TraversalValuesByKeyPro
 import com.yangdb.fuse.unipop.predicates.SelectP;
 import com.yangdb.fuse.unipop.promise.TraversalConstraint;
 import com.yangdb.fuse.unipop.schemaProviders.GraphEdgeSchema;
-import com.yangdb.fuse.unipop.schemaProviders.GraphRedundantPropertySchema;
+import com.yangdb.fuse.unipop.schemaProviders.GraphElementPropertySchema;
 import com.yangdb.fuse.unipop.schemaProviders.GraphVertexSchema;
 import com.yangdb.fuse.unipop.schemaProviders.SchemaFields;
 import com.yangdb.fuse.unipop.schemaProviders.indexPartitions.NestedIndexPartitions;
@@ -193,7 +193,11 @@ final class AggregatePushdown {
                     counted.add(field);
                     continue;
                 }
-                (GlobalConstants.ID.equals(property.getName()) ? endIds : endProperties).add(keys.size());
+                if (GlobalConstants.ID.equals(property.getName())) {
+                    endId = keys.size();
+                } else {
+                    endProperties.add(keys.size());
+                }
                 keys.add(field);
                 types.add("STRING");
                 continue;
@@ -222,9 +226,17 @@ final class AggregatePushdown {
                 measures.put(column, new Measured(measured.indexOf(field), type));
             }
         }
-        // the engine takes an end's properties from the first document or from each match's own, as the plan goes: the
-        // groups of each id show whether all its documents agree
-        return !endProperties.isEmpty() && endIds.isEmpty() ? "a derived end is grouped by a property without its id" : null;
+        if (endProperties.isEmpty()) {
+            return null;
+        }
+        // the engine takes an end's properties from the first document that has its id or from each match's own, as the
+        // plan goes. The groups of each id show whether its documents agree, if they are all counted
+        if (endId < 0 || !everyDocumentOfTheEnd) {
+            return "the documents of a derived end that aren't in its group may give it other properties";
+        }
+        // the engine then reads the relationship from the node's fetched fields, which leave the end's properties out
+        return columns.stream().anyMatch(column -> tag.equals(column.getTag()) && ids.get(0).equals(column.getProperty()))
+                ? "the field of the derived end's id is also a returned property of the node" : null;
     }
 
     private static Set<String> labels(TraversalConstraint constraint) {
@@ -254,14 +266,21 @@ final class AggregatePushdown {
         if (idField.isPresent() && (!onlyLabel(node) || source.getFilterOf().isPresent())) {
             return "two documents may have one id in the field '" + idField.get() + "', and a condition then holds for both";
         }
+        // a document whose type field names another entity is that entity, though it has the id field
+        if (idField.isPresent() && ProjectionAggregator.field(mapping, GlobalConstants.TYPE) != null) {
+            return "a document may be of another type than '" + source.getLabel() + "'";
+        }
         List<GraphEdgeSchema> schemas = new ArrayList<>();
         context.getSchemaProvider().getEdgeSchemas(source.getLabel(), Direction.OUT, relationships.iterator().next()).forEach(schemas::add);
-        if (schemas.size() != 1 || schemas.get(0).getDirectionSchema().isPresent()
+        if (schemas.size() != 1
                 || !schemas.get(0).getEndB().get().getLabel().equals(Optional.of(targets.iterator().next()))
                 || !ids(schemas.get(0).getEndA().get()).equals(Collections.singletonList(idField.orElse(GlobalConstants._ID)))) {
             return "the relationship is not one field of the node's document";
         }
         end = schemas.get(0).getEndB().get();
+        List<GraphEdgeSchema> sources = DerivedVertexSearch.sources(context.getSchemaProvider(), targets.iterator().next());
+        everyDocumentOfTheEnd = onlyLabel(node) && source.getFilterOf().isEmpty()
+                && sources.size() == 1 && sources.get(0).getLabel().equals(schemas.get(0).getLabel());
         ids.addAll(ids(end));
         idField.ifPresent(ids::add);
         // the engine reads the field itself, not a sub-field
@@ -286,12 +305,8 @@ final class AggregatePushdown {
         if (!column.isKey() || property.getType() == null || !Set.of("STRING", "TEXT").contains(property.getType().toUpperCase())) {
             return null;
         }
-        for (GraphRedundantPropertySchema copy : end.getRedundantProperties()) {
-            if (copy.getName().equals(property.getName())) {
-                return field(mapping, copy.getPropertyRedundantName(), property.getType(), true);
-            }
-        }
-        return null;
+        return end.getRedundantProperty(new GraphElementPropertySchema.Impl(property.getName(), property.getType()))
+                .map(copy -> field(mapping, copy.getPropertyRedundantName(), property.getType(), true)).orElse(null);
     }
 
     /**
@@ -378,9 +393,9 @@ final class AggregatePushdown {
         for (VertexGroups.Group group : answer.groups()) {
             if (!endProperties.isEmpty()) {
                 List<Object> properties = endProperties.stream().map(group.key()::get).collect(Collectors.toList());
-                List<Object> others = ends.putIfAbsent(group.key().get(endIds.get(0)), properties);
+                List<Object> others = ends.putIfAbsent(group.key().get(endId), properties);
                 if (others != null && !others.equals(properties)) {
-                    why = "the documents give the derived end " + group.key().get(endIds.get(0)) + " several values of a property";
+                    why = "the documents give the derived end " + group.key().get(endId) + " several values of a property";
                     return null;
                 }
             }
@@ -487,10 +502,12 @@ final class AggregatePushdown {
     /** the derived end of the hop; null when the query is one node */
     private GraphEdgeSchema.End end;
     private String endTag;
+    /** the documents that are counted are all those that the derived end is read from */
+    private boolean everyDocumentOfTheEnd;
     /** the fields of a hop's ids: the derived end's, then the node's if it isn't the document's; a match needs one value in each */
     private final List<String> ids = new ArrayList<>();
     /** the places in {@link #keys} of the derived end's id and of its properties */
-    private final List<Integer> endIds = new ArrayList<>();
+    private int endId = -1;
     private final List<Integer> endProperties = new ArrayList<>();
     /** the field of each key */
     private final List<String> keys = new ArrayList<>();

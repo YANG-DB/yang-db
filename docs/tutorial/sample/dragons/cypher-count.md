@@ -128,14 +128,15 @@ For **one node**, OpenSearch computes the groups in one search and the engine re
 `MATCH (d:Dragon) WHERE d.power > 50 RETURN d.color, count(*)`. The traversal budgets and scan limits below don't apply then.
 
 The same holds for **one hop to an entity derived from a field** (after 0.22.2), such as the airport of a flight:
-`MATCH (f:Flight)-[:DepartsFrom]->(a:Airport) RETURN a.id, a.name, count(*)`. A text property of the derived entity must stand beside its `id`.
+`MATCH (f:Flight)-[:DepartsFrom]->(a:Airport) RETURN a.id, count(*)`. A text property of the derived entity can stand beside its `id` if only this
+relationship, from this type, gives the entity: `c.id, c.name` of a carrier, but not `a.name` of an airport, which flights also arrive at.
 
 The engine reads the matches and computes the numbers itself, with the same result, when:
 
 - the pattern has any other relationship, or there is a `count(DISTINCT ...)`;
-- in a hop to a derived entity: there is a condition on that entity, it has several values of a property, or a document holds several of its ids;
+- in a hop to a derived entity: there is a condition on that entity, its properties are used in any other way than the one above, it has several values of one, or a document holds several of its ids;
 - in such a hop from an event entity with an `idField`: its own properties are used (`avg(f.price)`, `WHERE f.price > 100`), because two documents
-  may share an id;
+  may share an id. The same if the event index has a field named `type`;
 - a key is the node's `d.id` or `d.type`, a `float`, an enum, a point or a vector;
 - the node's type has subtypes, lives in several indices, or is derived from a field;
 - the index may hold another value than the document: arrays of several values, `ignore_above`, `normalizer`, `null_value`, `copy_to`,

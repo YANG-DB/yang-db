@@ -127,7 +127,8 @@ public class AggregatePushdownIT implements BaseITMarker {
     private static final Column COUNT = new Column("n", Function.count, false, null, null);
     private static final List<String[]> PROPERTIES = Arrays.asList(new String[]{"name", "string"}, new String[]{"color", "text"},
             new String[]{"power", "int"}, new String[]{"serial", "long"}, new String[]{"weight", "double"},
-            new String[]{"height", "float"}, new String[]{"born", "date"}, new String[]{"gender", "Gender"});
+            new String[]{"height", "float"}, new String[]{"born", "date"}, new String[]{"gender", "Gender"},
+            new String[]{"airport", "string"});
     private static final String FIELDS = "'type':{'type':'keyword'},'color':{'type':'text','fields':{'keyword':{'type':'keyword'}}},"
             + "'power':{'type':'integer'},'serial':{'type':'long'},'weight':{'type':'double'},'height':{'type':'float'},"
             + "'born':{'type':'date','format':'yyyy-MM-dd HH:mm:ss||yyyy-MM-dd||epoch_millis'},'gender':{'type':'integer'}";
@@ -144,6 +145,8 @@ public class AggregatePushdownIT implements BaseITMarker {
     /** the pattern is (d)-[:At]->(a:Airport), not the node alone; its plan starts at the node, or at the end */
     private boolean hop;
     private boolean fromTheEnd;
+    /** Airports are derived from both types of node, not only the pattern's */
+    private boolean everySource;
     private Traversal<?, ?> endCondition;
 
     @BeforeClass
@@ -259,8 +262,9 @@ public class AggregatePushdownIT implements BaseITMarker {
         // an event index's entity (F21): its id is a field, which two documents may share
         nodes.add(new GraphVertexSchema.Impl("Flight", new GraphElementConstraint.Impl(__.start().has("num", new ExistsP<>())), Optional.empty(),
                 Optional.of(index), properties, Optional.of("num")));
-        return new GraphElementSchemaProvider.Impl(nodes, Arrays.asList(at("Dragon", GlobalConstants._ID, __.start().has(T.label, "Dragon"), index),
-                at("Flight", "num", __.start().has("num", new ExistsP<>()), index)));
+        List<GraphEdgeSchema> all = Arrays.asList(at("Dragon", GlobalConstants._ID, __.start().has(T.label, "Dragon"), index),
+                at("Flight", "num", __.start().has("num", new ExistsP<>()), index));
+        return new GraphElementSchemaProvider.Impl(nodes, everySource ? all : all.subList(label.equals("Flight") ? 1 : 0, label.equals("Flight") ? 2 : 1));
     }
 
     /** a Field relationship to a Derived entity, as GraphElementSchemaProviderJsonFactory makes it */
@@ -291,9 +295,9 @@ public class AggregatePushdownIT implements BaseITMarker {
                 c -> SearchOrderProvider.of(SearchOrderProvider.EMPTY, SearchType.DEFAULT), new MetricRegistry())
                 .getGraph(ontology).traversal();
         Constraint nodes = constraint(label, condition);
-        GraphTraversal<?, ?> node = !hop ? selected(g.V().as("d").has(CONSTRAINT, nodes))
-                : fromTheEnd ? fromTheEnd(g, nodes, constraint("At", null), constraint("Airport", endCondition))
-                : fromTheNode(g, nodes, constraint("At", null), constraint("Airport", endCondition));
+        GraphTraversal<?, ?> node = !hop ? selected(g.V().as("d").has(CONSTRAINT, nodes), aggregation)
+                : fromTheEnd ? fromTheEnd(g, aggregation, nodes, constraint("At", null), constraint("Airport", endCondition))
+                : fromTheNode(g, aggregation, nodes, constraint("At", null), constraint("Airport", endCondition));
         node.asAdmin().getSideEffects().register(CONTEXT, () -> PointInTimes.cursorContext("countQuery", "1"), null);
         Rel at = new Rel(2, "At", Rel.Direction.R, "r", 3);
         ETyped airport = new ETyped(3, "a", "Airport", 0);
@@ -319,24 +323,29 @@ public class AggregatePushdownIT implements BaseITMarker {
         return Constraint.by(condition == null ? __.start().has(T.label, label) : __.start().and(__.start().has(T.label, label), condition));
     }
 
-    private static GraphTraversal<?, ?> selected(GraphTraversal<?, ?> node) {
+    /** the airport only if the query returns it, as the planner does: the engine then reads the relationship from the node */
+    private static GraphTraversal<?, ?> selected(GraphTraversal<?, ?> node, AsgAggregation aggregation) {
         for (String[] property : PROPERTIES) {
-            node.has(property[0], SelectP.raw(property[0]));
+            if (!property[0].equals("airport") || aggregation.getColumns().stream().anyMatch(column -> "airport".equals(column.getProperty()))) {
+                node.has(property[0], SelectP.raw(property[0]));
+            }
         }
         return node;
     }
 
     /** the planner's walk from the node: its search, the relationships of its documents, the check of the derived ends */
-    private static GraphTraversal<?, ?> fromTheNode(GraphTraversalSource g, Constraint node, Constraint relationship, Constraint end) {
-        return selected(g.V().as("d").has(CONSTRAINT, node)).outE().as("d-->a").has(CONSTRAINT, relationship)
+    private static GraphTraversal<?, ?> fromTheNode(GraphTraversalSource g, AsgAggregation aggregation, Constraint node,
+                                                      Constraint relationship, Constraint end) {
+        return selected(g.V().as("d").has(CONSTRAINT, node), aggregation).outE().as("d-->a").has(CONSTRAINT, relationship)
                 .has("airportCity", SelectP.raw("airportCity")).has("power", SelectP.raw("power"))
                 .otherV().outE(GlobalConstants.Labels.PROMISE_FILTER).has(CONSTRAINT, end).otherV().as("a");
     }
 
     /** the planner's walk from the derived end: the values of the field, the documents that hold them, the check of the nodes */
-    private static GraphTraversal<?, ?> fromTheEnd(GraphTraversalSource g, Constraint node, Constraint relationship, Constraint end) {
+    private static GraphTraversal<?, ?> fromTheEnd(GraphTraversalSource g, AsgAggregation aggregation, Constraint node,
+                                                      Constraint relationship, Constraint end) {
         return selected(g.V().as("a").has(CONSTRAINT, end).inE().as("a<--d").has(CONSTRAINT, relationship)
-                .otherV().outE(GlobalConstants.Labels.PROMISE_FILTER).has(CONSTRAINT, node)).otherV().as("d");
+                .otherV().outE(GlobalConstants.Labels.PROMISE_FILTER).has(CONSTRAINT, node), aggregation).otherV().as("d");
     }
 
     /** a new index of nodes of this type; a Flight's id is its place, if the document names none */
@@ -346,7 +355,8 @@ public class AggregatePushdownIT implements BaseITMarker {
         for (int i = 0; i < all.length && source.equals("Flight"); i++) {
             all[i] = all[i].startsWith("'num'") ? all[i] : "'num':'" + i + "'" + (all[i].isEmpty() ? "" : "," + all[i]);
         }
-        index(FIELDS + NAME + AIRPORT, all);
+        // an event index has no type field
+        index((source.equals("Flight") ? FIELDS.substring(FIELDS.indexOf(",") + 1) : FIELDS) + NAME + AIRPORT, all);
     }
 
     /** the cursor's table for (d:source)-[:At]->(a:Airport), the same as the fold's from either end */
@@ -620,7 +630,7 @@ public class AggregatePushdownIT implements BaseITMarker {
 
     @Test
     public void testDocumentsThatShareAnIdAreAMatchEach() throws Exception {
-        index(FIELDS + NAME + AIRPORT, "'num':'1','airport':'JFK'", "'num':'1','airport':'JFK'", "'num':'1','airport':'LHR'");
+        nodes("Flight", "'num':'1','airport':'JFK'", "'num':'1','airport':'JFK'", "'num':'1','airport':'LHR'");
         assertEquals("[[JFK, 2], [LHR, 1]]", hop("Flight", true, end("id"), COUNT));
         assertEquals("[[3]]", hop("Flight", true, COUNT));
     }
@@ -704,8 +714,40 @@ public class AggregatePushdownIT implements BaseITMarker {
     }
 
     @Test
+    public void testAPropertyOfADerivedEndMayComeFromADocumentThatIsNotCounted() throws Exception {
+        nodes("Dragon", "'power':1,'airport':'JFK','airportCity':'New York'", "'power':5,'airport':'JFK','airportCity':'NYC'");
+        condition = __.start().has("power", P.gt(3));
+        for (boolean fromTheEnd : new boolean[]{true, false}) {
+            hop("Dragon", fromTheEnd);
+            folded(end("id"), end("city"), COUNT);
+        }
+        condition = null;
+        nodes("Dragon", "'airport':'JFK','airportCity':'New York'");
+        everySource = true;
+        assertEquals("an Airport may come from a Flight too", "[[JFK, New York, 1]]", hop("Dragon", false, end("id"), end("city"), COUNT));
+        assertEquals("[[JFK, 1]]", hop("Dragon", true, end("id"), COUNT));
+    }
+
+    @Test
+    public void testTheFieldOfTheEndsIdAsAPropertyOfTheNodeToo() throws Exception {
+        nodes("Dragon", "'airport':'JFK','airportCity':'New York'");
+        assertEquals("[[JFK, JFK, 1]]", hop("Dragon", true, key("airport"), end("id"), COUNT));
+        for (boolean fromTheEnd : new boolean[]{true, false}) {
+            hop("Dragon", fromTheEnd);
+            folded(key("airport"), end("id"), end("city"), COUNT);
+        }
+    }
+
+    @Test
+    public void testAnEventIndexWithATypeFieldIsLeftToTheFold() throws Exception {
+        index(FIELDS + NAME + AIRPORT, "'num':'1','airport':'JFK'", "'num':'2','airport':'JFK','type':'Dragon'");
+        hop("Flight", true);
+        assertEquals("the second document is a Dragon", "[[JFK, 1]]", folded(end("id"), COUNT));
+    }
+
+    @Test
     public void testWhatDocumentsWithOneIdMayMixUpIsLeftToTheFold() throws Exception {
-        index(FIELDS + NAME + AIRPORT, "'num':'1','power':1,'airport':'JFK'", "'num':'2','power':5,'airport':'JFK'");
+        nodes("Flight", "'num':'1','power':1,'airport':'JFK'", "'num':'2','power':5,'airport':'JFK'");
         assertEquals("[[1, 1], [5, 1]]", hop("Flight", false, key("power"), COUNT));
         assertEquals("[[JFK, 6]]", hop("Flight", false, end("id"), of(Function.sum, "power")));
         condition = __.start().has("power", P.gt(1));
@@ -724,12 +766,12 @@ public class AggregatePushdownIT implements BaseITMarker {
     @Test
     public void testAnIdFieldIndexedAsAnotherValueIsLeftToTheFold() throws Exception {
         for (String airport : Arrays.asList("'type':'keyword','ignore_above':5", "'type':'keyword','normalizer':'lowercase'", "'type':'long'")) {
-            index(FIELDS + NAME + AIRPORT.replace("'airport':{'type':'keyword'}", "'airport':{" + airport + "}"), "'num':'1','airport':'12'");
+            index(FIELDS.substring(FIELDS.indexOf(",") + 1) + NAME + AIRPORT.replace("'airport':{'type':'keyword'}", "'airport':{" + airport + "}"), "'num':'1','airport':'12'");
             hop("Flight", false);
             assertEquals(airport, "[[12, 1]]", folded(end("id"), COUNT));
             client.admin().indices().delete(new DeleteIndexRequest(INDEX)).actionGet();
         }
-        index(FIELDS + NAME + AIRPORT, "'num':'1','airport':'1.10'");
+        nodes("Flight", "'num':'1','airport':'1.10'");
         assertEquals("[[1.10, 1]]", hop("Flight", false, end("id"), COUNT));
         assertEquals("[[1]]", hop("Flight", true, COUNT));
     }
