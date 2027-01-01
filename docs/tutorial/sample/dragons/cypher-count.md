@@ -110,7 +110,7 @@ MATCH (d:Dragon) RETURN d.color AS color, count(d.name) AS named ORDER BY color 
 - **Missing values.** A match without the property is left out of `count(x.p)`, `sum`, `avg`, `min` and `max`. It doesn't count as 0.
 - **Large sums.** A sum of whole numbers outside the 64-bit range answers HTTP 422, as does a decimal sum outside the range of a double. `avg` still
   answers.
-- **Decimals: the last digits of a `sum` or `avg` can differ** (after 0.22.2) from exact decimal arithmetic, and between two runs of one query.
+- **Decimals: the last digits of a `sum` or `avg` can differ** (from 0.23.0) from exact decimal arithmetic, and between two runs of one query.
   OpenSearch adds them as 64-bit doubles and rounds on the way.
   - If the numbers have one sign, such as prices, expect a difference from about the 15th significant digit on. With both signs it can start earlier,
     but stays below a billionth of the sum: if the numbers nearly cancel out, the engine reads the documents, adds the stored doubles itself and rounds once, at the end.
@@ -135,7 +135,7 @@ MATCH (d:Dragon) RETURN d.color AS color, count(d.name) AS named ORDER BY color 
 For **one node**, OpenSearch computes the groups in one search and the engine reads no documents. This is the case for
 `MATCH (d:Dragon) WHERE d.power > 50 RETURN d.color, count(*)`. The traversal budgets and scan limits below don't apply then.
 
-The same holds for **one hop to an entity derived from a field** (after 0.22.2), such as the airport of a flight:
+The same holds for **one hop to an entity derived from a field** (from 0.23.0), such as the airport of a flight:
 `MATCH (f:Flight)-[:DepartsFrom]->(a:Airport) RETURN a.id, count(*)`. A text property of the derived entity can stand beside its `id` if only this
 relationship, from this type, gives the entity: `c.id, c.name` of a carrier, but not `a.name` of an airport, which flights also arrive at.
 
@@ -153,7 +153,7 @@ The engine reads the matches and computes the numbers itself, with the same resu
 - a document has its own routing value;
 - a key is a text like `1.10` or `1e5`, or a whole number of 2^53 or more;
 - there are more groups than `fuse.aggregate.maxGroups`;
-- there is a `min` or `max` of a `float`. `sum` and `avg` of whole numbers and (after 0.22.2) of `float`s and `double`s, and `min` and `max` of whole
+- there is a `min` or `max` of a `float`. `sum` and `avg` of whole numbers and (from 0.23.0) of `float`s and `double`s, and `min` and `max` of whole
   numbers, `double`s and dates, are computed by OpenSearch;
 - in any one group, the decimals of a `sum` or `avg` have both signs and nearly cancel out (the sum is 0, or about a million times smaller than the
   numbers together), or their sum passes the range of a double. All groups are then read from the documents, so a `sum` of a balanced ledger is slow;

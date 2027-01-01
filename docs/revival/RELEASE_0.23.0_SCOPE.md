@@ -1,6 +1,6 @@
-# Release 0.23.0 scope: business entities and scale (DRAFT)
+# Release 0.23.0 scope: business entities and scale (RELEASED)
 
-Status: **prepared 2026-12-31 (release-prep PR; not tagged, not published).** The scope was settled by what merged; the table below is the original draft, with status refreshed. Items marked merged are in the prepared release; the notes are [v0.23.0](../releases/v0.23.0.md). Items and their status come from the
+Status: **released 2027-01-01 (UTC), tag `v0.23.0`.** The scope was settled by what merged; the table below is the original draft, with status refreshed. Items marked merged are in the release; the notes are [v0.23.0](../releases/v0.23.0.md). Items and their status come from the
 [ROADMAP](ROADMAP.md) and [KNOWN_ISSUES](KNOWN_ISSUES.md).
 
 ## Goal
@@ -16,7 +16,7 @@ A size marked ~ is this draft's own guess. Cloud bills are **not measured** and 
 
 | Item | Status today | Units | Model | Cost | Depends on | Cloud |
 |---|---|---|---|---|---|---|
-| The worst bugs, table below, rows 1 to 6 | all fixed (rows 1 to 5 released in 0.22.2; row 6 on `main`) | ~9 | Opus | $45-54 | tests first | no |
+| The worst bugs, table below, rows 1 to 6 | all fixed (rows 1 to 5 released in 0.22.2; row 6 in 0.23.0) | ~9 | Opus | $45-54 | tests first | no |
 | **F51.3** materialized entities | **first slice (#671) and engine slice (#674) merged 2026-12-31**; left: decision 7 (direct relationships), a refresh schedule, a managed-domain permission check; owner decisions 1 to 6 approved | 5 | Opus | $37-75 | design note; F38 spike | no (a managed-domain check is open) |
 | **F48** R2RML/RML import, RDF export | **first slice merged 2026-12-31 (#672)**: import route, N-Triples page format; left: source IRIs (owner decision), R2RML export, Turtle | 3 | Opus import, Sonnet export | $12-25 | a written subset of R2RML; shares RDF code with F45 (not built) | no |
 | Release work | - | 2 | Sonnet | ~$6 | all of the above | no |
@@ -35,7 +35,7 @@ A size marked ~ is this draft's own guess. Cloud bills are **not measured** and 
 | **OpenTelemetry** step 1 | not built | 3 | Opus | $22-45 | new dependency; agent or SDK is open | no |
 | **F49** constraints for the planner | not built; changes plans | 5 | Opus | $37-75 | design note | no |
 | Join transfer, step 0: measure | not run | 3 | Sonnet; Opus reads | $15-18 | none | no |
-| Smaller bugs: table below, rows 7 to 12 | done in the prepared release (Q110 removed; Q113 to Q116, Q118 fixed; Q117 partly) | ~5 | Opus 3, Sonnet 2 | $21-24 | none | no |
+| Smaller bugs: table below, rows 7 to 12 | done in the release (Q110 removed; Q113 to Q116, Q118 fixed; Q117 partly) | ~5 | Opus 3, Sonnet 2 | $21-24 | none | no |
 
 Reason: useful, but the release stands without them. The cloud checks come first because they are mostly built and test what is already released.
 
@@ -89,7 +89,7 @@ Q88 is fixed for saved queries and cursors (0.21.0). KNOWN_ISSUES doesn't say wh
 6. **Size:** is a must-have of about 19 units fine, and is there a target date or a budget cap?
 7. **1 TB run:** does it stay after 0.23.0?
 
-## In 0.23.0 (merged on `main` after 0.22.2, 2026-12-31)
+## In 0.23.0 (merged on `main` after 0.22.2, released 2027-01-01)
 
 Q111, Q119, Q120 and Q129 fixed (Q82, Q90, Q108, Q109 and Q112 are on main too and were released in 0.22.2); Q110 removed; F48 first slice (#672); F51.3 first slice (#671) and engine slice (#674); F18 slice 4 (#673, #675, with Q131 and Q133 fixed). Follow-ups filed: Q121 to Q128 (#670), Q130, Q135 to Q137, Q150, Q152, Q153. Also fixed since: Q113 and Q114 (#680), Q115 (#681), Q116 to Q118 (#679), Q132, Q134 and Q151 (#682), Q170 (#678). Q150 ships open by the owner's decision. Not built: F49, F39, OpenTelemetry, Terraform part 2, the 1 TB run, the cloud checks. SPARQL (F45) has its own release, [0.25.0](RELEASE_0.25.0_SCOPE.md).
 
