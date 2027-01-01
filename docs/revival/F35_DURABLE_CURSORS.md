@@ -116,7 +116,7 @@ row, on the same Point in Time, and overwrites the same documents. It needs no r
   runs. No task picks one up by itself, and `GET .../projection/progress` still answers 404 on a task that did not run
   it.
 - **Deadline:** the Point in Time stays open for one `ttl` after it was last extended: by a search, or while it runs
-  or waits for a thread, with the heartbeat or a page once 10 seconds or a third of the `ttl` have passed (Q170). After that the projection has
+  or waits for a thread, with the heartbeat of its lease (every third of the lease) or a page (Q170). After that the projection has
   to be run again with a new cursor.
 - **New state `failed`:** without it, another task would show a projection that failed as `done`. Any task answers 409
   when such a cursor is asked for a page; its rows saved so far stay.

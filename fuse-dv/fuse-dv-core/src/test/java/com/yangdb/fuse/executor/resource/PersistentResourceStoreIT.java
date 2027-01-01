@@ -436,7 +436,9 @@ public class PersistentResourceStoreIT implements BaseITMarker {
             Thread.sleep(1500);
             Assert.assertTrue("no page is read", extensions.get() > 1);
             client.prepareUpdate(PersistentResourceStore.SYSTEM, "m8/1-ab").setDoc(SystemResourceKind.ENGINE, "another").get();
-            Thread.sleep(500);
+            long end = System.currentTimeMillis() + 10_000;
+            while (store.renewCursor(metadata("m8"), held) && System.currentTimeMillis() < end) Thread.sleep(50);
+            Thread.sleep(200); //a beat that was under way
             int lost = extensions.get();
             Thread.sleep(500);
             Assert.assertEquals(lost, extensions.get());
