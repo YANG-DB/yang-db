@@ -20,6 +20,7 @@ package com.yangdb.fuse.dispatcher.provision;
  * #L%
  */
 
+import java.util.Collections;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
@@ -49,6 +50,7 @@ public final class PointInTimes {
     public static final class Handle {
         private final String id;
         private final long keepAliveMillis;
+        private final Map<String, String> aliasQueries;
         private final Consumer<Runnable> extend;
         private final Runnable release;
         private volatile boolean released;
@@ -57,8 +59,14 @@ public final class PointInTimes {
 
         /** @param extend sends the extension, and runs what it is given once that is answered or has failed */
         public Handle(String id, long keepAliveMillis, Consumer<Runnable> extend, Runnable release) {
+            this(id, keepAliveMillis, Collections.emptyMap(), extend, release);
+        }
+
+        /** @param aliasQueries see {@link #getAliasQueries} */
+        public Handle(String id, long keepAliveMillis, Map<String, String> aliasQueries, Consumer<Runnable> extend, Runnable release) {
             this.id = id;
             this.keepAliveMillis = keepAliveMillis;
+            this.aliasQueries = aliasQueries;
             this.extend = extend;
             this.release = release;
         }
@@ -69,6 +77,11 @@ public final class PointInTimes {
 
         public long getKeepAliveMillis() {
             return keepAliveMillis;
+        }
+
+        /** the query, in JSON, of the documents a filtered alias shows, for the aliases whose filter this PIT has lost (Q151) */
+        public Map<String, String> getAliasQueries() {
+            return aliasQueries;
         }
 
         private synchronized void extend() {

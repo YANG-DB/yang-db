@@ -716,12 +716,18 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 - **Left:** an id written as a decimal without quotes (`1.5`, `1.10`) is not looked up, in a field of any type, so the hop still loses the match from the end that holds it. The index holds `1.10` and the document's reader returns `1.1`, which may be another node's id: the first version of this fix, never released, could attach the match to that node. A hop from the node to the derived end still names the end `1.1`, as before, so a second hop from there reads the matches of `1.1`. Write ids with quotes.
 - Tests: `AggregatePushdownIT.testAPlainHopFindsWholeNumbersAndBooleansThatDocumentsWriteWithoutQuotes`, `testAPlainHopFromTheEndTakesNoDecimalForAnotherId`, `testAnIdTheDocumentWritesAsANumberIsItsText`.
 
-### Q132 — A search that starts at a derived entity ignores the Point in Time of a consistent cursor · **open, read from the code** · severity: silent missing rows (filed 2026-12-31, found with F18 slice 4)
-- **Seen:** `DerivedVertexSearch.collect` (`fuse-dv-unipop`) sends its own search of the index as it is now. The rest of the query reads the cursor's Point in Time (`SearchHitScrollIterable`). If the last document with an id was deleted or changed after the cursor was opened, that derived node isn't found, and its matches are missing from the snapshot. A node's properties also come from the current documents. A new id has no match in the snapshot, but a query of the derived node alone returns it.
-- **The same** in the first search of a count filter (`WHERE count(r) > 1`): `DiscreteVertexController.filterByAggregation` runs its aggregation on the current documents.
-- **Affected:** consistent cursors on queries whose plan starts at a derived entity, or with a count filter, while the index is written to. A count that OpenSearch computes reads the Point in Time (`VertexGroups`).
-- **Workaround:** none in the query, because the planner chooses the end to start at. Don't write to the index while such a cursor is read.
-- **Fix idea:** give both searches the cursor's Point in Time, as `VertexGroups` gets it. Units: small.
+### Q132 — A search that starts at a derived entity ignored the Point in Time of a consistent cursor, and so did a count filter · **fixed** on `main` (for 0.23.0) · severity: silent missing rows (filed 2026-12-31, found with F18 slice 4)
+- **Seen** (reproduced on an embedded node): two searches of a consistent cursor (`"consistent": true`, or `opensearch.paging.mode = pit`) read the index as it was at that moment, while the rest of the query read the cursor's Point in Time:
+  - the search of a plan that starts at a derived entity (`DerivedVertexSearch`). An id whose last document was deleted or changed after the cursor was opened was lost with its matches, and the node's properties came from the current documents;
+  - the count of a count filter (`WHERE count(k) > 1`, `DiscreteVertexController.filterByAggregation`). It runs again for every batch of nodes, so a later page could lose nodes that had passed when the cursor was opened, or gain some.
+- **Fix:** both searches read the cursor's Point in Time. It is now also opened on the indices of every relationship the start entity is derived from, also of those the query doesn't name (`StandardCursorDriver.pointInTimeIndices`). An aggregation on a Point in Time skips the shards of the other indices first: OpenSearch refuses to merge the groups of an id field that is a `keyword` in one index and a `long` in another.
+- **What clients see:** the start at a derived entity and the count filter, on every page, are of the moment the cursor was opened. A consistent cursor on a derived entity alone (`MATCH (a:Airport) RETURN a`) had no Point in Time at all: it has one now, with what follows from that (the limit on open ones, going on in another engine task, a 500 instead of a 400 when none of its indices exists, Q95). Cursors that aren't consistent answer as before.
+- **Left:**
+  - a Point in Time holds one context per shard, so a start at an entity derived from many indices opens more of them (`search.max_open_pit_context`);
+  - a cursor opened by an older engine keeps the indices it was opened on. If a newer engine task goes on with it, the start entity's ids that are only in a relationship the query doesn't name are not found;
+  - an untyped V1 start whose `nvTypes` leave only derived entities may read a Point in Time without their indices, and then misses them (suspected from the code, not run);
+  - searches ordered by relevance, see Q152.
+- Tests: `AggregatePushdownIT.testAHopFromTheDerivedEndReadsTheSnapshotOfAConsistentCursor`, `CountFilterIT.testPagesOfAConsistentCursorKeepTheirCountsWhileDocumentsChange`, `StandardCursorDriverPointInTimeIndicesTest`, and over two indices `PointInTimeConsistencyIT.testADerivedEntityIsReadFromTheSnapshotOfAllItsIndices` and `CountFilterIT.testACountFilterOnAPointInTimeIsOfItsOwnIndexOnly`. Going on in another engine task is tested for the start only, with a driver and no second engine.
 
 ### Q133 — A null in an array of ids made a hop fail · **fixed** on `main` (for 0.23.0) (found 2026-12-31 with F18 slice 4)
 - **Seen:** with `"airport": ["JFK", null]` in a `Field` relationship's document, a hop from the node failed with a `NullPointerException`. Q131's fix widened it to documents whose own id is a number, which had been skipped.
@@ -730,11 +736,40 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 - **Left:** an array in an array (`[["JFK"]]`) is still misread by the engine.
 - Tests: `AggregatePushdownIT.testANullInAnArrayOfIdsIsNoId`, `MapHelperTest.testANullInAnArrayIsNoValue`.
 
-### Q134 — A count filter on a relationship may drop every node whose id is in a numeric field · **open, read from the code, not run** · severity: silent missing rows (filed 2026-12-31 from the Q131 audit)
-- **Seen:** `DiscreteVertexController.filterByAggregation` keeps the nodes whose id is among the keys of a `terms` aggregation. A node's id is text. The keys of a `long` or `double` field are numbers (`SearchAggDataItem.id`), so none would be equal.
-- **Affected:** a filter on the number of relationships per node (`WHERE count(r) > 1`), when the relationship's id field is numeric. Engine-created indices hold these ids as text.
-- **Workaround:** map id fields as `keyword`.
-- **Fix idea:** compare with the bucket's `getKeyAsString()`, after a test that shows the fault. Units: small.
+### Q134 — A count filter on a relationship dropped every node whose id is in a numeric field · **fixed** on `main` (for 0.23.0) · severity: silent missing rows (filed 2026-12-31 from the Q131 audit)
+- **Seen** (reproduced on an embedded node): with `entityA.id` mapped as `long`, `WHERE count(k) > 1` answered no rows, whatever the counts. With `keyword` it was right.
+- **Cause:** `DiscreteVertexController.filterByAggregation` keeps the nodes whose id is among the keys of a `terms` aggregation. A node's id is text, and the keys of a numeric or boolean field are numbers.
+- **Affected:** relationship documents of your own indices with a numeric or boolean `entityA.id`. Engine-created indices hold these ids as text.
+- **Fix:** the key's text is compared (`SearchAggDataItem.id`). A whole number in a `double` field is compared as `7`, as documents write it, not as OpenSearch's `7.0`.
+- **What clients see:** rows that were missing.
+- **Left:** an id that a document writes differently from the number the index holds (`"05"` in a `long` field) is still dropped by a count filter, and its relationships count for the node `"5"`, if there is one: the index holds one number for both. So is a decimal id in a `float` or `half_float` field, which holds another number than the document (read from the code).
+- Tests: `CountFilterIT.testACountFilterFindsTheNodesWhoseIdIsInAFieldOfAnyType`, `SearchAggDataItemTest.testAnIdIsTextWhateverTheFieldHolds`.
+
+### Q150 — A count filter on a `Field` relationship groups by a field its documents don't have · **open, read from the code, not run** · severity: silent missing rows (filed 2026-12-31 with Q134)
+- **Seen:** `RelationFilterOpTranslationStrategy` (`fuse-dv-gta`) always counts per `entityA.id` ("todo take this from the schema"). That is the engine's layout of relationship documents. A `Field` relationship (F21) is a field of its source's document, which has no `entityA.id`, so no group and no node would pass.
+- **Affected:** `WHERE count(r) > 1` on a `Field` relationship of a mapped index.
+- **Workaround:** return the count per node (`RETURN f.id, count(r)`) and filter in the client.
+- **Fix idea:** take the id field of the relationship's end A from the schema, or refuse the query. Units: small.
+
+### Q151 — A Point in Time on a filtered alias and its index lost the alias's filter · **fixed** on `main` (for 0.23.0) · severity: silent extra rows (filed 2026-12-31 with Q132)
+- **Seen** (reproduced on an embedded node, with a Point in Time opened as the engine does): a consistent cursor on a query that reads one type from a filtered alias and another from the alias's index (or from another alias of it) also returned the documents the alias hides. Hops, counts and searches of a derived entity did.
+- **Cause:** OpenSearch keeps one filter per index of a Point in Time. It drops an alias's filter when the index is named too, and merges those of two aliases. A search on a Point in Time names no indices, so the engine only filtered by `_index`.
+- **Fix:** the engine reads the filters of the aliases a cursor's Point in Time is opened on (`AliasQueries`) and adds an alias's own filter to every search of it (`SearchHitScrollIterable.readPointInTime`).
+- **What clients see:** the rows the alias hides are gone from such consistent cursors. Cursors that aren't consistent were right.
+- **Cost:** opening a consistent cursor on two or more names asks OpenSearch for them once (`GET /<names>`) before the Point in Time is opened. That needs `indices:admin/get`, which the role in [the AWS guide](../deploy/aws.md#step-1-access-for-the-engine) has. It is asked again when another engine task goes on with the cursor. **Release note:** a role without that permission loses its consistent cursors on two or more names, filtered alias or not: they fail with OpenSearch's message. So does going on with one that an older engine opened; it can be tried again once the role has the permission, while the Point in Time is open.
+- **Left:** an alias redefined in the moment before the Point in Time is opened keeps the older filter, and one redefined before another engine task goes on with the cursor gets the newer. An alias that only a name with a `*` matches keeps no filter of its own. An alias's search routing without a filter is not put back (read from the code, not run).
+- Tests: `PointInTimeConsistencyIT.testADerivedEntityIsReadThroughTheFilterOfAnAlias`, `testEveryAliasKeepsItsOwnFilter`, `testNoPointInTimeStaysOpenWhenTheAliasesAreRefused`, `StandardCursorDriverResumeTest` (with the extension of Q170), `CountFilterIT.testACountFilterOnAPointInTimeCountsThroughTheFilterOfAnAlias`, `RestBridgeClientTest.testGetIndexAnswersTheAliasesWithTheirFilters`.
+
+### Q152 — A search ordered by relevance, and a `neighbourhood` cursor's last search, ignore the Point in Time of a consistent cursor · **open, read from the code** · severity: rows of two moments (filed 2026-12-31 with Q132)
+- **Seen:** `DiscreteElementVertexController.scoredSearch` (F34.4) reads the current documents, because `readPointInTime` wraps the query in a filter, which drops the scores. The hops after it read the Point in Time.
+- **The same** in the last search of a `neighbourhood` cursor, which reads the documents of the ids it collected (`NeighbourhoodCursor`).
+- **Affected:** consistent cursors on queries ordered by score, while the index is written to.
+- **Fix idea:** keep the query in `must` and add only the `_index` condition as a filter. Units: small.
+
+### Q153 — When no node of a batch passes a count filter, the next search reads every relationship of the type · **open** · severity: slow, or a refusal (filed 2026-12-31 with Q134)
+- **Seen** on an embedded node: after a count that no node passed, `DiscreteVertexController` sent the search of the matches without the nodes' ids. The hits belong to no node, so the answer is right, but every relationship of that type is read, once per batch, up to the engine's cap.
+- **Not run:** whether such a read then counts against a traversal budget, or is refused at the cap (Q69).
+- **Fix idea:** end the batch when no node is left. Units: small.
 
 ### Q135 — Aggregates don't find the mapping of a property that is read from a field of another name · **open, read from the code, not run** (filed 2026-12-31, found with Q114)
 - **Seen:** `AggregateCursor.stored` looks the property's own name up in the index's mapping. For a renamed property (`price` read from `unit.price`), or one copied from a derived entity's source, it finds nothing and the field's type and date format count as unknown, or it finds an unrelated field that has the property's name.

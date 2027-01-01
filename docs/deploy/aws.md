@@ -73,7 +73,8 @@ Answer three questions before you start:
 
 The engine gets one IAM role (the stack creates it and prints its ARN as `TaskRoleArn`). It needs:
 
-- **read** on your indices: search, get, scroll, point in time, mappings;
+- **read** on your indices: search, get, scroll, point in time, mappings, and `indices:admin/get` (in
+  the shipped `fgac-role.json`), which from 0.23.0 a consistent cursor on two or more indices or aliases needs (Q151);
   the target index of a transform you run yourself ([F51.3](../revival/F51_3_MATERIALIZED_ENTITIES.md)) needs no more. Letting the
   engine run it needs [the permissions below](#materialized-entities);
 - **write** only on the engine's own indices: `.idgenerator`, `fuse_system`, and `projection*` for saved results

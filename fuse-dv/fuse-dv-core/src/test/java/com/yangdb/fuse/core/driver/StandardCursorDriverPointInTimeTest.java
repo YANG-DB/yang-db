@@ -15,6 +15,8 @@ import org.opensearch.action.search.SearchRequest;
 import org.opensearch.common.unit.TimeValue;
 import org.slf4j.LoggerFactory;
 
+import java.util.Collections;
+
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertThrows;
 
@@ -30,7 +32,7 @@ public class StandardCursorDriverPointInTimeTest {
         QueryMetadata metadata = new QueryMetadata(CreateQueryRequestMetadata.StorageType._volatile, "q", "q", false,
                 System.currentTimeMillis(), 2);
         new StandardCursorDriver(timedOut, null, null, null, null, null, null, null, null, new MetricRegistry())
-                .registerPointInTime(new QueryResource(null, null, null, metadata, null), "1", "pit-1");
+                .registerPointInTime(new QueryResource(null, null, null, metadata, null), "1", "pit-1", Collections.emptyMap());
     }
 
     @After

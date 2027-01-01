@@ -39,9 +39,15 @@ public class SearchAggDataItem implements DataItem {
     //endregion
 
     //region DataItem Implementation
+    /**
+     * text, as a node's id is, also when the field holds numbers or booleans (Q134). OpenSearch writes a whole number
+     * of a double field as 7.0, where the documents have 7
+     */
     @Override
     public Object id() {
-        return this.searchHit.getKey();
+        Object key = this.searchHit.getKey();
+        return key instanceof Double && (Double) key == ((Double) key).longValue()
+                ? String.valueOf(((Double) key).longValue()) : this.searchHit.getKeyAsString();
     }
 
     @Override

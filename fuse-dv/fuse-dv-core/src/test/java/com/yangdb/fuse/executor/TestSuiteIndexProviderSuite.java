@@ -49,6 +49,7 @@ import static org.mockito.Mockito.when;
         com.yangdb.fuse.executor.ontology.discrete.TraversalIdentityIT.class,
         com.yangdb.fuse.executor.ontology.discrete.ProfileAttributionIT.class,
         com.yangdb.fuse.executor.cursor.discrete.AggregatePushdownIT.class,
+        com.yangdb.fuse.executor.cursor.discrete.CountFilterIT.class,
         OpensearchIndexProviderMappingFactoryIT.class,
         com.yangdb.fuse.executor.resource.PersistentResourceStoreIT.class,
         com.yangdb.fuse.executor.resource.PersistantNodeStatusResourceIT.class,

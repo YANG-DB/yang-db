@@ -26,6 +26,7 @@ import org.opensearch.client.core.MainResponse;
 import org.opensearch.common.settings.Settings;
 import org.opensearch.node.InternalSettingsPreparer;
 import org.opensearch.node.Node;
+import org.opensearch.painless.PainlessModulePlugin;
 import org.opensearch.plugins.Plugin;
 import org.opensearch.transport.Netty4ModulePlugin;
 
@@ -207,6 +208,8 @@ public class ElasticEmbeddedNode implements AutoCloseable {
         System.out.println("Setting E/S embedded "+nodeName);
         Collection<Class<? extends Plugin>> plugins = new ArrayList<>();
         plugins.add(Netty4ModulePlugin.class);
+        // a count filter (WHERE count(r) > 1) is a bucket_selector with a script
+        plugins.add(PainlessModulePlugin.class);
         this.node = new PluginConfigurableNode(settings, plugins, Paths.get(esWorkingDir), nodeName);
         this.node = this.node.start();
         System.out.println("Started E/S Embedded");

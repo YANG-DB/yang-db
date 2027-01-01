@@ -24,6 +24,9 @@ import org.opensearch.OpenSearchException;
 import org.opensearch.OpenSearchStatusException;
 import org.opensearch.ResourceAlreadyExistsException;
 import org.opensearch.core.action.ActionListener;
+import org.opensearch.action.admin.indices.get.GetIndexAction;
+import org.opensearch.action.admin.indices.get.GetIndexRequest;
+import org.opensearch.action.admin.indices.get.GetIndexResponse;
 import org.opensearch.action.ActionRequest;
 import org.opensearch.core.action.ActionResponse;
 import org.opensearch.action.ActionType;
@@ -264,6 +267,7 @@ public class RestBridgeClient extends AbstractClient {
         h.put(CreateIndexAction.INSTANCE, RestBridgeClient::createIndex);
         h.put(PutMappingAction.INSTANCE, RestBridgeClient::putMapping);
         h.put(GetMappingsAction.INSTANCE, RestBridgeClient::getMappings);
+        h.put(GetIndexAction.INSTANCE, RestBridgeClient::getIndex);
         h.put(PutIndexTemplateAction.INSTANCE, RestBridgeClient::putTemplate);
         h.put(GetIndexTemplatesAction.INSTANCE, RestBridgeClient::getTemplates);
         // admin: cluster
@@ -383,6 +387,14 @@ public class RestBridgeClient extends AbstractClient {
         get.setClusterManagerTimeout(request.clusterManagerNodeTimeout());
         c.rest.indices().getMappingAsync(get, c.options, ActionListener.wrap(
                 response -> l.onResponse(new GetMappingsResponse(response.mappings())), l::onFailure));
+    }
+
+    private static void getIndex(RestBridgeClient c, ActionRequest r, ActionListener<Object> l) {
+        GetIndexRequest request = (GetIndexRequest) r;
+        c.rest.indices().getAsync(new org.opensearch.client.indices.GetIndexRequest(request.indices()).indicesOptions(request.indicesOptions()),
+                c.options, ActionListener.wrap(response -> l.onResponse(new GetIndexResponse(response.getIndices(), response.getMappings(),
+                        response.getAliases(), response.getSettings(), response.getDefaultSettings(), response.getDataStreams(),
+                        response.contexts())), l::onFailure));
     }
 
     private static void putTemplate(RestBridgeClient c, ActionRequest r, ActionListener<Object> l) {

@@ -59,10 +59,12 @@ import com.yangdb.fuse.dispatcher.provision.PointInTimes;
 import com.yangdb.fuse.dispatcher.utils.PlanUtil;
 import com.yangdb.fuse.model.execution.plan.PlanOp;
 import com.yangdb.fuse.model.execution.plan.entity.EntityOp;
+import com.yangdb.fuse.model.execution.plan.relation.RelationFilterOp;
 import com.yangdb.fuse.model.execution.plan.relation.RelationOp;
 import com.yangdb.fuse.model.query.entity.EEntityBase;
 import com.yangdb.fuse.model.query.entity.ETyped;
 import com.yangdb.fuse.model.query.entity.EUntyped;
+import com.yangdb.fuse.unipop.controller.discrete.DerivedVertexSearch;
 import com.yangdb.fuse.unipop.schemaProviders.GraphElementSchemaProvider;
 import org.opensearch.ExceptionsHelper;
 import org.opensearch.OpenSearchException;
@@ -83,6 +85,7 @@ import org.slf4j.LoggerFactory;
 import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static com.yangdb.fuse.model.asgQuery.AsgCompositeQuery.hasInnerQuery;
@@ -152,9 +155,10 @@ public class StandardCursorDriver extends CursorDriverBase {
             final String pitId = saved.getPosition().getPointInTime();
             requireOpen(queryId, saved.getCursorId(), pitId);
             requireOwnRowNumbers(queryId, saved);
+            final Map<String, String> aliasQueries = AliasQueries.of(this.client, pointInTimeIndices(query.getExecutionPlan().getPlan(), this.schemaProvider.get(ontology)));
             //a handle this task still has on it, from holding the cursor before, must not delete it when it is replaced
             PointInTimes.forget(prefix);
-            registerPointInTime(query, saved.getCursorId(), pitId);
+            registerPointInTime(query, saved.getCursorId(), pitId, aliasQueries);
         }
         return cursorResource(query, saved.getCursorId(), saved.getCursorRequest(), ontology, traversal);
     }
@@ -221,16 +225,18 @@ public class StandardCursorDriver extends CursorDriverBase {
     }
 
     private void openPointInTime(QueryResource query, String cursorId, Ontology ontology) {
-        String[] indices = planIndices(query.getExecutionPlan().getPlan(), this.schemaProvider.get(ontology)).toArray(new String[0]);
-        if (indices.length == 0) {
+        Set<String> indices = pointInTimeIndices(query.getExecutionPlan().getPlan(), this.schemaProvider.get(ontology));
+        if (indices.isEmpty()) {
             return; // nothing to search: the cursor's searches have no indices either
         }
-        CreatePitRequest request = new CreatePitRequest(TimeValue.timeValueMillis(keepAlive(query)), false, indices);
+        // before the PIT is open: a refused request would leave it behind
+        Map<String, String> aliasQueries = AliasQueries.of(this.client, indices);
+        CreatePitRequest request = new CreatePitRequest(TimeValue.timeValueMillis(keepAlive(query)), false, indices.toArray(new String[0]));
         // the schema may name indices that don't exist (a nested type, e.g. Dragons' profession, or a type with no data
         // yet), and the plan's searches may not need them: the PIT skips them. Q87: a scroll search on one is refused
         request.indicesOptions(org.opensearch.action.support.IndicesOptions.LENIENT_EXPAND_OPEN);
         CreatePitResponse response = this.client.execute(CreatePitAction.INSTANCE, request).actionGet();
-        registerPointInTime(query, cursorId, response.getId());
+        registerPointInTime(query, cursorId, response.getId(), aliasQueries);
     }
 
     /** the PIT lives while the cursor may still be read: the query's ttl between pages (each search extends it) */
@@ -239,10 +245,10 @@ public class StandardCursorDriver extends CursorDriverBase {
         return ttl > 0 ? ttl : DEFAULT_PIT_KEEP_ALIVE_MS;
     }
 
-    void registerPointInTime(QueryResource query, String cursorId, String pitId) {
+    void registerPointInTime(QueryResource query, String cursorId, String pitId, Map<String, String> aliasQueries) {
         final String queryId = query.getQueryMetadata().getId();
         final long keepAlive = keepAlive(query);
-        PointInTimes.register(PointInTimes.cursorContext(queryId, cursorId), new PointInTimes.Handle(pitId, keepAlive,
+        PointInTimes.register(PointInTimes.cursorContext(queryId, cursorId), new PointInTimes.Handle(pitId, keepAlive, aliasQueries,
                 answered -> extendPointInTime(pitId, keepAlive, answered), () -> {
             //F35.3b: not when another engine task went on with the cursor: it reads this PIT now
             if (this.resourceStore.holdsCursor(queryId, cursorId)) {
@@ -268,8 +274,43 @@ public class StandardCursorDriver extends CursorDriverBase {
     }
 
     /**
-     * The indices a plan reads: those of its entity and relationship types in the physical schema (all vertex types for an
-     * untyped entity). The PIT is opened on these only: each of their shards holds one PIT context on the cluster.
+     * The indices the PIT is opened on, no more than the plan reads: each of their shards holds one PIT context on the
+     * cluster. To {@link #planIndices}, a search that starts at a derived entity adds those of every relationship the
+     * entity is derived from, also of one the query doesn't name (Q132).
+     */
+    static Set<String> pointInTimeIndices(Plan plan, GraphElementSchemaProvider schema) {
+        Set<String> indices = planIndices(plan, schema);
+        PlanOp previous = null;
+        for (PlanOp op : PlanUtil.<Plan>flat(plan).getOps()) {
+            // after a relationship, the entity is its end: it is read from the relationship, not searched
+            if (op.getClass().equals(EntityOp.class) && !(previous instanceof RelationOp || previous instanceof RelationFilterOp)) {
+                Set<String> types = typesOf((EntityOp) op, schema);
+                if (DerivedVertexSearch.onlyDerived(schema, types)) {
+                    types.forEach(type -> DerivedVertexSearch.sources(schema, type).forEach(source ->
+                            source.getIndexPartitions().get().getIndices().forEach(indices::add)));
+                }
+            }
+            previous = op;
+        }
+        return indices;
+    }
+
+    private static Set<String> typesOf(EntityOp op, GraphElementSchemaProvider schema) {
+        Set<String> types = new LinkedHashSet<>();
+        EEntityBase e = op.getAsgEbase().geteBase();
+        if (e instanceof ETyped) {
+            types.add(((ETyped) e).geteType());
+        } else if (e instanceof EUntyped && !((EUntyped) e).getvTypes().isEmpty()) {
+            types.addAll(((EUntyped) e).getvTypes());
+        } else {
+            schema.getVertexLabels().forEach(types::add);
+        }
+        return types;
+    }
+
+    /**
+     * The indices of a plan's entity and relationship types in the physical schema (all vertex types for an untyped
+     * entity).
      */
     public static Set<String> planIndices(Plan plan, GraphElementSchemaProvider schema) {
         Set<String> labelsV = new LinkedHashSet<>();
@@ -277,14 +318,7 @@ public class StandardCursorDriver extends CursorDriverBase {
         Plan flat = PlanUtil.flat(plan);
         for (PlanOp op : flat.getOps()) {
             if (op instanceof EntityOp) {
-                EEntityBase e = ((EntityOp) op).getAsgEbase().geteBase();
-                if (e instanceof ETyped) {
-                    labelsV.add(((ETyped) e).geteType());
-                } else if (e instanceof EUntyped && !((EUntyped) e).getvTypes().isEmpty()) {
-                    labelsV.addAll(((EUntyped) e).getvTypes());
-                } else {
-                    schema.getVertexLabels().forEach(labelsV::add);
-                }
+                labelsV.addAll(typesOf((EntityOp) op, schema));
             } else if (op instanceof RelationOp) {
                 labelsE.add(((RelationOp) op).getAsgEbase().geteBase().getrType());
             }

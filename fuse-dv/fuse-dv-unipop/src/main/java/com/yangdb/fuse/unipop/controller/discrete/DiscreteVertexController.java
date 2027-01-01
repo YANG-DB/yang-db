@@ -24,6 +24,7 @@ import com.yangdb.fuse.model.profile.ProfileScope;
 import com.yangdb.fuse.unipop.controller.common.BudgetedSearch;
 import com.yangdb.fuse.unipop.controller.common.ProfiledSearch;
 import com.codahale.metrics.MetricRegistry;
+import com.yangdb.fuse.dispatcher.provision.PointInTimes;
 import com.yangdb.fuse.dispatcher.provision.ScrollProvisioning;
 import com.yangdb.fuse.model.GlobalConstants;
 
@@ -290,17 +291,19 @@ public class DiscreteVertexController extends VertexControllerBase {
         searchBuilder.setLimit(0);//agg needs no actual hits returned only the agg buckets themselves
         searchBuilder.setSize(context.getBulkSize());//set size for aggregation max buckets (according to bulk size)
         SearchRequestBuilder searchRequest = searchBuilder.build(client, true);
+        PointInTimes.get(searchVertexQuery.getContext())
+                .ifPresent(pit -> SearchHitScrollIterable.readPointInTime(searchRequest, pit));
         //execute agg query
         SearchResponse searchResponse = searchRequest.execute().actionGet();
         //log step controller query
         context.getStepDescriptor().getDescription().ifPresent(v->
                 profiler.get().setAnnotation(v,searchRequest.toString()));
 
-        List aggDataItems = SearchAggDataItem.build(searchResponse.getAggregations().getAsMap())
-                .stream().map(SearchAggDataItem::id).collect(Collectors.toList());
+        Set<Object> ids = SearchAggDataItem.build(searchResponse.getAggregations().getAsMap())
+                .stream().map(SearchAggDataItem::id).collect(Collectors.toSet());
 
         List<Vertex> filteredEdges = StreamSupport.stream(context.getBulkVertices().spliterator(), false)
-                .filter(e -> aggDataItems.contains(e.id()))
+                .filter(e -> ids.contains(e.id()))
                 .collect(Collectors.toList());
 
         return new CompositeControllerContext.Impl(

@@ -206,6 +206,13 @@ public class AggregatePushdownIT implements BaseITMarker {
                 .replace('\'', '"'), XContentType.JSON);
     }
 
+    private static void openPointInTime() {
+        String pit = client.execute(CreatePitAction.INSTANCE, new CreatePitRequest(TimeValue.timeValueMinutes(1), false, INDEX))
+                .actionGet().getId();
+        PointInTimes.register(PointInTimes.cursorContext("countQuery", "1"), new PointInTimes.Handle(pit, 60_000, answered -> { },
+                () -> client.execute(DeletePitAction.INSTANCE, new DeletePitRequest(pit)).actionGet()));
+    }
+
     private static Column key(String property) {
         return Column.key("d." + property, "d", property);
     }
@@ -534,10 +541,7 @@ public class AggregatePushdownIT implements BaseITMarker {
     @Test
     public void testAConsistentCursorCountsItsPointInTime() throws Exception {
         index(FIELDS + NAME, "'name':'a'", "'name':'b'");
-        String pit = client.execute(CreatePitAction.INSTANCE, new CreatePitRequest(TimeValue.timeValueMinutes(1), false, INDEX))
-                .actionGet().getId();
-        PointInTimes.register(PointInTimes.cursorContext("countQuery", "1"), new PointInTimes.Handle(pit, 60_000, answered -> { },
-                () -> client.execute(DeletePitAction.INSTANCE, new DeletePitRequest(pit)).actionGet()));
+        openPointInTime();
         add(2, "'name':'a'");
         assertEquals("[[a, 1], [b, 1]]", pushed(key("name"), COUNT));
         PointInTimes.releaseQuery("countQuery");
@@ -720,15 +724,37 @@ public class AggregatePushdownIT implements BaseITMarker {
     @Test
     public void testAHopReadsTheSnapshotOfAConsistentCursor() throws Exception {
         index(FIELDS + NAME + AIRPORT, "'airport':'JFK'");
-        String pit = client.execute(CreatePitAction.INSTANCE, new CreatePitRequest(TimeValue.timeValueMinutes(1), false, INDEX))
-                .actionGet().getId();
-        PointInTimes.register(PointInTimes.cursorContext("countQuery", "1"), new PointInTimes.Handle(pit, 60_000, answered -> { },
-                () -> client.execute(DeletePitAction.INSTANCE, new DeletePitRequest(pit)).actionGet()));
+        openPointInTime();
         add(1, "'airport':'JFK'");
         hop("Dragon", false);
         assertEquals("[[JFK, 1]]", pushed(end("id"), COUNT));
         PointInTimes.releaseQuery("countQuery");
         assertEquals("[[JFK, 2]]", hop("Dragon", true, end("id"), COUNT));
+    }
+
+    /** Q132: the walk from the derived end starts with a search of its own */
+    @Test
+    public void testAHopFromTheDerivedEndReadsTheSnapshotOfAConsistentCursor() throws Exception {
+        index(FIELDS + NAME + AIRPORT, "'airport':'JFK','airportCity':'New York'", "'airport':'LHR'", "'airport':'CDG'");
+        openPointInTime();
+        client.prepareDelete(INDEX, "1").setRefreshPolicy(WriteRequest.RefreshPolicy.IMMEDIATE).get();
+        add(2, "'airport':'AMS'");
+        add(0, "'airport':'JFK','airportCity':'NYC'");
+        hop("Dragon", true);
+        GraphTraversal<?, ?> cursor = (GraphTraversal<?, ?>) context(columns(COUNT)).getTraversal();
+        List<String> read = new ArrayList<>();
+        read.add(nodeAndCity((Path) cursor.next()));
+        add(0, "'airport':'AMS'", "'airport':'AMS'", "'airport':'AMS'");
+        cursor.forEachRemaining(path -> read.add(nodeAndCity((Path) path)));
+        Collections.sort(read);
+        assertEquals("[0-JFK New York, 1-LHR null, 2-CDG null]", read.toString());
+        PointInTimes.releaseQuery("countQuery");
+        assertEquals("[0-AMS, 1-AMS, 2-AMS]", matches("Dragon", true));
+    }
+
+    private static String nodeAndCity(Path path) {
+        Vertex airport = path.get("a");
+        return ((Vertex) path.get("d")).id() + "-" + airport.id() + " " + airport.property("city").orElse(null);
     }
 
     @Test
