@@ -1,6 +1,6 @@
 # Release 0.23.0 scope: business entities and scale (DRAFT)
 
-Status: **draft, 2026-12-29, for the owner to approve. Nothing here is decided, built or started.** Items and their status come from the
+Status: **draft, 2026-12-29, for the owner to approve; updated 2026-12-31 with what has merged on `main`.** The scope is not decided; items marked merged are on `main` and in no release yet. Items and their status come from the
 [ROADMAP](ROADMAP.md) and [KNOWN_ISSUES](KNOWN_ISSUES.md).
 
 ## Goal
@@ -17,8 +17,8 @@ A size marked ~ is this draft's own guess. Cloud bills are **not measured** and 
 | Item | Status today | Units | Model | Cost | Depends on | Cloud |
 |---|---|---|---|---|---|---|
 | The worst bugs, table below, rows 1 to 6 | open bugs | ~9 | Opus | $45-54 | tests first | no |
-| **F51.3** materialized entities | not built; new territory | 5 | Opus | $37-75 | design note; F38 spike | no (a managed-domain check is open) |
-| **F48** R2RML/RML import, RDF export | not built | 3 | Opus import, Sonnet export | $12-25 | a written subset of R2RML; shares RDF code with F45 (not built) | no |
+| **F51.3** materialized entities | **first slice (#671) and engine slice (#674) merged 2026-12-31**; left: decision 7 (direct relationships), a refresh schedule, a managed-domain permission check; owner decisions 1 to 6 approved | 5 | Opus | $37-75 | design note; F38 spike | no (a managed-domain check is open) |
+| **F48** R2RML/RML import, RDF export | **first slice merged 2026-12-31 (#672)**: import route, N-Triples page format; left: source IRIs (owner decision), R2RML export, Turtle | 3 | Opus import, Sonnet export | $12-25 | a written subset of R2RML; shares RDF code with F45 (not built) | no |
 | Release work | - | 2 | Sonnet | ~$6 | all of the above | no |
 
 **Total: about 19 units, about $100-160.** Reason for the line: it is the smallest set that starts the theme and removes the worst known silent errors. Rows 7 and 8 are silent too, but need an unusual mapping or a configuration we don't ship.
@@ -29,7 +29,7 @@ A size marked ~ is this draft's own guess. Cloud bills are **not measured** and 
 |---|---|---|---|---|---|---|
 | Aggregation benchmark at 10M, then 100M (AWS); 1M, then 10M (Google Cloud) | harness built; only AWS 1M has run | not estimated | Sonnet, Haiku watches | not estimated | hop cases are skipped at 100M; 100M loaded rows plus 100M benchmark rows don't fit the default Google Cloud disk | **yes** |
 | **F35.3b** 8-check AWS verification | all 8 "not run"; keep sticky sessions until then | not estimated | Sonnet, Haiku watches | not estimated | two Fargate tasks behind a balancer | **yes** |
-| **F18** pushdown for hops with derived ends | not built | 3 | Opus | $15-18 | 0.22 slices (done) | no |
+| **F18** pushdown for hops with derived ends | **merged 2026-12-31 (#673, #675)**; speed not measured | 3 | Opus | $15-18 | 0.22 slices (done) | no |
 | **F39** `RETURN` expressions | not built | 3 | Opus | $15-18 | design note; after the F18 pushdown | no |
 | **Q115** decimal `sum` / `avg` in OpenSearch | by design uses the slow way | ~2 | Opus | $10-12 | question 3 | no (a measurement: yes) |
 | **OpenTelemetry** step 1 | not built | 3 | Opus | $22-45 | new dependency; agent or SDK is open | no |
@@ -40,7 +40,7 @@ A size marked ~ is this draft's own guess. Cloud bills are **not measured** and 
 Reason: useful, but the release stands without them. The cloud checks come first because they are mostly built and test what is already released.
 
 **Cypher candidates, no commitment.** The ranked list of missing read-only Cypher is in [CYPHER_GAPS_PLAN](CYPHER_GAPS_PLAN.md), and most of it is proposed for the next
-release, [0.24.0](RELEASE_0.24.0_SCOPE.md). For 0.23.0 it suggests one small bug, **Q119** (~1 unit, Opus, $5-6, no cloud): a `WHERE` value that isn't a literal, such as `$x`, is read as text without an error.
+release, [0.24.0](RELEASE_0.24.0_SCOPE.md). For 0.23.0 it suggests one small bug, **Q119**: a `WHERE` value that isn't a literal, such as `$x`, was read as text without an error; **fixed 2026-12-30 (#667)**, such queries are now refused. Q120 (a new query took another caller's id with auth on) is **fixed (#668)**: 409.
 
 ## Later
 
@@ -66,7 +66,7 @@ Reason: the largest cost and cloud time, and most wait for a measurement or a de
 | 3 | Q112 failed read during a CSV load | copied fields missing, later filters miss rows | code; **fixed** 2026-12-30 | ~1 |
 | 4 | Q108 ISO dates with a zone | stored an hour off outside UTC | reproduced by a test, **fixed** 2026-12-30 | ~1 |
 | 5 | Q82 parallel Cypher requests | errors, and wrong answers without an error | **fixed** 2026-12-30, with tests | done |
-| 6 | Q111 dashboard count | a failed type shows no number | code | ~1 |
+| 6 | Q111 dashboard count | a failed type shows no number | code; **fixed** 2026-12-30 (#658) | ~1 |
 | 7 | Q114 `float` in the ontology, `double` in the index | sums differ from the 8th digit | code | ~1 |
 | 8 | Q110 promise controller | failed search looks empty; no shipped configuration | decided: deleted (see Release notes: removed) | ~0 |
 | 9 | Q113 `SnifferFuseClient` | stops finding engines after one error | code | ~1 |
@@ -88,6 +88,10 @@ Q88 is fixed for saved queries and cursors (0.21.0). KNOWN_ISSUES doesn't say wh
 5. **Q108 and Q90:** if Q108's test shows wrong stored dates, or Q90 is easy to fix, do they go out earlier as 0.22.2?
 6. **Size:** is a must-have of about 19 units fine, and is there a target date or a budget cap?
 7. **1 TB run:** does it stay after 0.23.0?
+
+## Merged on `main` since 0.22.2 (2026-12-31)
+
+Q90, Q109, Q112, Q108, Q82, Q111, Q119, Q120 and Q129 fixed; Q110 removed; F48 first slice (#672); F51.3 first slice (#671) and engine slice (#674); F18 slice 4 (#673, #675, with Q131 and Q133 fixed). Follow-ups filed: Q121 to Q128 (#670), Q130, Q132, Q134. Not built: F49, F39, OpenTelemetry, Terraform part 2, the 1 TB run, the cloud checks. The SPARQL scope moved to [0.25.0](RELEASE_0.25.0_SCOPE.md).
 
 ## Release notes: removed
 
