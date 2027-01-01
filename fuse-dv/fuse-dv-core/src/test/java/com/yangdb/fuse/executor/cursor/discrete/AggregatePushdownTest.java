@@ -21,6 +21,11 @@ package com.yangdb.fuse.executor.cursor.discrete;
  */
 
 import org.junit.Test;
+import org.opensearch.search.DocValueFormat;
+import org.opensearch.search.aggregations.metrics.InternalStats;
+import org.opensearch.search.aggregations.metrics.Stats;
+
+import java.util.Collections;
 
 import static org.junit.Assert.*;
 
@@ -42,6 +47,34 @@ public class AggregatePushdownTest {
         assertFalse(AggregatePushdown.sameInDocument(1L << 53, "LONG"));
         assertFalse(AggregatePushdown.sameInDocument(Long.MIN_VALUE, "LONG"));
         assertTrue(AggregatePushdown.sameInDocument(3, "INT"));
+    }
+
+    @Test
+    public void testDecimalsOfOneSignKeepTheirLeadingDigitsHoweverFarApart() {
+        assertTrue("of no value", AggregatePushdown.sameLeadingDigits(stats(0, 0, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY)));
+        assertTrue("zeros", AggregatePushdown.sameLeadingDigits(stats(3, 0, 0, 0)));
+        assertTrue(AggregatePushdown.sameLeadingDigits(stats(1_000_000_000, 1e300, 1e-300, 1e300)));
+        assertTrue(AggregatePushdown.sameLeadingDigits(stats(1_000_000_000, -1e300, -1e300, 0)));
+    }
+
+    @Test
+    public void testDecimalsThatNearlyCancelOutDoNotKeepTheirLeadingDigits() {
+        assertTrue("2 million in all, next to 2", AggregatePushdown.sameLeadingDigits(stats(2, 2, -999_998, 1_000_000)));
+        assertFalse("and next to 1", AggregatePushdown.sameLeadingDigits(stats(2, 1, -999_999, 1_000_000)));
+        assertFalse(AggregatePushdown.sameLeadingDigits(stats(2, 0, -0.1, 0.1)));
+    }
+
+    @Test
+    public void testASumOfDecimalsPastTheRangeOfADoubleIsNotOpenSearchs() {
+        for (double sum : new double[]{Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY, Double.NaN}) {
+            assertFalse("" + sum, AggregatePushdown.sameLeadingDigits(stats(2, sum, 1e308, 1e308)));
+            assertFalse("" + sum, AggregatePushdown.sameLeadingDigits(stats(3, sum, -1e308, 1e308)));
+        }
+        assertFalse("the magnitude passes it", AggregatePushdown.sameLeadingDigits(stats(3, 1e308, -1e308, 1e308)));
+    }
+
+    private static Stats stats(long count, double sum, double min, double max) {
+        return new InternalStats("stats", count, sum, min, max, DocValueFormat.RAW, Collections.emptyMap());
     }
 
     @Test

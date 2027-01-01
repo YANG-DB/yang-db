@@ -331,7 +331,7 @@ rows:
     status: supported
     evidence: test:CypherAggregateTranslatorTest#testSumAvgMinAndMaxTakeAPropertyAndFetchIt
     tck: "expressions/aggregation"
-    note: "F18: number properties, dates in min and max; min and max of a string and sum/avg(DISTINCT ...) are refused"
+    note: "F18: number properties, dates in min and max; min and max of a string and sum/avg(DISTINCT ...) are refused. The last digits of a sum or avg of decimals can differ from exact decimal arithmetic (Q115)"
   - id: fn-agg-other
     feature: "collect, stDev, percentileCont/Disc in RETURN"
     group: function

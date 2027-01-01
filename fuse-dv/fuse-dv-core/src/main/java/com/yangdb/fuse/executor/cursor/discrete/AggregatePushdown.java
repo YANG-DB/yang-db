@@ -79,7 +79,8 @@ import java.util.stream.Collectors;
  * documents, computed by OpenSearch ({@link VertexGroups}) and not from the matches. In such a hop each document of the
  * node with a value in the field is one match, because the derived end has no document that could be missing. The
  * table must be the one the fold ({@link AggregateCursor}) makes, which reads the documents. So a query, a mapping, a
- * document or a value for which that isn't certain is left to the fold, and the log says why. The rules are in
+ * document or a value for which that isn't certain is left to the fold, and the log says why. One difference is allowed:
+ * the last digits of a sum or avg of decimals ({@link #sameLeadingDigits}). The rules are in
  * docs/revival/F18_AGGREGATIONS_DESIGN.md, 4.3.
  */
 final class AggregatePushdown {
@@ -91,6 +92,8 @@ final class AggregatePushdown {
     private static final String MAX_BUCKETS = "search.max_buckets";
     /** from here on a double, which is how a document's decimals are read, can't hold every whole number */
     static final long EXACT_IN_A_DOUBLE = 1L << 53;
+    /** how many times larger than a sum of decimals its numbers may be together, signs aside */
+    private static final double MOST_CANCELLED = 1e6;
     private static final Pattern DECIMAL = Pattern.compile("-?(0|[1-9]\\d*)(\\.\\d+)?([eE][+-]?\\d+)?");
     private static final Pattern WHOLE = Pattern.compile("0|-?[1-9]\\d*");
 
@@ -207,7 +210,7 @@ final class AggregatePushdown {
                 return "two documents may have one id in the field '" + schemas.get(0).getIdField().get() + "', and a match has the properties of one of them";
             }
             String field = property == null || !property.getName().equals(property.getpType()) || renamed.contains(property.getName())
-                    ? null : field(fields, property.getName(), property.getType(), column.getFunction() != Function.count);
+                    ? null : field(fields, property.getName(), property.getType(), column.getFunction() != Function.count && !isTotal(column.getFunction()));
             if (field == null) {
                 return "the indexed values of '" + column.getProperty() + "' may not be those of the documents";
             }
@@ -217,14 +220,10 @@ final class AggregatePushdown {
             } else if (column.getFunction() == Function.count) {
                 counted.add(field);
             } else {
-                String type = property.getType().toUpperCase();
-                if (type.equals("DOUBLE") && (column.getFunction() == Function.sum || column.getFunction() == Function.avg)) {
-                    return "OpenSearch rounds each time it adds a decimal";
-                }
                 if (!measured.contains(field)) {
                     measured.add(field);
                 }
-                measures.put(column, new Measured(measured.indexOf(field), type));
+                measures.put(column, new Measured(measured.indexOf(field), property.getType().toUpperCase()));
             }
         }
         if (endProperties.isEmpty()) {
@@ -328,7 +327,7 @@ final class AggregatePushdown {
      * the field whose indexed value is the value of this name in the document, or null
      *
      * @param ontologyType the type of the property
-     * @param value        the value itself is read, not only whether there is one
+     * @param value        the value itself is in the answer, not only added to others or counted
      */
     @SuppressWarnings("unchecked")
     private static String field(Map<String, Object> mapping, String name, String ontologyType, boolean value) {
@@ -421,9 +420,14 @@ final class AggregatePushdown {
                 }
             }
             for (Map.Entry<Column, Measured> measure : measures.entrySet()) {
-                if (!measure.getValue().type().equals("DOUBLE")
-                        && !exact(group.measures().get(measure.getValue().field()).stats(), measure.getKey().getFunction())) {
-                    why = "OpenSearch may round a number of '" + measure.getKey().getName() + "', it reaches 2^53";
+                Stats stats = group.measures().get(measure.getValue().field()).stats();
+                if (!isDecimal(measure.getValue().type())) {
+                    if (!exact(stats, measure.getKey().getFunction())) {
+                        why = "OpenSearch may round a number of '" + measure.getKey().getName() + "', it reaches 2^53";
+                        return null;
+                    }
+                } else if (isTotal(measure.getKey().getFunction()) && !sameLeadingDigits(stats)) {
+                    why = "the decimals of '" + measure.getKey().getName() + "' nearly cancel out, or pass the range of a double";
                     return null;
                 }
             }
@@ -463,26 +467,50 @@ final class AggregatePushdown {
         return DECIMAL.matcher(id.toString()).matches() && !WHOLE.matcher(id.toString()).matches();
     }
 
-    /**
-     * no whole number was rounded: OpenSearch computes in doubles. Numbers of one sign never add up to more than their
-     * sum on the way to it; for others the bound is that all are as large as the largest
-     */
+    private static boolean isTotal(Function function) {
+        return function == Function.sum || function == Function.avg;
+    }
+
+    private static boolean isDecimal(String type) {
+        return "DOUBLE".equals(type) || "FLOAT".equals(type);
+    }
+
+    /** no whole number was rounded: OpenSearch computes in doubles */
     static boolean exact(Stats stats, Function function) {
         if (stats.getCount() == 0) {
             return true;
         }
-        double largest = Math.max(Math.abs(stats.getMin()), Math.abs(stats.getMax()));
-        if (function == Function.sum || function == Function.avg) {
-            largest = stats.getMin() >= 0 || stats.getMax() <= 0 ? Math.abs(stats.getSum()) : largest * stats.getCount();
-        }
-        return largest < EXACT_IN_A_DOUBLE;
+        return (isTotal(function) ? magnitude(stats) : largest(stats)) < EXACT_IN_A_DOUBLE;
+    }
+
+    /**
+     * OpenSearch's sum of decimals differs from the exact one in its last digits only. It adds with a correction (Kahan)
+     * in each shard and again over the shards, so the error is at most about 2^-50 of the numbers' magnitude. Next to a sum
+     * that is up to {@link #MOST_CANCELLED} times smaller, that is less than 1e-9 of it; next to one of numbers of one sign,
+     * about 1e-15. The numbers are the indexed ones: a {@code float} may be one 32-bit step from the one the fold reads, if
+     * the document writes it with many digits, near the middle of two
+     */
+    static boolean sameLeadingDigits(Stats stats) {
+        return Double.isFinite(stats.getSum()) && magnitude(stats) / MOST_CANCELLED <= Math.abs(stats.getSum());
+    }
+
+    /**
+     * the most that the numbers add up to, signs aside, and so at any point on the way to their sum: for numbers of one
+     * sign that is the sum; for others the bound is that all are as large as the largest
+     */
+    private static double magnitude(Stats stats) {
+        return stats.getMin() >= 0 || stats.getMax() <= 0 ? Math.abs(stats.getSum()) : largest(stats) * stats.getCount();
+    }
+
+    private static double largest(Stats stats) {
+        return Math.max(Math.abs(stats.getMin()), Math.abs(stats.getMax()));
     }
 
     private Object measure(Column column, Measured measure, Stats stats) {
         switch (column.getFunction()) {
             case sum:
             case avg:
-                return AggregateMeasure.total(column, BigDecimal.valueOf(stats.getSum()), stats.getCount(), true);
+                return AggregateMeasure.total(column, new BigDecimal(stats.getSum()), stats.getCount(), AggregateMeasure.isWhole(measure.type()));
             default:
                 return stats.getCount() == 0 ? null
                         : value(column.getFunction() == Function.min ? stats.getMin() : stats.getMax(), measure.type());
