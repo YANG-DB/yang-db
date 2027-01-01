@@ -2518,6 +2518,8 @@ def main(argv=None):
                 for k, v in results["projection_pool"].items():
                     add(f"projection smoke, around the run: {k}", "-", v if v is not None else "not measured", None)
         elif a.phase == "cleanup":
+            if a.cleanup_stage == "start":
+                partial["path"] = None   # the cleanup's own row would save a part-way results file (Q117); this stage writes none
             entry = cleanup_standing(domain, a.cleanup_stage)
             if a.cleanup_stage == "start":   # results.json does not exist yet: the checks phase starts it; keep this for the end stage
                 with open(a.cleanup_state, "w") as f:

@@ -9,7 +9,7 @@
 Afterwards the stored document counts are compared with the CSV row counts (edges are stored twice: `.in` / `.out`).
 Exits non-zero if any step, row or count fails. Python 3 standard library only.
 """
-import argparse, csv, io, json, os, sys, urllib.error, urllib.parse, urllib.request
+import argparse, csv, io, json, os, re, sys, urllib.error, urllib.parse, urllib.request
 
 # F1a: with the engine's authentication on, YANGDB_AUTH is the Authorization header every request sends
 # ("ApiKey ydb_..." or "Basic ..."). Installed as the default opener, so every script importing this module (doc_queries.py
@@ -44,6 +44,18 @@ FILES = [
 ]
 
 
+def whole_answer(url, resp):
+    """Raises when a _search or _count answered 200 without all its shards or timed out: its numbers would be too low, and a test or
+    example that used them as the expected value would be wrong (KNOWN_ISSUES Q116; the cloud smoke does the same in whole_search)."""
+    if not isinstance(resp, dict) or not re.search(r"/_(search|count)\b", url):
+        return resp
+    shards = resp.get("_shards") or {}
+    missing = (shards.get("total") or 0) - (shards.get("successful") or 0)
+    if missing > 0 or resp.get("timed_out"):
+        raise RuntimeError(f"incomplete answer from {url.split('?')[0]}: {'timed out, ' if resp.get('timed_out') else ''}{max(missing, 0)} shards failed or are unavailable")
+    return resp
+
+
 def http(method, url, body=None, timeout=600):
     """JSON request. `Accept: application/json` is required: without it the API renders Java toString() (A1)."""
     data = body if isinstance(body, bytes) else (json.dumps(body).encode() if body is not None else None)
@@ -51,7 +63,7 @@ def http(method, url, body=None, timeout=600):
                                  headers={"Content-Type": "application/json", "Accept": "application/json"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
         raw = r.read()
-    return json.loads(raw) if raw else None
+    return whole_answer(url, json.loads(raw)) if raw else None
 
 
 def count_outcomes(resp):

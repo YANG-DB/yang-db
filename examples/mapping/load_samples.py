@@ -17,11 +17,22 @@ Deterministic (seeded). Standard library only. Then ask the assistant, for examp
 import argparse
 import json
 import random
+import re
 import sys
 import urllib.error
 import urllib.request
 
 KW = {"type": "keyword"}
+
+
+def whole_answer(path, resp):
+    """Raises when a _search or _count answered 200 without all its shards or timed out (KNOWN_ISSUES Q116)."""
+    if isinstance(resp, dict) and re.search(r"/_(search|count)\b", path):
+        shards = resp.get("_shards") or {}
+        missing = (shards.get("total") or 0) - (shards.get("successful") or 0)
+        if missing > 0 or resp.get("timed_out"):
+            raise RuntimeError(f"incomplete answer from {path}: {'timed out, ' if resp.get('timed_out') else ''}{max(missing, 0)} shards failed or are unavailable")
+    return resp
 
 
 def http(base, method, path, body=None, ndjson=False):
@@ -30,7 +41,7 @@ def http(base, method, path, body=None, ndjson=False):
                                  headers={"Content-Type": "application/x-ndjson" if ndjson else "application/json"})
     try:
         with urllib.request.urlopen(req, timeout=120) as r:
-            return json.load(r)
+            return whole_answer(path, json.load(r))
     except urllib.error.HTTPError as e:
         if method == "DELETE" and e.code == 404:
             return None

@@ -303,7 +303,7 @@ cmd_checks() {
 # run_in_client POD NAME WHAT MINUTES COMMAND: the command runs detached in the client pod and is polled, so a dropped connection does
 # not end it. Its output goes to NAME.log; its exit code is this function's. A command still running after MINUTES is a failure.
 run_in_client() {
-    local client="$1" name="$2" what="$3" minutes="$4" i code="" lost=0 miss=0 seen_lost=0
+    local client="$1" name="$2" what="$3" minutes="$4" i code="" lost=0 miss=0 seen_lost=0 unreach=0 pods
     # shellcheck disable=SC2016  # the pod's shell expands these, not this one
     kc exec "$client" -- sh -c 'cd /work && nohup sh -c "$1; echo \$? > $2.exit" > "$2.log" 2>&1 &' sh "$5" "$name"
     for i in $(seq 1 $((minutes * 4))); do
@@ -320,10 +320,21 @@ run_in_client() {
             # the 100M run's pod lost /work and the wait went on for 4 hours: two minutes without the log end the wait
             # only the pod's own "no" counts: a failed exec (API server, connection) says nothing about the files
             case "$(kc exec "$client" -- sh -c "test -f /work/$name.log && echo yes || echo no" 2>/dev/null || true)" in
-                no) miss=$((miss + 1)) ;;
-                yes) miss=0 ;;
+                no) miss=$((miss + 1)); unreach=0 ;;
+                yes) miss=0; unreach=0 ;;
+                *) unreach=$((unreach + 1)) ;;
             esac
             [ "$miss" -lt 2 ] || { lost=1; break; }
+            # a pod that was evicted or replaced answers nothing (its name no longer exists): after 5 minutes of that, ask by label.
+            # Our pod still listed as Running: keep waiting. Not listed (or not running): stop with its state. A failed call: keep waiting.
+            if [ "$unreach" -ge 5 ]; then
+                if pods="$(kc --request-timeout=15s get pod -l app=smoke-client -o jsonpath='{range .items[*]}{.metadata.name} {.status.phase}{"\n"}{end}' 2>/dev/null)"; then
+                    case "$(printf '%s\n' "$pods" | grep -x -F "$client Running" || true)" in
+                        "") lost=2; break ;;
+                        *) unreach=0 ;;
+                    esac
+                fi
+            fi
         }
     done
     fetch_progress "$client" "$name"
@@ -331,13 +342,20 @@ run_in_client() {
     capture_state || true   # whatever the end: success, failure or a wait that ran out; before the caller deletes the cluster
     if [ -z "$code" ]; then
         # cut off: what the step wrote so far, before the caller deletes the cluster
+        if [ "$lost" -eq 2 ]; then
+            echo "the client pod $client is gone or not running: its state by label (phase, reason, events):" >&2
+            { kc --request-timeout=15s get pod -l app=smoke-client -o wide 2>&1
+              kc --request-timeout=15s describe pod -l app=smoke-client 2>&1 | sed -n '/^Name:/p;/^Status:/p;/^Reason:/p;/Containers:/,/Conditions:/p;/^Events:/,$p'
+            } | redact_state >&2 || true
+        fi
         if [ "$lost" -eq 1 ]; then
             echo "the client pod lost /work (restarts and last state: $(kc get pod "$client" -o jsonpath='{.status.containerStatuses[0].restartCount} {.status.containerStatuses[0].lastState.terminated.reason}' 2>/dev/null || true))" >&2
         fi
         echo "last lines of $name.log (saved in $OUT):"
         tail -n 40 "$OUT/$name.log" 2>/dev/null | redact || true
         [ -f "$OUT/results.json" ] && echo "partial results: $OUT/results.json"
-        if [ "$lost" -eq 1 ]; then echo "$what stopped: the client pod lost its files (see above)" >&2; else echo "$what did not finish in $minutes minutes" >&2; fi
+        if [ "$lost" -eq 2 ]; then echo "$what stopped: the client pod is gone or not running (see above)" >&2
+        elif [ "$lost" -eq 1 ]; then echo "$what stopped: the client pod lost its files (see above)" >&2; else echo "$what did not finish in $minutes minutes" >&2; fi
         return 1
     fi
     cat "$OUT/$name.log"
