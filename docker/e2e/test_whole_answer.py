@@ -73,5 +73,25 @@ class WholeAnswer(unittest.TestCase):
             self.assertEqual([1], self.ask(call, "http://x/idx/_search", [1]), name)   # not an object: nothing to check
 
 
+class HandoverRetry(unittest.TestCase):
+    def test_a_search_with_a_shard_away_for_a_moment_is_asked_again_and_a_lasting_one_fails(self):
+        ch = load("cursor_handover_q116", "docker/e2e/cursor_handover.py")
+        answers = [RuntimeError("incomplete"), RuntimeError("incomplete"), {"hits": {"hits": [1, 2]}}]
+
+        def fake(*a):
+            r = answers.pop(0)
+            if isinstance(r, Exception):
+                raise r
+            return r
+        with mock.patch.object(ch, "http", fake), mock.patch.object(ch.time, "sleep", lambda s: None):
+            self.assertEqual([1, 2], ch.whole_search_again("http://x", {}))
+            self.assertEqual([], answers)
+
+            def never(*a):
+                raise RuntimeError("incomplete")
+            with mock.patch.object(ch, "http", never), self.assertRaises(RuntimeError):
+                ch.whole_search_again("http://x", {}, tries=3)
+
+
 if __name__ == "__main__":
     unittest.main()

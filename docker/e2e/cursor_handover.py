@@ -257,13 +257,25 @@ def reads_to_the_end(fuse, opensearch, query):
     http("DELETE", f"{opensearch}/{INDEX}")
 
 
+def whole_search_again(opensearch, body, tries=15):
+    """The hits of a search of every projection index. The projection indices are made and written while this runs, so a shard can be
+    unavailable for a moment; http() refuses such an answer as partial (Q116): wait and ask again, never count it."""
+    for attempt in range(tries):
+        try:
+            return http("POST", f"{opensearch}/projection*/_search", body)["hits"]["hits"]
+        except RuntimeError:
+            if attempt == tries - 1:
+                raise
+            time.sleep(2)
+
+
 def saved_rows(opensearch, query_id):
     """the documents a query's projections saved: id -> (row number, cursor id, the probe in it)"""
     http("POST", f"{opensearch}/projection*/_refresh")
     rows, after = {}, None
     while True:
         body = {"size": 5000, "query": {"term": {"queryId": query_id}}, "sort": [{"rowId": "asc"}, {"_id": "asc"}]}
-        hits = http("POST", f"{opensearch}/projection*/_search", {**body, **({"search_after": after} if after else {})})["hits"]["hits"]
+        hits = whole_search_again(opensearch, {**body, **({"search_after": after} if after else {})})
         if not hits:
             return rows
         after = hits[-1]["sort"]
