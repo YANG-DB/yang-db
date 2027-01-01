@@ -110,9 +110,16 @@ MATCH (d:Dragon) RETURN d.color AS color, count(d.name) AS named ORDER BY color 
 - **Missing values.** A match without the property is left out of `count(x.p)`, `sum`, `avg`, `min` and `max`. It doesn't count as 0.
 - **Large sums.** A sum of whole numbers outside the 64-bit range answers HTTP 422, as does a decimal sum outside the range of a double. `avg` still
   answers.
-- **Decimals.** Values are added exactly and rounded once, at the end, so a sum is the same each time. A property of the ontology type
-  `float` is added as 32 bits: ten times `0.1` is `1.0000000149011612`. Use `double` to avoid that. If your own mapping holds the property as a
-  `double`, it is added as 64 bits (after 0.22.2).
+- **Decimals: the last digits of a `sum` or `avg` can differ** (after 0.22.2) from exact decimal arithmetic, and between two runs of one query.
+  OpenSearch adds them as 64-bit doubles and rounds on the way.
+  - If the numbers have one sign, such as prices, expect a difference from about the 15th significant digit on. With both signs it can start earlier,
+    but stays below a billionth of the sum: if the numbers nearly cancel out, the engine reads the documents, adds the stored doubles itself and rounds once, at the end.
+  - Don't compare a decimal sum with `=` in your code. Two groups whose sums should be equal may differ in the last digit, so add a key to the
+    `ORDER BY` and don't rely on which of them a `LIMIT` keeps.
+  - For money, store whole cents in a `long`: whole numbers are added exactly.
+  - A property of the ontology type `float` is added as 32 bits, about 7 digits per value: ten times `0.1` is `1.0000000149011612`. The digits above are
+    about the sum of these 32-bit values. Use `double` to avoid that. If your own mapping holds the property as a `double`, the
+    engine reads the documents and adds the 64-bit values.
 - **Values that aren't one number.** `sum`, `avg`, `min` and `max` answer HTTP 422 if a matched document holds several different values in the
   property, a text that isn't a number, or a date that can't be read. This includes most dates of a `date_nanos` field. The message shows the value. They never skip it silently.
 - **Dates.** A date key, `min` or `max` is ISO 8601 in UTC, such as `1968-12-22T02:11:40.000Z`, however the document stores it. The format is read from
@@ -132,7 +139,7 @@ The same holds for **one hop to an entity derived from a field** (after 0.22.2),
 `MATCH (f:Flight)-[:DepartsFrom]->(a:Airport) RETURN a.id, count(*)`. A text property of the derived entity can stand beside its `id` if only this
 relationship, from this type, gives the entity: `c.id, c.name` of a carrier, but not `a.name` of an airport, which flights also arrive at.
 
-The engine reads the matches and computes the numbers itself, with the same result, when:
+The engine reads the matches and computes the numbers itself, with the same result but for the last digits of decimals, when:
 
 - the pattern has any other relationship, or there is a `count(DISTINCT ...)`;
 - in a hop to a derived entity: there is a condition on that entity, its properties are used in any other way than the one above, it has several values of one, or a document holds several of its ids;
@@ -146,8 +153,10 @@ The engine reads the matches and computes the numbers itself, with the same resu
 - a document has its own routing value;
 - a key is a text like `1.10` or `1e5`, or a whole number of 2^53 or more;
 - there are more groups than `fuse.aggregate.maxGroups`;
-- there is a `sum` or `avg` of a `float` or `double`, or a `min` or `max` of a `float`: OpenSearch rounds each time it adds, so its last digits can
-  differ. `sum` and `avg` of whole numbers, and `min` and `max` of whole numbers, `double`s and dates, are computed by OpenSearch;
+- there is a `min` or `max` of a `float`. `sum` and `avg` of whole numbers and (after 0.22.2) of `float`s and `double`s, and `min` and `max` of whole
+  numbers, `double`s and dates, are computed by OpenSearch;
+- in any one group, the decimals of a `sum` or `avg` have both signs and nearly cancel out (the sum is 0, or about a million times smaller than the
+  numbers together), or their sum passes the range of a double. All groups are then read from the documents, so a `sum` of a balanced ledger is slow;
 - a sum of whole numbers, or one of the numbers, reaches 2^53 (about 9 × 10^15), from where a double can't hold every whole number.
 
 To see which way an aggregate took, run it with [`profile=true`](../../../info/profile.md): the node's step has one `count` request and no

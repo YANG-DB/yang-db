@@ -414,17 +414,40 @@ public class AggregatePushdownIT implements BaseITMarker {
 
     /** the cursor's table, checked against that of the fold alone; {@code byOpenSearch}: no document was read for it */
     private TableQueryResult both(AsgAggregation aggregation, boolean byOpenSearch) throws Exception {
+        return both(aggregation, byOpenSearch, 0);
+    }
+
+    /** @param tolerance how far a decimal may be from the fold's, relative to it; 0: the tables are equal */
+    private TableQueryResult both(AsgAggregation aggregation, boolean byOpenSearch, double tolerance) throws Exception {
         TableQueryResult fold = read(foldOf(aggregation), OnBreach.truncate);
         AggregateCursor cursor = cursor(aggregation);
         counting.requests.clear();
         TableQueryResult table = read(cursor, OnBreach.truncate);
-        assertEquals("the fold's table", fold.getRows(), table.getRows());
+        if (tolerance == 0) {
+            assertEquals("the fold's table", fold.getRows(), table.getRows());
+        } else {
+            assertClose(fold.getRows(), table.getRows(), tolerance);
+        }
         assertEquals(fold.getColumns(), table.getColumns());
         assertEquals(fold.getTruncated() == null, table.getTruncated() == null);
         boolean readDocuments = counting.requests.stream().anyMatch(r -> !(r instanceof SearchRequest)
                 || ((SearchRequest) r).source().size() != 0);
         assertEquals("counted by OpenSearch", byOpenSearch, !readDocuments);
         return table;
+    }
+
+    private static void assertClose(List<List<Object>> fold, List<List<Object>> table, double tolerance) {
+        assertEquals("the fold's groups", fold.size(), table.size());
+        for (int row = 0; row < fold.size(); row++) {
+            for (int i = 0; i < fold.get(row).size(); i++) {
+                Object exact = fold.get(row).get(i);
+                if (exact instanceof Double) {
+                    assertEquals(fold.get(row).toString(), (Double) exact, (Double) table.get(row).get(i), Math.abs((Double) exact) * tolerance);
+                } else {
+                    assertEquals(fold.get(row).toString(), exact, table.get(row).get(i));
+                }
+            }
+        }
     }
 
     private String pushed(Column... columns) throws Exception {
@@ -555,7 +578,8 @@ public class AggregatePushdownIT implements BaseITMarker {
         assertEquals("[[0, null, null, null]]", pushed(all("serial")));
         assertEquals("[[null, null, null, null]]", pushed(of(Function.min, "weight"), of(Function.max, "weight"), of(Function.min, "born"),
                 of(Function.max, "born")));
-        assertEquals("[[0.0, null, null, null]]", folded(all("weight")));
+        assertEquals("[[0.0, null, null, null]]", pushed(all("weight")));
+        assertEquals("[[0.0, null]]", pushed(of(Function.sum, "height"), of(Function.avg, "height")));
         assertEquals("[]", pushed(all("power", key("name"))));
     }
 
@@ -564,7 +588,37 @@ public class AggregatePushdownIT implements BaseITMarker {
         index(FIELDS + NAME, "'power':1.9,'weight':'0.5'", "'power':'2','weight':-0.0", "'power':' 3 ','weight':1e2", "'power':'','weight':''",
                 "'power':[4,null],'weight':[[7]]", "'power':-1.9");
         assertEquals("[[9, 1.8, -1, 4]]", pushed(all("power")));
-        assertEquals("[[0.0, 100.0]]", pushed(of(Function.min, "weight"), of(Function.max, "weight")));
+        assertEquals("[[107.5, 26.875, 0.0, 100.0]]", pushed(all("weight")));
+    }
+
+    @Test
+    public void testASumAndAvgOfDecimalsPerGroup() throws Exception {
+        index(FIELDS + NAME + AIRPORT, "'name':'a','weight':0.5,'height':0.1,'airport':'JFK'", "'name':'a','weight':2,'height':0.1,'airport':'JFK'",
+                "'name':'a','height':0.1", "'name':'b'", "'weight':-3.25,'airport':'LHR'");
+        assertEquals("[[a, 2.5, 1.25, 0.5, 2.0], [b, 0.0, null, null, null], [null, -3.25, -3.25, -3.25, -3.25]]", pushed(all("weight", key("name"))));
+        assertEquals("a float is added as the 32 bits the index holds", "[[" + 0.1f * 3d + ", " + (double) 0.1f + "]]",
+                pushed(of(Function.sum, "height"), of(Function.avg, "height")));
+        assertEquals("[[JFK, 2.5, 1.25, 0.5, 2.0], [LHR, -3.25, -3.25, -3.25, -3.25]]", hop("Dragon", true, all("weight", end("id"))));
+    }
+
+    /** the last digits may differ, as the docs say: the rows of both ways are compared with that tolerance, not as equal */
+    @Test
+    public void testASumAndAvgOfManyDecimalsDifferFromTheFoldInTheLastDigitsOnly() throws Exception {
+        java.util.Random random = new java.util.Random(115);
+        String[] documents = new String[2500];
+        for (int i = 0; i < documents.length; i++) {
+            documents[i] = "'name':'n" + random.nextInt(40) + "','power':" + random.nextInt(2)
+                    + (random.nextInt(5) == 0 ? "" : ",'weight':" + random.nextDouble() * Math.pow(10, random.nextInt(30) - 15))
+                    + (random.nextInt(5) == 0 ? "" : ",'height':" + (random.nextInt(100_000) - 20_000) / 100.0);
+        }
+        index(FIELDS + NAME, documents);
+        for (Column[] keys : new Column[][]{{}, {key("name")}, {key("name"), key("power")}}) {
+            List<Column> columns = new ArrayList<>(Arrays.asList(keys));
+            columns.addAll(Arrays.asList(of(Function.sum, "weight"), of(Function.avg, "weight"), having("weight")));
+            both(columns(columns.toArray(new Column[0])), true, 1e-15);
+            columns.addAll(Arrays.asList(of(Function.sum, "height"), of(Function.avg, "height")));
+            both(columns(columns.toArray(new Column[0])), true, 1e-9);
+        }
     }
 
     @Test
@@ -879,12 +933,31 @@ public class AggregatePushdownIT implements BaseITMarker {
 
     //region Left to the fold
     @Test
-    public void testASumOrAvgOfDecimalsIsLeftToTheFoldWhichRoundsOnce() throws Exception {
+    public void testDecimalsThatNearlyCancelOutAreLeftToTheFoldWhichRoundsOnce() throws Exception {
         index(FIELDS + NAME, "'weight':1e100,'height':0.1", "'weight':1,'height':0.1", "'weight':-1e100,'height':0.1");
         assertEquals("[[1.0]]", folded(of(Function.sum, "weight")));
         assertEquals("[[0.3333333333333333]]", folded(of(Function.avg, "weight")));
-        assertEquals("a float is added as the 32 bits the index holds", "[[" + (0.1f * 3d) + ", " + (double) 0.1f + ", 0.1, 0.1]]", folded(all("height")));
+        assertEquals("the min and max of a float", "[[" + (0.1f * 3d) + ", " + (double) 0.1f + ", 0.1, 0.1]]", folded(all("height")));
         assertEquals("not read as a number", "[[3]]", pushed(having("weight")));
+        add(3, "'name':'b','weight':0.5", "'name':'b','weight':0.25", "'name':'c','weight':5", "'name':'c','weight':-5");
+        assertEquals("one such group is enough, also when its sum is exact", "[[b, 0.75], [c, 0.0], [null, 1.0]]",
+                folded(key("name"), of(Function.sum, "weight")));
+    }
+
+    @Test
+    public void testGroupsAreOrderedByASumOfDecimals() throws Exception {
+        index(FIELDS + NAME, "'name':'a','weight':1.5", "'name':'a','weight':1.25", "'name':'b','weight':0.5", "'name':'c','weight':9.75");
+        assertEquals("[[c, 9.75], [a, 2.75]]", both(new AsgAggregation(Arrays.asList(key("name"), of(Function.sum, "weight")),
+                Collections.singletonList(new Order(1, true)), 0, 2L), true).getRows().toString());
+    }
+
+    @Test
+    public void testDecimalsThatPassTheRangeOfADoubleAreLeftToTheFold() throws Exception {
+        index(FIELDS + NAME, "'name':'a','weight':1e308", "'name':'a','weight':1e308");
+        assertRefusedBothWays("sum(d.weight): the sum is outside the range of a double", of(Function.sum, "weight"));
+        assertEquals("[[1.0E308]]", folded(of(Function.avg, "weight")));
+        add(2, "'name':'a','weight':-1e308");
+        assertEquals("on the way only", "[[1.0E308]]", folded(of(Function.sum, "weight")));
     }
 
     /** Q114: a hand-written mapping may hold a property that the ontology calls a float as a double */
@@ -923,6 +996,7 @@ public class AggregatePushdownIT implements BaseITMarker {
                 "'name':'a','power':[3,3],'weight':[1,2],'born':['2020-01-02','2020-01-03']", "'name':'a','power':1");
         assertEquals("equal values are one value, which the index doesn't show", "[[4, 2.0, 1, 3]]", folded(all("power")));
         assertRefusedBothWays("max(d.weight): a document holds several values", of(Function.max, "weight"));
+        assertRefusedBothWays("sum(d.weight): a document holds several values", of(Function.sum, "weight"));
         assertRefusedBothWays("min(d.born): a document holds several values", of(Function.min, "born"));
         add(1, "'name':'a','power':'many'");
         assertRefusedBothWays("avg(d.power): a document holds 'many', and it needs a number", of(Function.avg, "power"));
