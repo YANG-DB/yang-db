@@ -58,6 +58,7 @@ import static org.junit.Assert.*;
  */
 public class CountFilterIT implements BaseITMarker {
     private static final String INDEX = "count_filter_it";
+    private static final String OTHER = "count_filter_other_it";
     private static final String CURSOR = PointInTimes.cursorContext("countFilterQuery", "1");
 
     private static Client rest;
@@ -148,8 +149,8 @@ public class CountFilterIT implements BaseITMarker {
         return matches.toString();
     }
 
-    private static void openPointInTime() {
-        String pit = client.execute(CreatePitAction.INSTANCE, new CreatePitRequest(TimeValue.timeValueMinutes(1), false, INDEX))
+    private static void openPointInTime(String... indices) {
+        String pit = client.execute(CreatePitAction.INSTANCE, new CreatePitRequest(TimeValue.timeValueMinutes(1), false, indices))
                 .actionGet().getId();
         PointInTimes.register(CURSOR, new PointInTimes.Handle(pit, 60_000,
                 () -> client.execute(DeletePitAction.INSTANCE, new DeletePitRequest(pit)).actionGet()));
@@ -169,6 +170,28 @@ public class CountFilterIT implements BaseITMarker {
         }
     }
 
+    /** the Point in Time of a query over several indices, whose id fields may be of different types */
+    @Test
+    public void testACountFilterOnAPointInTimeIsOfItsOwnIndexOnly() throws Exception {
+        persons("keyword", 2);
+        knows("'1'", "'1'", "'2'");
+        knows("'2'", "'1'");
+        try {
+            client.admin().indices().prepareCreate(OTHER).setSettings(Settings.builder().put("number_of_shards", 3).build())
+                    .setMapping("{\"properties\":{\"type\":{\"type\":\"keyword\"},\"entityA\":{\"properties\":{\"id\":{\"type\":\"long\"}}}}}").get();
+            for (int i = 0; i < 9; i++) {
+                client.prepareIndex(OTHER).setRefreshPolicy(WriteRequest.RefreshPolicy.IMMEDIATE)
+                        .setSource("{\"type\":\"Know\",\"direction\":\"out\",\"entityA\":{\"id\":2}}", XContentType.JSON).get();
+            }
+            openPointInTime(INDEX, OTHER);
+            for (int i = 0; i < 20; i++) {
+                assertEquals("[1-1, 1-2]", matches(knowMoreThanOne(rest)));
+            }
+        } finally {
+            client.admin().indices().delete(new DeleteIndexRequest(OTHER)).actionGet();
+        }
+    }
+
     @Test
     public void testACountFilterThatNoNodePassesHasNoMatches() throws Exception {
         persons("keyword", 3);
@@ -185,7 +208,7 @@ public class CountFilterIT implements BaseITMarker {
         for (String person : persons) {
             knows("'" + person + "'", "'1'", "'2'");
         }
-        openPointInTime();
+        openPointInTime(INDEX);
         bulk = 1; // the persons of one search, so every page counts again
         GraphTraversal<?, Edge> cursor = knowMoreThanOne(rest);
         TreeSet<String> read = new TreeSet<>();

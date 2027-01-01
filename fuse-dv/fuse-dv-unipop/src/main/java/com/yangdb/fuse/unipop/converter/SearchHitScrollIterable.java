@@ -147,6 +147,11 @@ public class SearchHitScrollIterable implements Iterable<SearchHit> {
             QueryBuilder query = source != null && source.query() != null ? source.query() : QueryBuilders.matchAllQuery();
             builder.setQuery(QueryBuilders.boolQuery().filter(query).filter(inIndices));
         }
+        if (builder.request().source().aggregations() != null) {
+            // leaves out the shards of the other indices: OpenSearch refuses to merge the groups of a field that is a
+            // keyword in one index and a number in another, also when one of them has none
+            builder.setPreFilterShardSize(1);
+        }
         builder.request().source().pointInTimeBuilder(
                 new PointInTimeBuilder(pit.getId()).setKeepAlive(TimeValue.timeValueMillis(pit.getKeepAliveMillis())));
     }

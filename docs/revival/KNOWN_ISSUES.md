@@ -712,13 +712,13 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 - **Seen** (reproduced on an embedded node): two searches of a consistent cursor (`"consistent": true`, or `opensearch.paging.mode = pit`) read the index as it was at that moment, while the rest of the query read the cursor's Point in Time:
   - the search of a plan that starts at a derived entity (`DerivedVertexSearch`). An id whose last document was deleted or changed after the cursor was opened was lost with its matches, and the node's properties came from the current documents;
   - the count of a count filter (`WHERE count(k) > 1`, `DiscreteVertexController.filterByAggregation`). It runs again for every batch of nodes, so a later page could lose nodes that had passed when the cursor was opened, or gain some.
-- **Fix:** both searches read the cursor's Point in Time. It is now also opened on the indices of every relationship the start entity is derived from, also of those the query doesn't name (`StandardCursorDriver.pointInTimeIndices`).
-- **What clients see:** every page is of the moment the cursor was opened. A consistent cursor on a derived entity alone (`MATCH (a:Airport) RETURN a`) had no Point in Time at all: it has one now, with what follows from that (the limit on open ones, going on in another engine task, a 500 instead of a 400 when none of its indices exists, Q95). Cursors that aren't consistent answer as before.
+- **Fix:** both searches read the cursor's Point in Time. It is now also opened on the indices of every relationship the start entity is derived from, also of those the query doesn't name (`StandardCursorDriver.pointInTimeIndices`). An aggregation on a Point in Time skips the shards of the other indices first: OpenSearch refuses to merge the groups of an id field that is a `keyword` in one index and a `long` in another.
+- **What clients see:** the start at a derived entity and the count filter, on every page, are of the moment the cursor was opened. A consistent cursor on a derived entity alone (`MATCH (a:Airport) RETURN a`) had no Point in Time at all: it has one now, with what follows from that (the limit on open ones, going on in another engine task, a 500 instead of a 400 when none of its indices exists, Q95). Cursors that aren't consistent answer as before.
 - **Left:**
   - a Point in Time holds one context per shard, so a start at an entity derived from many indices opens more of them (`search.max_open_pit_context`);
   - a cursor opened by an older engine keeps the indices it was opened on. If a newer engine task goes on with it, the start entity's ids that are only in a relationship the query doesn't name are not found;
   - with a filtered alias among the indices, see Q151. Searches ordered by relevance, see Q152.
-- Tests: `AggregatePushdownIT.testAHopFromTheDerivedEndReadsTheSnapshotOfAConsistentCursor`, `CountFilterIT.testPagesOfAConsistentCursorKeepTheirCountsWhileDocumentsChange`, `StandardCursorDriverPointInTimeTest`.
+- Tests: `AggregatePushdownIT.testAHopFromTheDerivedEndReadsTheSnapshotOfAConsistentCursor`, `CountFilterIT.testPagesOfAConsistentCursorKeepTheirCountsWhileDocumentsChange`, `StandardCursorDriverPointInTimeTest`, and over two indices `PointInTimeConsistencyIT.testADerivedEntityIsReadFromTheSnapshotOfAllItsIndices` and `CountFilterIT.testACountFilterOnAPointInTimeIsOfItsOwnIndexOnly`. Not run: going on with such a cursor in another engine task.
 
 ### Q133 — A null in an array of ids made a hop fail · **fixed** on `main` (for 0.23.0) (found 2026-12-31 with F18 slice 4)
 - **Seen:** with `"airport": ["JFK", null]` in a `Field` relationship's document, a hop from the node failed with a `NullPointerException`. Q131's fix widened it to documents whose own id is a number, which had been skipped.
@@ -730,10 +730,10 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 ### Q134 — A count filter on a relationship dropped every node whose id is in a numeric field · **fixed** on `main` (for 0.23.0) · severity: silent missing rows (filed 2026-12-31 from the Q131 audit)
 - **Seen** (reproduced on an embedded node): with `entityA.id` mapped as `long`, `WHERE count(k) > 1` answered no rows, whatever the counts. With `keyword` it was right.
 - **Cause:** `DiscreteVertexController.filterByAggregation` keeps the nodes whose id is among the keys of a `terms` aggregation. A node's id is text, and the keys of a numeric or boolean field are numbers.
-- **Affected:** relationship documents of your own indices with a numeric `entityA.id`. Engine-created indices hold these ids as text.
+- **Affected:** relationship documents of your own indices with a numeric or boolean `entityA.id`. Engine-created indices hold these ids as text.
 - **Fix:** the key's text is compared (`SearchAggDataItem.id`). A whole number in a `double` field is compared as `7`, as documents write it, not as OpenSearch's `7.0`.
 - **What clients see:** rows that were missing.
-- **Left:** an id that a document writes differently from the number the index holds (`"05"` in a `long` field) is still dropped by a count filter.
+- **Left:** an id that a document writes differently from the number the index holds (`"05"` in a `long` field) is still dropped by a count filter, and its relationships count for the node `"5"`, if there is one: the index holds one number for both.
 - Tests: `CountFilterIT.testACountFilterFindsTheNodesWhoseIdIsInAFieldOfAnyType`, `SearchAggDataItemTest.testAnIdIsTextWhateverTheFieldHolds`.
 
 ### Q150 — A count filter on a `Field` relationship groups by a field its documents don't have · **open, read from the code, not run** · severity: silent missing rows (filed 2026-12-31 with Q134)
@@ -744,12 +744,13 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 
 ### Q151 — A Point in Time on a filtered alias and its index loses the alias's filter · **open** · severity: silent extra rows (filed 2026-12-31 with Q132)
 - **Seen** on an embedded node: a search of a filtered alias through a Point in Time opened on that alias alone returned its 2 documents; through one opened on the alias and its index, all 4. OpenSearch drops an alias's filter when the index is named too, and a search on a Point in Time names no indices, so the engine can only filter by `_index` (`SearchHitScrollIterable.readPointInTime`).
-- **Affected:** consistent cursors of a query that reads one type from a filtered alias and another from the alias's index. Since Q132's fix also a query that starts at a derived entity, when one of the relationships it is derived from is read from the alias and another from the index.
+- **Affected:** consistent cursors of a query that reads one type from a filtered alias and another from the alias's index. Since Q132's fix also a query that starts at a derived entity, when one of the relationships it is derived from is read from the alias and another from the index, and a count filter, whose count then includes relationships the alias hides.
 - **Workaround:** use filtered aliases, or the index, for all the types of such a query, or a cursor that isn't consistent.
 - **Fix idea:** refuse a consistent cursor on such a pair, or add the alias's filter to the search. Units: small to medium.
 
-### Q152 — A search ordered by relevance ignores the Point in Time of a consistent cursor · **open, read from the code** · severity: rows of two moments (filed 2026-12-31 with Q132)
+### Q152 — A search ordered by relevance, and a `neighbourhood` cursor's last search, ignore the Point in Time of a consistent cursor · **open, read from the code** · severity: rows of two moments (filed 2026-12-31 with Q132)
 - **Seen:** `DiscreteElementVertexController.scoredSearch` (F34.4) reads the current documents, because `readPointInTime` wraps the query in a filter, which drops the scores. The hops after it read the Point in Time.
+- **The same** in the last search of a `neighbourhood` cursor, which reads the documents of the ids it collected (`NeighbourhoodCursor`).
 - **Affected:** consistent cursors on queries ordered by score, while the index is written to.
 - **Fix idea:** keep the query in `must` and add only the `_index` condition as a filter. Units: small.
 
