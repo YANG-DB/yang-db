@@ -326,9 +326,9 @@ run_in_client() {
             esac
             [ "$miss" -lt 2 ] || { lost=1; break; }
             # a pod that was evicted or replaced answers nothing (its name no longer exists): after 5 minutes of that, ask by label.
-            # Our pod still listed as Running: keep waiting. Not listed (or not running): stop with its state. A failed call: keep waiting.
+            # Our pod still listed as Running and not being deleted: keep waiting. Not listed (or not running): stop with its state. A failed call: keep waiting.
             if [ "$unreach" -ge 5 ]; then
-                if pods="$(kc --request-timeout=15s get pod -l app=smoke-client -o jsonpath='{range .items[*]}{.metadata.name} {.status.phase}{"\n"}{end}' 2>/dev/null)"; then
+                if pods="$(kc --request-timeout=15s get pod -l app=smoke-client -o jsonpath='{range .items[*]}{.metadata.name} {.status.phase}{.metadata.deletionTimestamp}{"\n"}{end}' 2>/dev/null)"; then
                     case "$(printf '%s\n' "$pods" | grep -x -F "$client Running" || true)" in
                         "") lost=2; break ;;
                         *) unreach=0 ;;

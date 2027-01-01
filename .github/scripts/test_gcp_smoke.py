@@ -588,6 +588,10 @@ KUBE_CONTEXT=x OUT={shlex.quote(out)} capture_state"""
         self.assertNotIn("is gone", r.stderr)
         self.assertEqual(1, len([c for c in calls if "get pod -l app=smoke-client" in c and "range" in c]), "asked once, at minute 5")
 
+    def test_a_client_pod_being_deleted_is_not_taken_for_a_running_one(self):
+        r, _, _ = self.checks_run(CHECK_MINUTES="6", FAKE_UNREACH="1", POD_LIST="client-pod Running2026-12-31T00:00:00Z")
+        self.assertIn("is gone or not running", r.stderr)
+
     def test_a_failed_label_query_does_not_end_the_wait(self):
         r, calls, _ = self.checks_run(CHECK_MINUTES="6", FAKE_UNREACH="1", POD_LIST="")
         self.assertIn("is gone", r.stderr, "an empty answer that succeeded means no pod")

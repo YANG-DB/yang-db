@@ -102,6 +102,8 @@ def doc_count(os_url, index):
         return http("GET", f"{os_url}/{index}/_count")["count"]
     except urllib.error.HTTPError as e:
         return f"HTTP {e.code}"
+    except RuntimeError as e:   # a partial answer (Q116)
+        return f"incomplete: {e}"
 
 
 def chunks(path, chunk_rows):
