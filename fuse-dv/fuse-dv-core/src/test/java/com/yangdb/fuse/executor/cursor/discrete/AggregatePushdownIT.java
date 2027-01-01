@@ -511,7 +511,7 @@ public class AggregatePushdownIT implements BaseITMarker {
         index(FIELDS + NAME, "'name':'a'", "'name':'b'");
         String pit = client.execute(CreatePitAction.INSTANCE, new CreatePitRequest(TimeValue.timeValueMinutes(1), false, INDEX))
                 .actionGet().getId();
-        PointInTimes.register(PointInTimes.cursorContext("countQuery", "1"), new PointInTimes.Handle(pit, 60_000, () -> { },
+        PointInTimes.register(PointInTimes.cursorContext("countQuery", "1"), new PointInTimes.Handle(pit, 60_000, answered -> { },
                 () -> client.execute(DeletePitAction.INSTANCE, new DeletePitRequest(pit)).actionGet()));
         add(2, "'name':'a'");
         assertEquals("[[a, 1], [b, 1]]", pushed(key("name"), COUNT));
@@ -666,7 +666,7 @@ public class AggregatePushdownIT implements BaseITMarker {
         index(FIELDS + NAME + AIRPORT, "'airport':'JFK'");
         String pit = client.execute(CreatePitAction.INSTANCE, new CreatePitRequest(TimeValue.timeValueMinutes(1), false, INDEX))
                 .actionGet().getId();
-        PointInTimes.register(PointInTimes.cursorContext("countQuery", "1"), new PointInTimes.Handle(pit, 60_000, () -> { },
+        PointInTimes.register(PointInTimes.cursorContext("countQuery", "1"), new PointInTimes.Handle(pit, 60_000, answered -> { },
                 () -> client.execute(DeletePitAction.INSTANCE, new DeletePitRequest(pit)).actionGet()));
         add(1, "'airport':'JFK'");
         hop("Dragon", false);

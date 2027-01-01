@@ -90,7 +90,8 @@ relationship. Everything else lands in `unattributed`:
 
 - the **reduce (count) steps** (`DiscreteElementReduceController`), including their `DerivedVertexSearch` calls;
 - **requests sent outside a controller search**: resource store reads and writes on `fuse_system`
-  (`fuse.resources.durable`), saved-results and projection reads, PIT open and close;
+  (`fuse.resources.durable`), saved-results and projection reads, PIT open and close, and the
+  search for no rows that keeps a PIT open (Q170; its kind is `count`);
 - searches whose traversal step and the step after it have no label, and labels that match no entity or relationship
   op of the plan (such as a join or go-to);
 - **everything**, when the query has no plan of its own: **parameterized and composite queries**.

@@ -142,7 +142,7 @@ public class PageDriverBaseCursorEndTest {
                 CreateQueryRequestMetadata.StorageType._volatile, "q", "q", false, System.currentTimeMillis(), 60_000), null));
         resource = new CursorResource("1", new LoggingCursor(cursor, LoggerFactory.getLogger(getClass()), new MetricRegistry()), null, null);
         store.addCursorResource("q", resource);
-        if (pointInTime) PointInTimes.register(CONTEXT, new PointInTimes.Handle("pit", 0, () -> pointInTimeExtended++, () -> pointsInTimeDeleted++));
+        if (pointInTime) PointInTimes.register(CONTEXT, new PointInTimes.Handle("pit", 0, answered -> { pointInTimeExtended++; answered.run(); }, () -> pointsInTimeDeleted++));
     }
 
     private void page() {

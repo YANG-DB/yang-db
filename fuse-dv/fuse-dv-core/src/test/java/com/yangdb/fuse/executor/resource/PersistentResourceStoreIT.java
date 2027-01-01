@@ -48,6 +48,7 @@ import java.util.Map;
 import java.util.Optional;
 
 import com.yangdb.fuse.dispatcher.cursor.CompositeCursorFactory;
+import com.yangdb.fuse.dispatcher.provision.PointInTimes;
 import com.yangdb.fuse.dispatcher.resource.CursorLease;
 import com.yangdb.fuse.dispatcher.resource.CursorPosition;
 import com.yangdb.fuse.dispatcher.resource.CursorResource;
@@ -418,6 +419,31 @@ public class PersistentResourceStoreIT implements BaseITMarker {
         long stopped = client.prepareGet(PersistentResourceStore.SYSTEM, "m4/1-ab").get().getVersion();
         Thread.sleep(500);
         Assert.assertEquals(stopped, client.prepareGet(PersistentResourceStore.SYSTEM, "m4/1-ab").get().getVersion());
+    }
+
+    @Test
+    public void testHeartbeatExtendsThePointInTimeUntilAnotherEngineHoldsTheCursor() throws Exception {
+        CursorResource held = movingCursor("m8");
+        java.util.concurrent.atomic.AtomicInteger extensions = new java.util.concurrent.atomic.AtomicInteger();
+        String context = PointInTimes.cursorContext("m8", "1-ab");
+        PointInTimes.register(context, new PointInTimes.Handle("pit", 0, answered -> {
+            extensions.incrementAndGet();
+            answered.run();
+        }, () -> { }));
+        withLease(store, 300);
+        Runnable stop = store.keepCursorAlive(metadata("m8"), held);
+        try {
+            Thread.sleep(1500);
+            Assert.assertTrue("no page is read", extensions.get() > 1);
+            client.prepareUpdate(PersistentResourceStore.SYSTEM, "m8/1-ab").setDoc(SystemResourceKind.ENGINE, "another").get();
+            Thread.sleep(500);
+            int lost = extensions.get();
+            Thread.sleep(500);
+            Assert.assertEquals(lost, extensions.get());
+        } finally {
+            stop.run();
+            PointInTimes.forget(context);
+        }
     }
 
     @Test

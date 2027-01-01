@@ -238,7 +238,7 @@ public class SearchHitScrollIterableTest {
     public void consistentCursorReadsItsPointInTimeWithSearchAfterAndNoScroll() {
         SearchRequest request = new SearchRequest("dragon", "idx_fire_*").source(new SearchSourceBuilder());
         when(search.request()).thenReturn(request);
-        when(provisioning.pointInTime()).thenReturn(java.util.Optional.of(new PointInTimes.Handle("pit-1", 60000, () -> { }, () -> { })));
+        when(provisioning.pointInTime()).thenReturn(java.util.Optional.of(new PointInTimes.Handle("pit-1", 60000, answered -> { }, () -> { })));
         ListenableActionFuture<SearchResponse> first = page(null, sorted(hits(0, PAGE)));
         ListenableActionFuture<SearchResponse> second = page(null, sorted(hits(3, 5)));
         when(search.execute()).thenReturn(first, second);
@@ -376,7 +376,7 @@ public class SearchHitScrollIterableTest {
         // Q69: the consistent cursor's search_after reading ends at the cap the same way
         SearchRequest request = new SearchRequest("dragon").source(new SearchSourceBuilder());
         when(search.request()).thenReturn(request);
-        when(provisioning.pointInTime()).thenReturn(java.util.Optional.of(new PointInTimes.Handle("pit-1", 60000, () -> { }, () -> { })));
+        when(provisioning.pointInTime()).thenReturn(java.util.Optional.of(new PointInTimes.Handle("pit-1", 60000, answered -> { }, () -> { })));
         ListenableActionFuture<SearchResponse> first = page(null, sorted(hits(0, PAGE)));
         ListenableActionFuture<SearchResponse> second = page(null, sorted(hits(3, 6)));
         ListenableActionFuture<SearchResponse> empty = page(null, new SearchHit[0]);

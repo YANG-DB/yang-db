@@ -24,6 +24,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 
 /**
  * The OpenSearch Point in Time of each cursor that reads a consistent snapshot (ROADMAP 7.8).
@@ -48,12 +49,14 @@ public final class PointInTimes {
     public static final class Handle {
         private final String id;
         private final long keepAliveMillis;
-        private final Runnable extend;
+        private final Consumer<Runnable> extend;
         private final Runnable release;
         private volatile boolean released;
         private long extendedAt = System.nanoTime();
+        private boolean extending;
 
-        public Handle(String id, long keepAliveMillis, Runnable extend, Runnable release) {
+        /** @param extend sends the extension, and runs what it is given once that is answered or has failed */
+        public Handle(String id, long keepAliveMillis, Consumer<Runnable> extend, Runnable release) {
             this.id = id;
             this.keepAliveMillis = keepAliveMillis;
             this.extend = extend;
@@ -70,10 +73,15 @@ public final class PointInTimes {
 
         private synchronized void extend() {
             final long now = System.nanoTime();
-            if (now - extendedAt >= TimeUnit.MILLISECONDS.toNanos(millisBetweenExtensions(keepAliveMillis))) {
+            if (!extending && now - extendedAt >= TimeUnit.MILLISECONDS.toNanos(millisBetweenExtensions(keepAliveMillis))) {
                 extendedAt = now;
-                extend.run();
+                extending = true;
+                extend.accept(this::extended);
             }
+        }
+
+        private synchronized void extended() {
+            extending = false;
         }
 
         void release() {
@@ -104,8 +112,9 @@ public final class PointInTimes {
     }
 
     /**
-     * Q170: a cursor is being read, so its PIT, if it has one, lasts for its keep-alive from now. Rows read ahead by an
-     * earlier search are returned without a search, which alone extends it otherwise. Does nothing when called again soon.
+     * Q170: a cursor is being read, so its PIT, if it has one, has to stay open. Rows read ahead by an earlier search are
+     * returned without a search, which alone extends it otherwise. Does nothing within {@link #millisBetweenExtensions}
+     * of the last extension, or while that is not answered.
      */
     public static void extend(String cursorContext) {
         get(cursorContext).ifPresent(Handle::extend);
