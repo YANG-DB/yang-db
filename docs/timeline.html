@@ -660,11 +660,11 @@ var PLANNED = [
     l:[["Sizing plan", G+"docs/benchmarks/SIZING_1TB.md"]]},
    {c:"platform", id:"OTel", t:"OpenTelemetry support", d:"Today the engine emits no OpenTelemetry signals, only Prometheus-format metrics. Planned: traces for a query and the same metrics as OTLP.",
     l:[["Roadmap", RP]]},
-   {c:"data", id:"F51", t:"Logical entities defined by a query (F51.3)", d:"A business entity aggregated from events and materialized with an OpenSearch transform: sessions, services and the calls between them. Filter entities (F51.1) are in 0.19.0.",
+   {c:"data", id:"F51", t:"Logical entities defined by a query (F51.3)", d:"A business entity aggregated from events and materialized with an OpenSearch transform: sessions, services and the calls between them. Filter entities (F51.1) are in 0.19.0. Merged on main, not released: the first slice and the engine's build, refresh and drop calls. Left: direct relationships, a refresh schedule.",
     l:[["Roadmap", RP]]},
    {c:"query", id:"F49", t:"Constraints the planner uses", d:"Unique keys, foreign keys and cardinality declared on mappings, so the planner can drop redundant joins.",
     l:[["Roadmap", RP]]},
-   {c:"data", id:"F48", t:"Standard mappings and RDF export", d:"R2RML and RML mappings imported; the mapped graph exported as N-Triples or Turtle.",
+   {c:"data", id:"F48", t:"Standard mappings and RDF export", d:"Merged on main, not released: R2RML and RML import and N-Triples pages. Left: source IRIs, export of a mapping, Turtle.",
     l:[["Roadmap", RP]]}
   ]}
 ];

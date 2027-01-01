@@ -215,8 +215,8 @@ architecture. How the modules work together, and the path of a query through the
     (`CREATE`, `MERGE`, `SET`, `DELETE`), no label unions `(n:A|B)`, no cyclic patterns (see the notes above). Paths: only `shortestPath((a:L)-[:T*..n]-(b:L))` (0.15, one path, n up to `query.shortestPath.maxHops`, default 4, same-label ends both filtered, count cursor refused); general variable-length paths `[:T*n..m]` (0.19.0, Cypher only): all paths, nodes may repeat, a relationship once per path, one row per path, the upper bound required (`*` and `*n..` refused) and at most `query.variableLength.maxHops` (default 5, allowed 1 to 8), a label and a filter on a node of the pattern, the paths, forwardPaths, graph, csv and count cursors (projection, subgraph and neighbourhood refused), limited by the `maxPaths` and other traversal budgets (the cost on a large graph is not measured); `allShortestPaths` is refused. Refusals reach `/run` as HTTP 400 with the right message (0.16.0; KNOWN_ISSUES Q39).
   - **GraphQL** (an extension): queries against a schema generated from the ontology; no mutations.
   - **SPARQL**: `SELECT` over triple patterns, translated against the ontology. It is the least tested front-end:
-    it isn't part of the e2e suite, and 17 of its translator tests are ignored (9 use predicates the test ontology
-    lacks, 4 have invalid SPARQL text, 4 expect a different translation; the reasons are on each test).
+    it isn't part of the e2e suite, and 19 of its translator tests are ignored (9 use predicates the test ontology
+    lacks, 4 have invalid SPARQL text, 6 expect a different translation or fail against the current translator; the reasons are on each test).
   - **V1**, the native JSON query format, covers what the planner supports. "SQL support" is a DDL importer that turns
     table definitions into an ontology; it doesn't run SQL queries.
 - **Consistency.** By default each search of a query sees the index as it is when that search runs, so a query's
