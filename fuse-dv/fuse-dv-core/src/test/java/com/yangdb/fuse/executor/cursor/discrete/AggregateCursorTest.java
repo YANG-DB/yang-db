@@ -481,6 +481,42 @@ public class AggregateCursorTest {
                 Arrays.asList(mapping("power", "integer", null), mapping("power", "double", null))).isEmpty());
     }
 
+    /** the table over dragons whose color, a property the ontology calls a float, is in indices with these mappings */
+    private static String floats(AsgAggregation aggregation, List<MappingMetadata> mappings, Object... colors) {
+        TraversalCursorContext context = context(aggregation);
+        Mockito.when(context.getOntology()).thenReturn(Ontology.OntologyBuilder.anOntology().withOnt("o").withProperties(
+                Collections.singleton(new com.yangdb.fuse.model.ontology.Property("color", "color", "float"))).build());
+        List<Assignment<Entity, Relationship>> matches = new ArrayList<>();
+        for (Object color : colors) {
+            matches.add(match("p" + matches.size(), null, "d" + matches.size(), color));
+        }
+        return run(new AggregateCursor(context, new Matches(matches), 100, 100,
+                AggregateCursor.stored(Collections.singleton("color"), mappings), null), OnBreach.truncate, 100).getRows().toString();
+    }
+
+    @Test
+    public void testAFloatOfTheOntologyIsRoundedTo32BitsOnlyIfTheIndicesMayHoldItSo() {
+        AsgAggregation measures = columns(new Column("s", Function.sum, false, "d", "color"), new Column("a", Function.avg, false, "d", "color"),
+                new Column("min", Function.min, false, "d", "color"), new Column("max", Function.max, false, "d", "color"),
+                new Column("n", Function.count, true, "d", "color"));
+        Object[] colors = {16777216, 16777217, "16777217"}; // 2^24 + 1 is no 32-bit decimal
+        String rounded = "[[5.0331648E7, 1.6777216E7, 1.6777216E7, 1.6777216E7, 1]]";
+        String exact = "[[5.033165E7, 1.6777216666666668E7, 1.6777216E7, 1.6777217E7, 2]]";
+        for (String type : Arrays.asList("double", "scaled_float", "long", "integer")) {
+            assertEquals(type, exact, floats(measures, Arrays.asList(mapping("color", type, null)), colors));
+        }
+        for (String type : Arrays.asList("float", "half_float", "keyword")) {
+            assertEquals(type, rounded, floats(measures, Arrays.asList(mapping("color", type, null)), colors));
+        }
+        assertEquals("not mapped", rounded, floats(measures, Collections.emptyList(), colors));
+        assertEquals("one index holds 32 bits", rounded,
+                floats(measures, Arrays.asList(mapping("color", "double", null), mapping("color", "float", null)), colors));
+        assertEquals("keys", "[[1.6777216E7, 1], [1.6777217E7, 2]]",
+                floats(columns(Column.key("color", "d", "color"), COUNT), Arrays.asList(mapping("color", "double", null)), colors));
+        assertEquals("a number past the range of 32 bits", "[[1.0E39]]",
+                floats(columns(new Column("s", Function.sum, false, "d", "color")), Arrays.asList(mapping("color", "double", null)), 1e39));
+    }
+
     @Test
     public void testADateKeyUsesTheFormatOfItsIndex() {
         AsgAggregation byColor = columns(Column.key("color", "d", "color"), COUNT);

@@ -465,4 +465,5 @@ and `VertexGroups` sends slice 2's search with a filter: the field exists. The r
 - `SearchBuilder.java:205-206` casts a `composite` aggregation to a `terms` one, which would throw. Nothing sends one today (**read**). Fixed with
   slice 2.
 - The fold rounds a property to 32 bits when the **ontology** calls it a `float`, also when a hand-written mapping stores it as a `double`
-  (`AggregateValue.single`, slice 1). A `sum` then differs from the index's from the 8th digit. The tutorial says so (**read**).
+  (`AggregateValue.single`, slice 1). A `sum` then differs from the index's from the 8th digit. The tutorial says so (**read**). Fixed:
+  KNOWN_ISSUES Q114.

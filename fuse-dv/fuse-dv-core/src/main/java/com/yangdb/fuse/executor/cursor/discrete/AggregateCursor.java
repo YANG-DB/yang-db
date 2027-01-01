@@ -96,6 +96,9 @@ public class AggregateCursor extends BaseCursor {
     /** the types of a field that holds whole numbers only */
     static final Set<String> WHOLE_NUMBERS = Set.of("long", "integer", "short", "byte");
     private static final String WHOLE = "whole";
+    /** the types of a field that holds decimals in 64 bits */
+    private static final Set<String> WIDE_DECIMALS = Set.of("double", "scaled_float");
+    private static final String WIDE = "wide";
     /** matches read from the traversal per call */
     static final int TRAVERSAL_PAGE = 1000;
 
@@ -184,12 +187,13 @@ public class AggregateCursor extends BaseCursor {
                 Map<String, Object> field = ProjectionAggregator.field(mapping.sourceAsMap(), property);
                 if (field != null) {
                     found.add("date".equals(field.get("type")) ? (String) field.getOrDefault("format", OPENSEARCH_DATE_FORMAT)
-                            : WHOLE_NUMBERS.contains(field.get("type")) ? WHOLE : "");
+                            : WHOLE_NUMBERS.contains(field.get("type")) ? WHOLE
+                            : WIDE_DECIMALS.contains(field.get("type")) ? WIDE : "");
                 }
             }
             if (found.size() == 1 && !found.contains("")) {
                 String how = found.iterator().next();
-                all.put(property, WHOLE.equals(how) ? new AggregateValue.Stored(null, true)
+                all.put(property, WHOLE.equals(how) || WIDE.equals(how) ? new AggregateValue.Stored(null, WHOLE.equals(how))
                         : new AggregateValue.Stored(DateFormatter.forPattern(how), false));
             }
         }

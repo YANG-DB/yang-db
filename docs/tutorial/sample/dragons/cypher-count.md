@@ -111,7 +111,8 @@ MATCH (d:Dragon) RETURN d.color AS color, count(d.name) AS named ORDER BY color 
 - **Large sums.** A sum of whole numbers outside the 64-bit range answers HTTP 422, as does a decimal sum outside the range of a double. `avg` still
   answers.
 - **Decimals.** Values are added exactly and rounded once, at the end, so a sum is the same each time. A property of the ontology type
-  `float` is added as 32 bits: ten times `0.1` is `1.0000000149011612`. Use `double` to avoid that.
+  `float` is added as 32 bits: ten times `0.1` is `1.0000000149011612`. Use `double` to avoid that. If your own mapping holds the property as a
+  `double`, it is added as 64 bits (after 0.22.2).
 - **Values that aren't one number.** `sum`, `avg`, `min` and `max` answer HTTP 422 if a matched document holds several different values in the
   property, a text that isn't a number, or a date that can't be read. This includes most dates of a `date_nanos` field. The message shows the value. They never skip it silently.
 - **Dates.** A date key, `min` or `max` is ISO 8601 in UTC, such as `1968-12-22T02:11:40.000Z`, however the document stores it. The format is read from

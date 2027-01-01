@@ -45,6 +45,8 @@ import org.opensearch.common.settings.Settings;
 import org.opensearch.index.query.QueryBuilder;
 import org.opensearch.index.query.QueryBuilders;
 import org.opensearch.search.SearchHits;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.net.URISyntaxException;
@@ -84,6 +86,8 @@ public class SnifferFuseClient implements FuseClient{
     public static final String UPDATE_TIME = "updateTime";
     public static final String RESOURCE = "resource";
 
+    private static final Logger logger = LoggerFactory.getLogger(SnifferFuseClient.class);
+
     private final ScheduledExecutorService scheduler = Executors.newScheduledThreadPool(1);
 
     private Client client;
@@ -96,8 +100,11 @@ public class SnifferFuseClient implements FuseClient{
     private final String fuseBaseUri;
 
     public SnifferFuseClient() {
+        this(defaultApplication(), 5_000, 10_000);
+    }
 
-        final Config conf = defaultApplication();
+    /** the list of engines is read now, and again after {@code delay} and then every {@code period} milliseconds */
+    SnifferFuseClient(Config conf, long delay, long period) {
         fusePort = conf.getInt("fuse.port");
         fuseProtocol = conf.getString("fuse.protocol");
         fuseBaseUri = conf.getString("fuse.base.uri");
@@ -113,7 +120,16 @@ public class SnifferFuseClient implements FuseClient{
         loadClusterState();
 
         //sniff fuse cluster state from elastic fuse_node_info index
-        scheduler.scheduleAtFixedRate(() -> loadClusterState(), 5,10,TimeUnit.SECONDS);
+        scheduler.scheduleAtFixedRate(this::refresh, delay, period, TimeUnit.MILLISECONDS);
+    }
+
+    /** the scheduler drops a task that throws, so a failed refresh leaves the engines as they are until the next one */
+    private void refresh() {
+        try {
+            loadClusterState();
+        } catch (RuntimeException e) {
+            logger.warn("the list of engines could not be read from {}, the next refresh tries again: {}", SYSTEM, e.toString());
+        }
     }
 
     private void loadClusterState() {
@@ -133,8 +149,9 @@ public class SnifferFuseClient implements FuseClient{
             this.nodeStats.put(id,source);
             this.fuseClients.put(id,new BaseFuseClient(new URL(fuseProtocol,id,fusePort,fuseBaseUri).toString()));
             //todo remove non reporting nodes from client pool
-        } catch (IOException e) {
-            throw new RuntimeException(e);
+        } catch (IOException | RuntimeException e) {
+            // making the client calls the engine, and a stopped one stays in the index: the others are still listed
+            logger.warn("engine {} is not listed, it did not answer: {}", id, e.toString());
         }
     }
 

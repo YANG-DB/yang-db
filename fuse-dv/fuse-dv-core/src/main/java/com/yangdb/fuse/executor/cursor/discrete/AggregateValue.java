@@ -47,7 +47,7 @@ final class AggregateValue {
     private static final DateTimeFormatter ISO = DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mm:ss.SSSX").withZone(ZoneOffset.UTC);
 
     /**
-     * how the indices hold a property
+     * how the indices hold a property; there is none for a {@code float} or {@code half_float} field
      *
      * @param dates how they write its dates; null when it is no date, or not known
      * @param whole they hold whole numbers only, so a fraction in a document is cut off
@@ -61,7 +61,8 @@ final class AggregateValue {
     /**
      * @param stored a property's value in its document
      * @param type   its ontology type; a value that doesn't fit the type stays as stored
-     * @param index  how the indices hold the property; null when that isn't known: dates and fractions stay as stored
+     * @param index  how the indices hold the property; null when that isn't known: dates and fractions stay as stored, and
+     *               a float is rounded to 32 bits
      */
     static Object of(Object stored, String type, Stored index) {
         if (!(stored instanceof Collection) || OntologyPrimitiveType.GEO.name().equalsIgnoreCase(type)
@@ -114,7 +115,10 @@ final class AggregateValue {
                     }
                     return (index != null && index.whole() ? new BigDecimal(number.toBigInteger()) : number).longValueExact();
                 case "FLOAT":
-                    return "".equals(stored) ? null : (Object) number(stored).floatValue(); // as the index holds it
+                    if (index == null && !"".equals(stored)) {
+                        return number(stored).floatValue(); // as a float field holds it
+                    }
+                    // a hand-written mapping may hold it in 64 bits
                 case "DOUBLE":
                     return "".equals(stored) ? null : (Object) number(stored).doubleValue();
                 case "DATE":
