@@ -193,7 +193,7 @@ The profile and the plan print must say which way ran, and why the pushdown was 
 | **Numbers stored as text** | `"12"` and `12` in a numeric field are one bucket, but two values in the JSON | The fold converts to the property's type first |
 | **`_doc_count`** | A document with this field (rollups write it) counts as many in a bucket (the field type is in the 3.10.1 jar; behaviour not tested) | If any document has it, fold |
 | **Whole-number sums** | OpenSearch adds in floating point (`SumAggregator`, checked in the 3.10.1 jar): exact only up to 2^53. `min` and `max` of larger numbers are rounded too | From `stats`: if `count × max(abs(min), abs(max))` is 2^53 or more, fold, also for `min` and `max` alone. The fold adds with an overflow check and refuses past the 64-bit range |
-| **`float` fields** | OpenSearch adds the stored 32-bit value; the fold reads the JSON text. `0.1` differs from the 8th digit | The fold rounds to 32 bits first, for keys, `min` and `max` too. Tests allow a small relative difference for `avg` and decimal `sum` |
+| **`float` fields** | OpenSearch adds the stored 32-bit value; the fold reads the JSON text. `0.1` differs from the 8th digit | The fold rounds to 32 bits first (not if the index holds 64 bits: Q114), for keys, `min` and `max` too. Tests allow a small relative difference for `avg` and decimal `sum` |
 | **`avg` of whole numbers** | Both return a decimal | None |
 | **`sum` type** | `stats` always returns a decimal | Return a whole number for `int` and `long` |
 | **Dates as keys** | Buckets hold milliseconds; rows show the stored text, in one of three formats | One function turns both into one form (question 5) |

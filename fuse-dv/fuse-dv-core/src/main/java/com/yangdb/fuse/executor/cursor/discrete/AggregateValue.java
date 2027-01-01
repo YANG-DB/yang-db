@@ -115,12 +115,13 @@ final class AggregateValue {
                     }
                     return (index != null && index.whole() ? new BigDecimal(number.toBigInteger()) : number).longValueExact();
                 case "FLOAT":
-                    if (index == null && !"".equals(stored)) {
-                        return number(stored).floatValue(); // as a float field holds it
-                    }
-                    // a hand-written mapping may hold it in 64 bits
                 case "DOUBLE":
-                    return "".equals(stored) ? null : (Object) number(stored).doubleValue();
+                    if ("".equals(stored)) {
+                        return null;
+                    }
+                    // as a float field holds it, but a hand-written mapping may hold it in 64 bits
+                    boolean rounded = index == null && "FLOAT".equalsIgnoreCase(type);
+                    return rounded ? (Object) number(stored).floatValue() : (Object) number(stored).doubleValue();
                 case "DATE":
                     return index == null || index.dates() == null ? stored : date(DateFormatters.from(index.dates().parse(
                             stored instanceof Number ? new BigDecimal(stored.toString()).toPlainString() : stored.toString())));

@@ -502,7 +502,7 @@ public class AggregateCursorTest {
         Object[] colors = {16777216, 16777217, "16777217"}; // 2^24 + 1 is no 32-bit decimal
         String rounded = "[[5.0331648E7, 1.6777216E7, 1.6777216E7, 1.6777216E7, 1]]";
         String exact = "[[5.033165E7, 1.6777216666666668E7, 1.6777216E7, 1.6777217E7, 2]]";
-        for (String type : Arrays.asList("double", "scaled_float", "long", "integer")) {
+        for (String type : Arrays.asList("double", "scaled_float", "unsigned_long", "long", "integer")) {
             assertEquals(type, exact, floats(measures, Arrays.asList(mapping("color", type, null)), colors));
         }
         for (String type : Arrays.asList("float", "half_float", "keyword")) {
@@ -511,6 +511,8 @@ public class AggregateCursorTest {
         assertEquals("not mapped", rounded, floats(measures, Collections.emptyList(), colors));
         assertEquals("one index holds 32 bits", rounded,
                 floats(measures, Arrays.asList(mapping("color", "double", null), mapping("color", "float", null)), colors));
+        assertEquals("two ways to hold it", rounded,
+                floats(measures, Arrays.asList(mapping("color", "double", null), mapping("color", "long", null)), colors));
         assertEquals("keys", "[[1.6777216E7, 1], [1.6777217E7, 2]]",
                 floats(columns(Column.key("color", "d", "color"), COUNT), Arrays.asList(mapping("color", "double", null)), colors));
         assertEquals("a number past the range of 32 bits", "[[1.0E39]]",

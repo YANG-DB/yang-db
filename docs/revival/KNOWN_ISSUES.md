@@ -648,7 +648,7 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 ### Q113 — `SnifferFuseClient` stopped refreshing its list of engines after one failed refresh · **fixed** on `main` (for 0.23.0) (filed 2026-12-29, reproduced by tests 2026-12-31)
 - **Was:** Java's scheduler drops a task after its first exception, without a message. One failed search ended the refresh for the life of the client, the known engines expired 10 minutes later, and every call then threw `NoSuchElementException`.
 - **The more likely cause, missing from the first report:** listing an engine calls it (`/internal/cursorBindings`), and nothing removes a stopped engine from `fuse_node_info`. So one stopped engine ended the refresh, and a new client could not be made while it was in the index.
-- **Now:** a failed refresh is logged as a warning and the next one, 10 seconds later, tries again; the known engines stay. An engine that doesn't answer is logged and left out, and the others are still listed.
+- **Now:** a failed refresh is logged as a warning and the next one, 10 seconds later, tries again; the known engines stay. An engine that fails to answer is logged once and not listed again until it answers; the others are still listed.
 - **Client-visible:** the constructor no longer fails because an engine is stopped. If none answers it succeeds, and calls throw `NoSuchElementException` until one does, as with an empty index. It still fails if OpenSearch can't be read.
 - **Affected:** Java programs that use this client. The engine itself doesn't use it.
 - **Not fixed:** an engine that stops is still picked until its entry expires (10 minutes). Engines that hang, and more than 10 engines: Q136.
@@ -656,9 +656,9 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 
 ### Q114 — Aggregates by the engine rounded a property to 32 bits when the ontology says `float` and the index stores a `double` · **fixed** on `main` (for 0.23.0) (filed 2026-12-29, reproduced by a test 2026-12-31; first noted in [F18_AGGREGATIONS_DESIGN](F18_AGGREGATIONS_DESIGN.md#found-on-the-way-flagged-not-fixed))
 - **Was:** the value was rounded by the ontology's type alone. 16777217 in a `double` field was added as 16777216, and the two numbers were one group and one `count(DISTINCT ...)`.
-- **Now:** a `float` property is rounded to 32 bits only if the index may hold it so. In a `double`, `scaled_float` or whole-number field it keeps 64 bits, in `sum`, `avg`, `min`, `max`, group keys and `count(DISTINCT ...)`.
+- **Now:** a `float` property keeps 64 bits when every index of the pattern that has it maps it as `double` or `scaled_float`, or every one as a whole number, in `sum`, `avg`, `min`, `max`, group keys and `count(DISTINCT ...)`.
 - **Client-visible:** for such a mapping only, the last digits of these numbers change, values that differ past the 7th digit or so become groups of their own, and a number past the range of a `float` (`1e39`) is added instead of answering HTTP 422. No setting, and nothing to index again.
-- **Still rounded to 32 bits:** a `float` or `half_float` field, which is right for `float`; a field that isn't mapped; a property that the pattern's indices hold in different ways (`double` in one, `float` in another); a property read from a field of another name (Q135).
+- **Still rounded to 32 bits:** a `float` or `half_float` field, which is right for `float`; a field that isn't mapped; a property that the pattern's indices hold in different ways (`double` in one, `float` or `long` in another); a property read from a field of another name (Q135).
 - **Tests:** `AggregateCursorTest.testAFloatOfTheOntologyIsRoundedTo32BitsOnlyIfTheIndicesMayHoldItSo`; `AggregatePushdownIT.testAFloatOfTheOntologyInADoubleFieldIsMeasuredAsTheIndexHoldsIt` compares with OpenSearch's own numbers.
 
 ### Q115 — `sum` and `avg` of a decimal property read every matching document instead of using an OpenSearch aggregation · **open, by design in 0.22; slow on large indices** (filed 2026-12-29)
@@ -734,7 +734,7 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 - **Fix idea:** compare with the bucket's `getKeyAsString()`, after a test that shows the fault. Units: small.
 
 ### Q135 — Aggregates don't find the mapping of a property that is read from a field of another name · **open, read from the code, not run** (filed 2026-12-31, found with Q114)
-- **Seen:** `AggregateCursor.stored` looks the property's own name up in the index's mapping. For a renamed property (`price` read from `unit.price`), or one copied from a derived entity's source, it finds nothing and the field's type and date format count as unknown.
+- **Seen:** `AggregateCursor.stored` looks the property's own name up in the index's mapping. For a renamed property (`price` read from `unit.price`), or one copied from a derived entity's source, it finds nothing and the field's type and date format count as unknown, or it finds an unrelated field that has the property's name.
 - **Effect:** a date key is the stored text, not ISO 8601, and `min` and `max` of a date answer HTTP 422; a fraction in a whole-number field isn't cut off; a `float` property in a `double` field is still rounded to 32 bits (Q114).
 - **Workaround:** for decimals, the ontology type `double`.
 - **Fix idea:** look up the field's name from the schema (`SchemaFields.renames`). Date keys of such properties would change. Units: small.
@@ -745,10 +745,10 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 - **Affected:** Java programs that use this client.
 - **Fix idea:** a timeout for the call that lists an engine, a size for the search, and leaving out engines whose `updateTime` is old. Units: small.
 
-### Q137 — Aggregates keep the fraction of a decimal property that the index holds as a whole number · **open, read from the code, not run** · severity: low (filed 2026-12-31, found with Q114)
-- **Seen:** with the ontology type `float` or `double` and an `integer` or `long` field, a document's `1.9` is added and grouped as 1.9 (`AggregateValue.single`). The index holds 1, which is what a `WHERE` compares. The ontology types `int` and `long` cut it to 1.
+### Q137 — Aggregates use the document's decimal where the index holds a whole number or a `scaled_float` · **open, read from the code, not run** · severity: low (filed 2026-12-31, found with Q114)
+- **Seen:** with the ontology type `float` or `double` and an `integer` or `long` field, a document's `1.9` is added and grouped as 1.9 (`AggregateValue.single`). The index holds 1, which is what a `WHERE` compares. The ontology types `int` and `long` cut it to 1. A `scaled_float` field likewise holds the value rounded to its `scaling_factor`, and the engine adds the unrounded one.
 - **Workaround:** the ontology type `int` or `long`, or a `double` field.
-- **Fix idea:** cut the fraction for these types too when the index holds whole numbers. Units: small.
+- **Fix idea:** cut or round the value as the index does. Units: small.
 
 ### Q121 — `=~` (and V1 `like`) with text in more than one place matches rows it should not; `=~ '.*'` keeps nodes that lack the property · **open, read from the code** · severity: silent wrong answers (filed 2026-12-31 from the Q119 audit; not run on a cluster)
 - **Seen:** `LikeUtil.applyWildcardRules` (`fuse-dv-asg`, used by `LikeConstraintTransformationAsgStrategy` and `LikeAnyConstraintTransformationAsgStrategy`) splits the pattern on `*` and turns each piece of text into a separate filter ANDed with the others: `piece*` for an anchored first piece, `*piece` for an anchored last one, `*piece*` otherwise (an `eq` on the ngrams field where the index has one). The order and the overlap of the pieces are lost. `p.name =~ '.*a.*b.*'` also matches "ba", and `'a.*a'` matches "a".

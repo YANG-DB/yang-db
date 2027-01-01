@@ -53,8 +53,10 @@ import java.net.URISyntaxException;
 import java.net.URL;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
@@ -93,6 +95,8 @@ public class SnifferFuseClient implements FuseClient{
     private Client client;
     private LoadingCache<String, FuseClient>  fuseClients;
     private Map<String,Map> nodeStats;
+    /** the engines whose last call failed: each is logged once, not at every refresh */
+    private final Set<String> failing = new HashSet<>();
     private ElasticGraphConfiguration configuration;
 
     private final int fusePort;
@@ -148,10 +152,13 @@ public class SnifferFuseClient implements FuseClient{
         try {
             this.nodeStats.put(id,source);
             this.fuseClients.put(id,new BaseFuseClient(new URL(fuseProtocol,id,fusePort,fuseBaseUri).toString()));
+            this.failing.remove(id);
             //todo remove non reporting nodes from client pool
         } catch (IOException | RuntimeException e) {
             // making the client calls the engine, and a stopped one stays in the index: the others are still listed
-            logger.warn("engine {} is not listed, it did not answer: {}", id, e.toString());
+            if (this.failing.add(id)) {
+                logger.warn("engine {} could not be listed; if it was listed before, it stays so for up to 10 minutes: {}", id, e.toString());
+            }
         }
     }
 

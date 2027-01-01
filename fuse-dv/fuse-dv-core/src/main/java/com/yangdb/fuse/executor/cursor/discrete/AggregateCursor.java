@@ -96,8 +96,8 @@ public class AggregateCursor extends BaseCursor {
     /** the types of a field that holds whole numbers only */
     static final Set<String> WHOLE_NUMBERS = Set.of("long", "integer", "short", "byte");
     private static final String WHOLE = "whole";
-    /** the types of a field that holds decimals in 64 bits */
-    private static final Set<String> WIDE_DECIMALS = Set.of("double", "scaled_float");
+    /** the types of a field that holds other numbers in 64 bits */
+    private static final Set<String> WIDE_NUMBERS = Set.of("double", "scaled_float", "unsigned_long");
     private static final String WIDE = "wide";
     /** matches read from the traversal per call */
     static final int TRAVERSAL_PAGE = 1000;
@@ -168,7 +168,7 @@ public class AggregateCursor extends BaseCursor {
 
     /**
      * how the plan's indices hold each property of the aggregation, from their mappings: an index mapped as a graph has
-     * types and formats of its own. A property they hold in several ways is left out, and its values stay as stored
+     * types and formats of its own. A property they hold in several ways is left out: its dates stay as stored, and a float is rounded to 32 bits
      */
     private static Map<String, AggregateValue.Stored> stored(TraversalCursorContext context, Collection<MappingMetadata> mappings) {
         Ontology.Accessor ontology = new Ontology.Accessor(context.getOntology());
@@ -188,7 +188,7 @@ public class AggregateCursor extends BaseCursor {
                 if (field != null) {
                     found.add("date".equals(field.get("type")) ? (String) field.getOrDefault("format", OPENSEARCH_DATE_FORMAT)
                             : WHOLE_NUMBERS.contains(field.get("type")) ? WHOLE
-                            : WIDE_DECIMALS.contains(field.get("type")) ? WIDE : "");
+                            : WIDE_NUMBERS.contains(field.get("type")) ? WIDE : "");
                 }
             }
             if (found.size() == 1 && !found.contains("")) {
