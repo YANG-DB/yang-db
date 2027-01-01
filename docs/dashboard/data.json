@@ -1,5 +1,5 @@
 {
- "generated_at": "2027-01-01T00:04:43Z",
+ "generated_at": "2027-01-01T03:40:35Z",
  "cache_s": 30,
  "stale_min": 10,
  "sources": {
@@ -287,36 +287,32 @@
      "title": "The engine casts opensearch.default_search_size to a 32-bit integer: above 1,073,741,823 rows every query without a lim\u2026"
     },
     {
-     "id": "Q113",
-     "title": "SnifferFuseClient stops refreshing its list of engines after one failed refresh"
-    },
-    {
-     "id": "Q114",
-     "title": "Aggregates by the engine round a property to 32 bits when the ontology says float and the index stores a double"
-    },
-    {
-     "id": "Q115",
-     "title": "sum and avg of a decimal property read every matching document instead of using an OpenSearch aggregation"
-    },
-    {
-     "id": "Q116",
-     "title": "Test and example scripts that ask OpenSearch directly don't check for a partial answer"
-    },
-    {
-     "id": "Q118",
-     "title": "Test gap: the 100M Google Cloud report test doesn't check that the full count says \"not measured\""
-    },
-    {
      "id": "Q130",
      "title": "The GraphML export leaves out the properties"
     },
     {
-     "id": "Q132",
-     "title": "A search that starts at a derived entity ignores the Point in Time of a consistent cursor"
+     "id": "Q150",
+     "title": "A count filter on a Field relationship groups by a field its documents don't have"
     },
     {
-     "id": "Q134",
-     "title": "A count filter on a relationship may drop every node whose id is in a numeric field"
+     "id": "Q152",
+     "title": "A search ordered by relevance, and a neighbourhood cursor's last search, ignore the Point in Time of a consistent cursor"
+    },
+    {
+     "id": "Q153",
+     "title": "When no node of a batch passes a count filter, the next search reads every relationship of the type"
+    },
+    {
+     "id": "Q135",
+     "title": "Aggregates don't find the mapping of a property that is read from a field of another name"
+    },
+    {
+     "id": "Q136",
+     "title": "SnifferFuseClient: an engine that hangs holds up the refresh, and only 10 engines are read"
+    },
+    {
+     "id": "Q137",
+     "title": "Aggregates use the document's decimal where the index holds a whole number or a scaled_float"
     },
     {
      "id": "Q121",
@@ -388,342 +384,174 @@
   }
  },
  "next_release": {
-  "version": "0.23.0",
-  "theme": "Business entities and scale",
-  "items_text": "Merged on main and not in 0.22.2: the fixes Q111, Q119, Q120, Q129, Q131 and Q133 (Q82, Q90, Q108, Q109 and Q112 are on main too and were released in 0.22.2); Q110 (promise controllers removed, release note in RELEASE_0.23.0_SCOPE); F48 first slice (#672: R2RML/RML import route, N-Triples page format); F51.3 first slice (#671: design note, flights example) and engine slice (#674: four admin calls, off by default); F18 slice 4 (#673, #675: an aggregate over a hop to a derived end). Left: F48 (where to keep source IRIs, R2RML export, Turtle), F51.3 (decision 7, direct relationships; a refresh schedule; a managed-domain permission check), F49 (constraints the planner uses), F39, Terraform part 2, the 1 TB run, OpenTelemetry step 1, the projection split redesign (owner decision 2026-12-27), F56 sketches (idea), the join-transfer follow-ups (JOIN_TRANSFER_RESEARCH), and open issues Q121 to Q128, Q130, Q132, Q134",
-  "ids": [
-   "22.2",
-   "Q111",
-   "Q119",
-   "Q120",
-   "Q129",
-   "Q131",
-   "Q133",
-   "Q82",
-   "Q90",
-   "Q108",
-   "Q109",
-   "Q112",
-   "Q110",
-   "F48",
-   "R2",
-   "F51.3",
-   "F18",
-   "F49",
-   "F39",
-   "F56",
-   "Q121",
-   "Q128",
-   "Q130",
-   "Q132",
-   "Q134"
-  ],
-  "items": [
-   {
-    "id": "22.2",
-    "found": false,
-    "title": "not found in ROADMAP",
-    "done": 0,
-    "total": 0,
-    "pending": [],
-    "model": "opus",
-    "model_why": "default",
-    "estimate": null
-   },
-   {
-    "id": "Q111",
-    "found": false,
-    "title": "not found in ROADMAP",
-    "done": 0,
-    "total": 0,
-    "pending": [],
-    "model": "opus",
-    "model_why": "default",
-    "estimate": null
-   },
-   {
-    "id": "Q119",
-    "found": false,
-    "title": "not found in ROADMAP",
-    "done": 0,
-    "total": 0,
-    "pending": [],
-    "model": "opus",
-    "model_why": "default",
-    "estimate": null
-   },
-   {
-    "id": "Q120",
-    "found": false,
-    "title": "not found in ROADMAP",
-    "done": 0,
-    "total": 0,
-    "pending": [],
-    "model": "opus",
-    "model_why": "default",
-    "estimate": null
-   },
-   {
-    "id": "Q129",
-    "found": false,
-    "title": "not found in ROADMAP",
-    "done": 0,
-    "total": 0,
-    "pending": [],
-    "model": "opus",
-    "model_why": "default",
-    "estimate": null
-   },
-   {
-    "id": "Q131",
-    "found": false,
-    "title": "not found in ROADMAP",
-    "done": 0,
-    "total": 0,
-    "pending": [],
-    "model": "opus",
-    "model_why": "default",
-    "estimate": null
-   },
-   {
-    "id": "Q133",
-    "found": false,
-    "title": "not found in ROADMAP",
-    "done": 0,
-    "total": 0,
-    "pending": [],
-    "model": "opus",
-    "model_why": "default",
-    "estimate": null
-   },
-   {
-    "id": "Q82",
-    "found": false,
-    "title": "not found in ROADMAP",
-    "done": 0,
-    "total": 0,
-    "pending": [],
-    "model": "opus",
-    "model_why": "default",
-    "estimate": null
-   },
-   {
-    "id": "Q90",
-    "found": false,
-    "title": "not found in ROADMAP",
-    "done": 0,
-    "total": 0,
-    "pending": [],
-    "model": "opus",
-    "model_why": "default",
-    "estimate": null
-   },
-   {
-    "id": "Q108",
-    "found": false,
-    "title": "not found in ROADMAP",
-    "done": 0,
-    "total": 0,
-    "pending": [],
-    "model": "opus",
-    "model_why": "default",
-    "estimate": null
-   },
-   {
-    "id": "Q109",
-    "found": false,
-    "title": "not found in ROADMAP",
-    "done": 0,
-    "total": 0,
-    "pending": [],
-    "model": "opus",
-    "model_why": "default",
-    "estimate": null
-   },
-   {
-    "id": "Q112",
-    "found": false,
-    "title": "not found in ROADMAP",
-    "done": 0,
-    "total": 0,
-    "pending": [],
-    "model": "opus",
-    "model_why": "default",
-    "estimate": null
-   },
-   {
-    "id": "Q110",
-    "found": false,
-    "title": "not found in ROADMAP",
-    "done": 0,
-    "total": 0,
-    "pending": [],
-    "model": "opus",
-    "model_why": "default",
-    "estimate": null
-   },
-   {
-    "id": "F48",
-    "found": true,
-    "title": "Standard mappings in and out, and an RDF export",
-    "done": 0,
-    "total": 1,
-    "pending": [],
-    "model": "opus",
-    "model_why": "design / planner / executors",
-    "estimate": {
-     "units": 3,
-     "usd": 16.5,
-     "rate": 5.5,
-     "size": "medium"
-    }
-   },
-   {
-    "id": "R2",
-    "found": false,
-    "title": "not found in ROADMAP",
-    "done": 0,
-    "total": 0,
-    "pending": [],
-    "model": "opus",
-    "model_why": "default",
-    "estimate": null
-   },
-   {
-    "id": "F51.3",
-    "found": true,
-    "title": "Aggregated entities and derived relationships, materialized",
-    "done": 0,
-    "total": 1,
-    "pending": [],
-    "model": "opus",
-    "model_why": "design / planner / executors",
-    "estimate": null
-   },
-   {
-    "id": "F18",
-    "found": true,
-    "title": "Aggregations in graph queries",
-    "done": 0,
-    "total": 1,
-    "pending": [],
-    "model": "opus",
-    "model_why": "design / planner / executors",
-    "estimate": {
-     "units": 3,
-     "usd": 16.5,
-     "rate": 5.5,
-     "size": "medium"
-    }
-   },
-   {
-    "id": "F49",
-    "found": true,
-    "title": "Constraints in mappings that the planner uses",
-    "done": 0,
-    "total": 1,
-    "pending": [],
-    "model": "opus",
-    "model_why": "named in the item",
-    "estimate": {
-     "units": 5,
-     "usd": 27.5,
-     "rate": 5.5,
-     "size": "medium\u2013large"
-    }
-   },
-   {
-    "id": "F39",
-    "found": true,
-    "title": "Cypher RETURN expressions",
-    "done": 0,
-    "total": 1,
-    "pending": [],
-    "model": "opus",
-    "model_why": "named in the item",
-    "estimate": {
-     "units": 3,
-     "usd": 16.5,
-     "rate": 5.5,
-     "size": "medium"
-    }
-   },
-   {
-    "id": "F56",
-    "found": true,
-    "title": "Approximate aggregates with sketches (opt-in)",
-    "done": 0,
-    "total": 1,
-    "pending": [],
-    "model": "opus",
-    "model_why": "design / planner / executors",
-    "estimate": {
-     "units": 3,
-     "usd": 16.5,
-     "rate": 5.5,
-     "size": "medium"
-    }
-   },
-   {
-    "id": "Q121",
-    "found": false,
-    "title": "not found in ROADMAP",
-    "done": 0,
-    "total": 0,
-    "pending": [],
-    "model": "opus",
-    "model_why": "default",
-    "estimate": null
-   },
-   {
-    "id": "Q128",
-    "found": false,
-    "title": "not found in ROADMAP",
-    "done": 0,
-    "total": 0,
-    "pending": [],
-    "model": "opus",
-    "model_why": "default",
-    "estimate": null
-   },
-   {
-    "id": "Q130",
-    "found": false,
-    "title": "not found in ROADMAP",
-    "done": 0,
-    "total": 0,
-    "pending": [],
-    "model": "opus",
-    "model_why": "default",
-    "estimate": null
-   },
-   {
-    "id": "Q132",
-    "found": false,
-    "title": "not found in ROADMAP",
-    "done": 0,
-    "total": 0,
-    "pending": [],
-    "model": "opus",
-    "model_why": "default",
-    "estimate": null
-   },
-   {
-    "id": "Q134",
-    "found": false,
-    "title": "not found in ROADMAP",
-    "done": 0,
-    "total": 0,
-    "pending": [],
-    "model": "opus",
-    "model_why": "default",
-    "estimate": null
-   }
-  ],
+  "version": "0.24.0",
+  "theme": "Cypher operations backfill",
+  "items_text": "The everyday read queries still refused: parameters, aliases, ORDER BY, IS NULL, type unions; see RELEASE_0.24.0_SCOPE",
+  "ids": [],
+  "items": [],
   "done": 0,
-  "total": 6
+  "total": 0
  },
  "releases": [
+  {
+   "version": "0.23.0",
+   "date": "2027-01-01T03:27:45Z",
+   "from": "2026-12-31T00:53:20Z",
+   "items": null,
+   "window": {
+    "cost": 112.34,
+    "by_model": {
+     "claude-opus-5-6": 102.48,
+     "claude-sonnet-5-5": 9.86
+    },
+    "calls": 1041,
+    "active_h": 5.4,
+    "tokens": {
+     "input": 2296,
+     "output": 1269050,
+     "cache_read": 135647662,
+     "cache_write": 13683221
+    }
+   },
+   "tasks": [
+    {
+     "pr": "683",
+     "title": "Prepare 0.23.0",
+     "branch": "release-prep/0.23.0",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "682",
+     "title": "Q132, Q134, Q151: consistent cursors keep one snapshot and alias filters; count filters keep nodes with numeric ids",
+     "branch": "fix/q134-q132",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "680",
+     "title": "Q113, Q114: the sniffer client survives failed refreshes; a float stored as a double keeps its digits in aggregates",
+     "branch": "fix/q114-q113",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "679",
+     "title": "Q116/Q117/Q118: partial-answer check in direct scripts, lost client pod by label, cleanup file",
+     "branch": "fix/q116-q117",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "678",
+     "title": "Q170: a cursor's Point in Time expired while its rows were still being read",
+     "branch": "fix/e2e-cursor-takeover-flaky",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "681",
+     "title": "Q115: OpenSearch computes sum and avg of decimals",
+     "branch": "feat/q115-decimal-pushdown",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "677",
+     "title": "Docs batch: ROADMAP, site, STATUS and 0.23.0 scope up to date with main since 0.22.2",
+     "branch": "docs/batch-post-0.22.2",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "676",
+     "title": "Docs: 0.25.0 scope for SPARQL (F45)",
+     "branch": "docs/release-0.25.0-sparql-scope",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "675",
+     "title": "Hop ids: decimals and nulls (Q131, Q133), and three counts left to the engine (F18)",
+     "branch": "fix/q131-hop-ids-followup",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "674",
+     "title": "F51.3: the engine builds materialized entities with OpenSearch transforms; Q129 fixed",
+     "branch": "feat/f51-3-engine-transforms",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "673",
+     "title": "F18 slice 4: OpenSearch computes an aggregate over a hop to a derived end",
+     "branch": "feat/f18-derived-end-pushdown",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "672",
+     "title": "F48: import R2RML and RML mappings, export a graph page as N-Triples",
+     "branch": "feat/f48-r2rml",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "671",
+     "title": "F51.3 first slice: entities built by OpenSearch transforms, queried like any other type",
+     "branch": "feat/f51-3-materialized-entities",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "670",
+     "title": "KNOWN_ISSUES: file Q121-Q128, the follow-ups of the 0.22.2 audits",
+     "branch": "docs/known-issues-followups",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "669",
+     "title": "Post-release docs for 0.22.2",
+     "branch": "docs/0.22.2-released",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "668",
+     "title": "Q120: a new query can't take the id of another caller's query",
+     "branch": "fix/query-id-owner",
+     "actual": null,
+     "source": null,
+     "trace": null
+    },
+    {
+     "pr": "667",
+     "title": "Q119: refuse Cypher values that are not literals instead of reading them as text",
+     "branch": "fix/q119-refuse-nonliteral-values",
+     "actual": null,
+     "source": null,
+     "trace": null
+    }
+   ]
+  },
   {
    "version": "0.22.2",
    "date": "2026-12-31T00:53:20Z",
@@ -3942,15 +3770,15 @@
      "title": "Q51: a refused scroll clear no longer fails a query that read all its rows",
      "branch": "fix/scroll-clear-failure",
      "actual": {
-      "cost": 467.97,
+      "cost": 513.8,
       "by_model": {
-       "claude-opus-5-6": 348.61,
-       "claude-sonnet-5-5": 97.39,
+       "claude-opus-5-6": 388.22,
+       "claude-sonnet-5-5": 103.61,
        "claude-opus-5-5": 17.91,
        "claude-sonnet-5-6": 3.97,
        "claude-haiku-5-5": 0.1
       },
-      "active_min": 2061
+      "active_min": 2250
      },
      "source": "calls on branch fix/scroll-clear-failure",
      "trace": null
@@ -7312,6 +7140,27 @@
    "cost_per_pr": 5.27,
    "cost_per_h": 19.61,
    "coverage": null
+  },
+  {
+   "version": "0.23.0",
+   "date": "2027-01-01T03:27:45Z",
+   "cost": 112.34,
+   "by_model": {
+    "claude-opus-5-6": 102.48,
+    "claude-sonnet-5-5": 9.86
+   },
+   "tokens": {
+    "input": 2296,
+    "output": 1269050,
+    "cache_read": 135647662,
+    "cache_write": 13683221
+   },
+   "calls": 1041,
+   "prs": 17,
+   "active_h": 5.4,
+   "cost_per_pr": 6.61,
+   "cost_per_h": 20.8,
+   "coverage": null
   }
  ],
  "units": {
@@ -7339,7 +7188,7 @@
     "reported_at": "2026-12-11T16:36:01Z",
     "view": "done",
     "note": "",
-    "age_min": 29248.8,
+    "age_min": 29464.7,
     "collapsed": true,
     "as_of": "2026-12-11T16:36:01Z"
    },
@@ -7359,7 +7208,7 @@
     "reported_at": "2026-12-11T16:31:29Z",
     "view": "done",
     "note": "",
-    "age_min": 29253.4,
+    "age_min": 29469.2,
     "collapsed": true,
     "as_of": "2026-12-11T16:31:29Z"
    },
@@ -7379,7 +7228,7 @@
     "reported_at": "2026-12-11T16:31:07Z",
     "view": "done",
     "note": "",
-    "age_min": 29253.7,
+    "age_min": 29469.6,
     "collapsed": true,
     "as_of": "2026-12-11T16:31:07Z"
    },
@@ -7399,7 +7248,7 @@
     "reported_at": "2026-12-11T16:05:24Z",
     "view": "done",
     "note": "",
-    "age_min": 29279.4,
+    "age_min": 29495.3,
     "collapsed": true,
     "as_of": "2026-12-11T16:05:24Z"
    },
@@ -7419,7 +7268,7 @@
     "reported_at": "2026-12-07T22:30:10Z",
     "view": "done",
     "note": "",
-    "age_min": 34654.7,
+    "age_min": 34870.5,
     "collapsed": true,
     "as_of": "2026-12-07T22:30:10Z"
    },
@@ -7439,7 +7288,7 @@
     "reported_at": "2026-12-07T19:10:48Z",
     "view": "done",
     "note": "",
-    "age_min": 34854.0,
+    "age_min": 35069.9,
     "collapsed": true,
     "as_of": "2026-12-07T19:10:48Z"
    },
@@ -7459,7 +7308,7 @@
     "reported_at": "2026-12-07T19:09:22Z",
     "view": "done",
     "note": "",
-    "age_min": 34855.5,
+    "age_min": 35071.3,
     "collapsed": true,
     "as_of": "2026-12-07T19:09:22Z"
    },
@@ -7479,7 +7328,7 @@
     "reported_at": "2026-12-07T18:10:24Z",
     "view": "done",
     "note": "",
-    "age_min": 34914.4,
+    "age_min": 35130.3,
     "collapsed": true,
     "as_of": "2026-12-07T18:10:24Z"
    },
@@ -7499,7 +7348,7 @@
     "reported_at": "2026-12-07T18:05:04Z",
     "view": "done",
     "note": "",
-    "age_min": 34919.8,
+    "age_min": 35135.6,
     "collapsed": true,
     "as_of": "2026-12-07T18:05:04Z"
    },
@@ -7519,7 +7368,7 @@
     "reported_at": "2026-12-07T18:04:34Z",
     "view": "done",
     "note": "",
-    "age_min": 34920.3,
+    "age_min": 35136.1,
     "collapsed": true,
     "as_of": "2026-12-07T18:04:34Z"
    },
@@ -7539,7 +7388,7 @@
     "reported_at": "2026-12-07T16:51:13Z",
     "view": "done",
     "note": "",
-    "age_min": 34993.6,
+    "age_min": 35209.5,
     "collapsed": true,
     "as_of": "2026-12-07T16:51:13Z"
    },
@@ -7559,7 +7408,7 @@
     "reported_at": "2026-12-07T16:28:34Z",
     "view": "done",
     "note": "",
-    "age_min": 35016.3,
+    "age_min": 35232.1,
     "collapsed": true,
     "as_of": "2026-12-07T16:28:34Z"
    },
@@ -7579,7 +7428,7 @@
     "reported_at": "2026-12-07T02:44:40Z",
     "view": "done",
     "note": "",
-    "age_min": 35840.2,
+    "age_min": 36056.0,
     "collapsed": true,
     "as_of": "2026-12-07T02:44:40Z"
    },
@@ -7599,7 +7448,7 @@
     "reported_at": "2026-12-07T02:33:19Z",
     "view": "done",
     "note": "",
-    "age_min": 35851.5,
+    "age_min": 36067.4,
     "collapsed": true,
     "as_of": "2026-12-07T02:33:19Z"
    },
@@ -7619,7 +7468,7 @@
     "reported_at": "2026-12-06T21:38:01Z",
     "view": "done",
     "note": "",
-    "age_min": 36146.8,
+    "age_min": 36362.7,
     "collapsed": true,
     "as_of": "2026-12-06T21:38:01Z"
    },
@@ -7639,7 +7488,7 @@
     "reported_at": "2026-12-06T21:22:40Z",
     "view": "done",
     "note": "",
-    "age_min": 36162.2,
+    "age_min": 36378.0,
     "collapsed": true,
     "as_of": "2026-12-06T21:22:40Z"
    },
@@ -7659,24 +7508,284 @@
     "reported_at": "2026-12-06T21:16:22Z",
     "view": "done",
     "note": "",
-    "age_min": 36168.5,
+    "age_min": 36384.3,
     "collapsed": true,
     "as_of": "2026-12-06T21:16:22Z"
    }
   ],
   "no_trace": [
    {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a6c21bcd846a804ef",
+    "kind": "subagent",
+    "task": "Post-release 0.23.0 PR",
+    "model": "claude-sonnet-5-5",
+    "cost": 0.77,
+    "active_min": 15,
+    "first": "2027-01-01T02:22:54Z",
+    "last": "2027-01-01T03:40:34Z",
+    "last_write_min": 0.0,
+    "branch": "fix/scroll-clear-failure",
+    "writing": true
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206",
+    "kind": "main",
+    "task": "OpenSearch 3.9.0 and Lucene 10.5.1",
+    "model": "claude-sonnet-5-5",
+    "cost": 121.89,
+    "active_min": 4526,
+    "first": "2026-12-07T16:34:10Z",
+    "last": "2027-01-01T03:37:25Z",
+    "last_write_min": 3.2,
+    "branch": "fix/scroll-clear-failure",
+    "writing": true
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-adabbe3dce0644a36",
+    "kind": "subagent",
+    "task": "Prepare 0.23.0 release PR",
+    "model": "claude-sonnet-5-5",
+    "cost": 1.65,
+    "active_min": 29,
+    "first": "2027-01-01T02:22:54Z",
+    "last": "2027-01-01T03:06:17Z",
+    "last_write_min": 34.3,
+    "branch": "fix/scroll-clear-failure",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-abe961730eb465f02",
+    "kind": "subagent",
+    "task": "Audit 0.23.0 notes claims",
+    "model": "claude-opus-5-6",
+    "cost": 1.59,
+    "active_min": 14,
+    "first": "2027-01-01T02:22:54Z",
+    "last": "2027-01-01T03:02:27Z",
+    "last_write_min": 38.1,
+    "branch": "fix/scroll-clear-failure",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a3b10991ef92891e4",
+    "kind": "subagent",
+    "task": "Q134 and Q132 wrong-count fixes",
+    "model": "claude-opus-5-6",
+    "cost": 10.49,
+    "active_min": 109,
+    "first": "2026-12-31T19:18:52Z",
+    "last": "2027-01-01T02:48:04Z",
+    "last_write_min": 52.5,
+    "branch": "fix/scroll-clear-failure",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-aeb871e94bb089a80",
+    "kind": "subagent",
+    "task": "Audit merge with Q170",
+    "model": "claude-opus-5-6",
+    "cost": 0.95,
+    "active_min": 6,
+    "first": "2026-12-31T22:17:26Z",
+    "last": "2027-01-01T02:22:26Z",
+    "last_write_min": 78.2,
+    "branch": "fix/scroll-clear-failure",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a9d1b41ae54b01916",
+    "kind": "subagent",
+    "task": "Q114 and Q113 fixes",
+    "model": "claude-opus-5-6",
+    "cost": 7.07,
+    "active_min": 35,
+    "first": "2026-12-31T19:18:52Z",
+    "last": "2027-01-01T02:18:18Z",
+    "last_write_min": 82.3,
+    "branch": "fix/scroll-clear-failure",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a0166c8fa900914bf",
+    "kind": "subagent",
+    "task": "Q116 and Q117 harness fixes",
+    "model": "claude-sonnet-5-5",
+    "cost": 1.94,
+    "active_min": 117,
+    "first": "2026-12-31T19:18:52Z",
+    "last": "2027-01-01T02:17:40Z",
+    "last_write_min": 82.9,
+    "branch": "fix/scroll-clear-failure",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a929d0c9fa27134a7",
+    "kind": "subagent",
+    "task": "Final fresh-context audit",
+    "model": "claude-opus-5-6",
+    "cost": 1.42,
+    "active_min": 7,
+    "first": "2026-12-31T22:17:26Z",
+    "last": "2027-01-01T01:50:22Z",
+    "last_write_min": 110.2,
+    "branch": "fix/scroll-clear-failure",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a83a0006a97e1699a",
+    "kind": "subagent",
+    "task": "Investigate flaky cursor takeover e2e",
+    "model": "claude-opus-5-6",
+    "cost": 5.85,
+    "active_min": 48,
+    "first": "2026-12-31T19:18:52Z",
+    "last": "2027-01-01T01:50:01Z",
+    "last_write_min": 110.6,
+    "branch": "fix/scroll-clear-failure",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-aaef6cbd71f97eb27",
+    "kind": "subagent",
+    "task": "Second fresh-context audit",
+    "model": "claude-opus-5-6",
+    "cost": 1.29,
+    "active_min": 7,
+    "first": "2026-12-31T22:17:26Z",
+    "last": "2027-01-01T01:44:52Z",
+    "last_write_min": 115.7,
+    "branch": "fix/scroll-clear-failure",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a36fcd58ca8d9d169",
+    "kind": "subagent",
+    "task": "Second fresh-context audit of #678",
+    "model": "claude-opus-5-6",
+    "cost": 1.89,
+    "active_min": 9,
+    "first": "2026-12-31T19:25:26Z",
+    "last": "2027-01-01T01:21:09Z",
+    "last_write_min": 139.4,
+    "branch": "fix/scroll-clear-failure",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a1f86bfb0296109f1",
+    "kind": "subagent",
+    "task": "Q115 decimal sum/avg pushdown",
+    "model": "claude-opus-5-6",
+    "cost": 2.97,
+    "active_min": 55,
+    "first": "2026-12-31T19:18:52Z",
+    "last": "2027-01-01T01:15:48Z",
+    "last_write_min": 144.8,
+    "branch": "fix/scroll-clear-failure",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a50357f26c9da8a7b",
+    "kind": "subagent",
+    "task": "Fresh-context audit of diff",
+    "model": "claude-opus-5-6",
+    "cost": 1.28,
+    "active_min": 13,
+    "first": "2026-12-31T19:18:52Z",
+    "last": "2027-01-01T01:07:11Z",
+    "last_write_min": 153.4,
+    "branch": "fix/scroll-clear-failure",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-ad63f87261fcf2142",
+    "kind": "subagent",
+    "task": "Fresh audit of final diff",
+    "model": "claude-opus-5-6",
+    "cost": 0.64,
+    "active_min": 12,
+    "first": "2026-12-31T19:18:52Z",
+    "last": "2027-01-01T00:48:56Z",
+    "last_write_min": 171.6,
+    "branch": "fix/scroll-clear-failure",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a0de02e04d2f94efb",
+    "kind": "subagent",
+    "task": "Fresh audit of diff",
+    "model": "claude-opus-5-6",
+    "cost": 0.58,
+    "active_min": 12,
+    "first": "2026-12-31T19:18:52Z",
+    "last": "2027-01-01T00:44:28Z",
+    "last_write_min": 176.1,
+    "branch": "fix/scroll-clear-failure",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a2c2bf8a374c34521",
+    "kind": "subagent",
+    "task": "Fresh audit of diff",
+    "model": "claude-opus-5-6",
+    "cost": 0.64,
+    "active_min": 22,
+    "first": "2026-12-31T19:18:52Z",
+    "last": "2027-01-01T00:42:48Z",
+    "last_write_min": 177.8,
+    "branch": "fix/scroll-clear-failure",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a80fe1688af1a991e",
+    "kind": "subagent",
+    "task": "F47 class/property hierarchies",
+    "model": "claude-opus-5-6",
+    "cost": 12.92,
+    "active_min": 131,
+    "first": "2026-12-23T22:21:11Z",
+    "last": "2027-01-01T00:41:19Z",
+    "last_write_min": 179.3,
+    "branch": "fix/scroll-clear-failure",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-abfa50428cf8cc1b6",
+    "kind": "subagent",
+    "task": "Fresh-context audit of diff",
+    "model": "claude-opus-5-6",
+    "cost": 1.12,
+    "active_min": 19,
+    "first": "2026-12-31T19:18:52Z",
+    "last": "2027-01-01T00:39:40Z",
+    "last_write_min": 180.9,
+    "branch": "fix/scroll-clear-failure",
+    "writing": false
+   },
+   {
+    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a6884e3e356ae5392",
+    "kind": "subagent",
+    "task": "Fresh-context diff audit",
+    "model": "claude-opus-5-6",
+    "cost": 0.9,
+    "active_min": 16,
+    "first": "2026-12-31T19:18:52Z",
+    "last": "2027-01-01T00:37:04Z",
+    "last_write_min": 183.5,
+    "branch": "fix/scroll-clear-failure",
+    "writing": false
+   },
+   {
     "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a374f8ff2d5d78d27",
     "kind": "subagent",
     "task": "Docs batch after F48, F51.3, F18",
     "model": "claude-sonnet-5-5",
-    "cost": 0.59,
-    "active_min": 14,
+    "cost": 0.77,
+    "active_min": 37,
     "first": "2026-12-31T18:29:19Z",
-    "last": "2027-01-01T00:04:41Z",
-    "last_write_min": 0.0,
+    "last": "2027-01-01T00:26:54Z",
+    "last_write_min": 193.7,
     "branch": "fix/scroll-clear-failure",
-    "writing": true
+    "writing": false
    },
    {
     "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a2a4fee81cc3aa6ae",
@@ -7687,22 +7796,9 @@
     "active_min": 14,
     "first": "2026-12-31T18:29:19Z",
     "last": "2027-01-01T00:04:29Z",
-    "last_write_min": 0.2,
+    "last_write_min": 216.1,
     "branch": "fix/scroll-clear-failure",
-    "writing": true
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206",
-    "kind": "main",
-    "task": "OpenSearch 3.9.0 and Lucene 10.5.1",
-    "model": "claude-sonnet-5-5",
-    "cost": 120.22,
-    "active_min": 4369,
-    "first": "2026-12-07T16:34:10Z",
-    "last": "2027-01-01T00:01:01Z",
-    "last_write_min": 3.7,
-    "branch": "fix/scroll-clear-failure",
-    "writing": true
+    "writing": false
    },
    {
     "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a3979394fb53bc9e0",
@@ -7713,7 +7809,7 @@
     "active_min": 19,
     "first": "2026-12-31T18:24:05Z",
     "last": "2026-12-31T23:53:13Z",
-    "last_write_min": 11.5,
+    "last_write_min": 227.4,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -7726,7 +7822,7 @@
     "active_min": 18,
     "first": "2026-12-31T18:24:05Z",
     "last": "2026-12-31T23:52:34Z",
-    "last_write_min": 12.2,
+    "last_write_min": 228.0,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -7739,7 +7835,7 @@
     "active_min": 76,
     "first": "2026-12-31T00:06:44Z",
     "last": "2026-12-31T22:51:45Z",
-    "last_write_min": 73.0,
+    "last_write_min": 288.8,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -7752,7 +7848,7 @@
     "active_min": 71,
     "first": "2026-12-31T00:06:44Z",
     "last": "2026-12-31T22:46:05Z",
-    "last_write_min": 78.6,
+    "last_write_min": 294.5,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -7765,7 +7861,7 @@
     "active_min": 10,
     "first": "2026-12-31T22:17:26Z",
     "last": "2026-12-31T22:27:37Z",
-    "last_write_min": 97.1,
+    "last_write_min": 313.0,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -7778,7 +7874,7 @@
     "active_min": 3,
     "first": "2026-12-31T22:21:15Z",
     "last": "2026-12-31T22:24:34Z",
-    "last_write_min": 100.2,
+    "last_write_min": 316.0,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -7791,7 +7887,7 @@
     "active_min": 25,
     "first": "2026-12-31T00:24:47Z",
     "last": "2026-12-31T20:15:00Z",
-    "last_write_min": 229.7,
+    "last_write_min": 445.6,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -7804,7 +7900,7 @@
     "active_min": 4,
     "first": "2026-12-31T19:49:39Z",
     "last": "2026-12-31T19:53:15Z",
-    "last_write_min": 251.5,
+    "last_write_min": 467.3,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -7817,7 +7913,7 @@
     "active_min": 3,
     "first": "2026-12-31T19:44:03Z",
     "last": "2026-12-31T19:47:16Z",
-    "last_write_min": 257.5,
+    "last_write_min": 473.3,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -7830,7 +7926,7 @@
     "active_min": 41,
     "first": "2026-12-31T00:06:44Z",
     "last": "2026-12-31T19:24:39Z",
-    "last_write_min": 280.1,
+    "last_write_min": 495.9,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -7843,7 +7939,7 @@
     "active_min": 15,
     "first": "2026-12-31T00:06:44Z",
     "last": "2026-12-31T18:46:58Z",
-    "last_write_min": 317.8,
+    "last_write_min": 533.6,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -7856,7 +7952,7 @@
     "active_min": 15,
     "first": "2026-12-31T00:06:44Z",
     "last": "2026-12-31T18:43:42Z",
-    "last_write_min": 321.0,
+    "last_write_min": 536.9,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -7869,7 +7965,7 @@
     "active_min": 24,
     "first": "2026-12-31T00:06:44Z",
     "last": "2026-12-31T18:35:55Z",
-    "last_write_min": 328.8,
+    "last_write_min": 544.7,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -7882,7 +7978,7 @@
     "active_min": 16,
     "first": "2026-12-31T00:06:44Z",
     "last": "2026-12-31T18:28:43Z",
-    "last_write_min": 336.0,
+    "last_write_min": 551.9,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    },
@@ -7895,98 +7991,7 @@
     "active_min": 16,
     "first": "2026-12-31T00:06:44Z",
     "last": "2026-12-31T18:28:05Z",
-    "last_write_min": 336.6,
-    "branch": "fix/scroll-clear-failure",
-    "writing": false
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a8e4d943d208add50",
-    "kind": "subagent",
-    "task": "Post-release docs for 0.22.2",
-    "model": "claude-sonnet-5-5",
-    "cost": 0.44,
-    "active_min": 21,
-    "first": "2026-12-31T00:06:44Z",
-    "last": "2026-12-31T01:03:54Z",
-    "last_write_min": 1380.8,
-    "branch": "fix/scroll-clear-failure",
-    "writing": false
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a7941b95fef514ef9",
-    "kind": "subagent",
-    "task": "Audit docs PR diff",
-    "model": "claude-opus-5-6",
-    "cost": 0.56,
-    "active_min": 21,
-    "first": "2026-12-31T00:06:44Z",
-    "last": "2026-12-31T01:03:46Z",
-    "last_write_min": 1381.0,
-    "branch": "fix/scroll-clear-failure",
-    "writing": false
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-ab25b0161974acec7",
-    "kind": "subagent",
-    "task": "Q119 refuse non-literal WHERE values",
-    "model": "claude-opus-5-6",
-    "cost": 5.84,
-    "active_min": 69,
-    "first": "2026-12-30T23:31:16Z",
-    "last": "2026-12-31T01:00:24Z",
-    "last_write_min": 1384.3,
-    "branch": "fix/scroll-clear-failure",
-    "writing": false
-   },
-   {
-    "session": "628bcee2-c576-4939-92bd-6825a7b00c0f",
-    "kind": "main",
-    "task": "OpenSearch FUSE benchmark on Oracle Cloud",
-    "model": "claude-opus-5-6",
-    "cost": 7.4,
-    "active_min": 49,
-    "first": "2026-12-30T17:33:16Z",
-    "last": "2026-12-31T00:53:44Z",
-    "last_write_min": 1391.0,
-    "branch": "fix/scroll-clear-failure",
-    "writing": false
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-a46959ede2fafb2db",
-    "kind": "subagent",
-    "task": "Prepare 0.22.2 patch release",
-    "model": "claude-opus-5-6",
-    "cost": 4.12,
-    "active_min": 52,
-    "first": "2026-12-30T19:41:06Z",
-    "last": "2026-12-31T00:17:44Z",
-    "last_write_min": 1427.0,
-    "branch": "fix/scroll-clear-failure",
-    "writing": false
-   },
-   {
-    "session": "d2dd53c3-a4c7-4f28-aff2-cb6e82a05206/agent-ad33bf6b32e33b6bd",
-    "kind": "subagent",
-    "task": "Fresh self-audit of diff",
-    "model": "claude-opus-5-6",
-    "cost": 1.09,
-    "active_min": 33,
-    "first": "2026-12-30T23:31:16Z",
-    "last": "2026-12-31T00:14:44Z",
-    "last_write_min": 1430.0,
-    "branch": "fix/scroll-clear-failure",
-    "writing": false
-   },
-   {
-    "session": "628bcee2-c576-4939-92bd-6825a7b00c0f/agent-aaaca7a714fb5a5cd",
-    "kind": "subagent",
-    "task": "Fresh-context audit of the diff",
-    "model": "claude-opus-5-6",
-    "cost": 0.74,
-    "active_min": 5,
-    "first": "2026-12-31T00:03:13Z",
-    "last": "2026-12-31T00:07:58Z",
-    "last_write_min": 1436.8,
+    "last_write_min": 552.5,
     "branch": "fix/scroll-clear-failure",
     "writing": false
    }
@@ -7994,102 +7999,10 @@
  },
  "next": {
   "agents": [],
-  "unassigned": [
-   {
-    "id": "F48",
-    "found": true,
-    "title": "Standard mappings in and out, and an RDF export",
-    "done": 0,
-    "total": 1,
-    "pending": [],
-    "model": "opus",
-    "model_why": "design / planner / executors",
-    "estimate": {
-     "units": 3,
-     "usd": 16.5,
-     "rate": 5.5,
-     "size": "medium"
-    }
-   },
-   {
-    "id": "F51.3",
-    "found": true,
-    "title": "Aggregated entities and derived relationships, materialized",
-    "done": 0,
-    "total": 1,
-    "pending": [],
-    "model": "opus",
-    "model_why": "design / planner / executors",
-    "estimate": null
-   },
-   {
-    "id": "F18",
-    "found": true,
-    "title": "Aggregations in graph queries",
-    "done": 0,
-    "total": 1,
-    "pending": [],
-    "model": "opus",
-    "model_why": "design / planner / executors",
-    "estimate": {
-     "units": 3,
-     "usd": 16.5,
-     "rate": 5.5,
-     "size": "medium"
-    }
-   },
-   {
-    "id": "F49",
-    "found": true,
-    "title": "Constraints in mappings that the planner uses",
-    "done": 0,
-    "total": 1,
-    "pending": [],
-    "model": "opus",
-    "model_why": "named in the item",
-    "estimate": {
-     "units": 5,
-     "usd": 27.5,
-     "rate": 5.5,
-     "size": "medium\u2013large"
-    }
-   },
-   {
-    "id": "F39",
-    "found": true,
-    "title": "Cypher RETURN expressions",
-    "done": 0,
-    "total": 1,
-    "pending": [],
-    "model": "opus",
-    "model_why": "named in the item",
-    "estimate": {
-     "units": 3,
-     "usd": 16.5,
-     "rate": 5.5,
-     "size": "medium"
-    }
-   },
-   {
-    "id": "F56",
-    "found": true,
-    "title": "Approximate aggregates with sketches (opt-in)",
-    "done": 0,
-    "total": 1,
-    "pending": [],
-    "model": "opus",
-    "model_why": "design / planner / executors",
-    "estimate": {
-     "units": 3,
-     "usd": 16.5,
-     "rate": 5.5,
-     "size": "medium"
-    }
-   }
-  ]
+  "unassigned": []
  },
  "snapshot": true,
- "snapshot_at": "2027-01-01T00:04:43Z",
+ "snapshot_at": "2027-01-01T03:40:35Z",
  "merged_prs": [
   1,
   89,
@@ -8596,6 +8509,13 @@
   673,
   674,
   675,
-  676
+  676,
+  677,
+  678,
+  679,
+  680,
+  681,
+  682,
+  683
  ]
 }

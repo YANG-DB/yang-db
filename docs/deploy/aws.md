@@ -54,7 +54,7 @@ Answer three questions before you start:
 
 1. **Which OpenSearch version?** Pick the engine release for that major version (the
    [compatibility page](https://yang-db.github.io/yang-db/releases.html) lists them):
-   - OpenSearch 3.x: 0.22.2, built against 3.10.1.
+   - OpenSearch 3.x: 0.23.0, built against 3.10.1.
    - OpenSearch 2.x: 0.10.1, built against 2.19.
    - OpenSearch 1.3: 0.8.0.
 
@@ -287,7 +287,7 @@ aws ecr create-repository --repository-name yangdb
 aws ecr get-login-password | docker login --username AWS --password-stdin <account>.dkr.ecr.<region>.amazonaws.com
 
 docker build -f docs/deploy/aws/Dockerfile \
-  --build-arg BASE=ghcr.io/yang-db/yang.db:0.22.2 \
+  --build-arg BASE=ghcr.io/yang-db/yang.db:0.23.0 \
   -t <account>.dkr.ecr.<region>.amazonaws.com/yangdb:payments-1 yangdb-image
 docker push <account>.dkr.ecr.<region>.amazonaws.com/yangdb:payments-1
 ```
