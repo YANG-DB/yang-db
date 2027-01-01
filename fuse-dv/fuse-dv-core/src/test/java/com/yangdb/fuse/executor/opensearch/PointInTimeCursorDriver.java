@@ -41,12 +41,17 @@ public final class PointInTimeCursorDriver extends StandardCursorDriver {
 
     /** for the cursor "1" of this query; released with {@code PointInTimes.releaseQuery} */
     public static void open(Client client, GraphElementSchemaProvider schema, String queryId, Plan plan) {
-        driver(client, schema).createResource(query(queryId, plan), "1", request());
+        driver(client, schema).createResource(query(queryId, plan, 60_000), "1", request());
     }
 
     /** the same cursor, going on in another engine task that has its document only */
     public static void resume(Client client, GraphElementSchemaProvider schema, String queryId, Plan plan, String pointInTime) {
-        driver(client, schema).resume(query(queryId, plan), new CursorResource("1", null, null, request())
+        resume(client, schema, queryId, plan, pointInTime, 60_000);
+    }
+
+    /** @param ttl the query's; the Point in Time of one of 2 ms is extended by every page */
+    public static void resume(Client client, GraphElementSchemaProvider schema, String queryId, Plan plan, String pointInTime, long ttl) {
+        driver(client, schema).resume(query(queryId, plan, ttl), new CursorResource("1", null, null, request())
                 .withPosition(CursorPosition.start(pointInTime, 1L)));
     }
 
@@ -62,8 +67,8 @@ public final class PointInTimeCursorDriver extends StandardCursorDriver {
         return request;
     }
 
-    private static QueryResource query(String queryId, Plan plan) {
+    private static QueryResource query(String queryId, Plan plan, long ttl) {
         return new QueryResource(null, null, AsgQuery.Builder.start("q", "o").build(),
-                new QueryMetadata(CreateQueryRequestMetadata.StorageType._volatile, queryId, "q", false, 1L, 60_000), new PlanWithCost<>(plan, null));
+                new QueryMetadata(CreateQueryRequestMetadata.StorageType._volatile, queryId, "q", false, 1L, ttl), new PlanWithCost<>(plan, null));
     }
 }
