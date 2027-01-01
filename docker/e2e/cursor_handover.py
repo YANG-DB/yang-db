@@ -274,7 +274,7 @@ def saved_rows(opensearch, query_id):
     http("POST", f"{opensearch}/projection*/_refresh")
     rows, after = {}, None
     while True:
-        body = {"size": 5000, "query": {"term": {"queryId": query_id}}, "sort": [{"rowId": "asc"}, {"_id": "asc"}]}
+        body = {"size": 5000, "query": {"term": {"queryId": query_id}}, "sort": [{"rowId": {"order": "asc", "unmapped_type": "long"}}, {"_id": "asc"}]}   # an index without rowId (the shared "projection") would fail its shard (Q116)
         hits = whole_search_again(opensearch, {**body, **({"search_after": after} if after else {})})
         if not hits:
             return rows
