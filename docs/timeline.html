@@ -650,22 +650,36 @@ var PLANNED = [
    {c:"tooling", id:"S7", t:"OpenAlex questions with vectors (not in 0.20.0)", d:"The embedding design is written; the questions run with embedding next to the server.",
     l:[["Roadmap", RP]]},
    {c:"query", id:"F45", t:"SPARQL for standard tools (planned for 0.25.0)", d:"A coverage table, CONSTRUCT and ASK, and an endpoint that follows the W3C SPARQL protocol.",
-    l:[["Roadmap", RP]]}
-  ]},
- {v:"0.23.0", title:"Business entities and scale", line:3, closed:true,
-  f:[
+    l:[["Roadmap", RP]]},
    {c:"speed", id:"Slicing", t:"One projection split across engines", d:"Redesign, planned, not built; the row order is decided (option A, #632). On AWS (5,000,000 rows, one round, no engine overhead) writers into one shared index gained nothing beyond 2 (44,425 rows/s with 1, 42,601 with 8); an index per worker reached 133,626. A later run with shard counts suggests a shared index with several shards may do too; the design is open. Moved from 0.21.0 by the owner.",
     l:[["Plan", G+"docs/revival/RELEASE_0.22_PLAN.md"],["AWS run", G+"docs/benchmarks/SLICING_5M.md"],["Local experiment", G+"docs/benchmarks/MULTI_ENGINE_DISJOINT.md"]]},
    {c:"platform", id:"1 TB", t:"The 1 TB run on EC2", d:"Part 2 of the Terraform (engines, loaders, the internal load balancer, an SSM-dispatched workflow) and a multi-node, multi-engine run. The sizing plan and Terraform part 1 are in 0.19.0; nothing has run on this shape.",
     l:[["Sizing plan", G+"docs/benchmarks/SIZING_1TB.md"]]},
    {c:"platform", id:"OTel", t:"OpenTelemetry support", d:"Today the engine emits no OpenTelemetry signals, only Prometheus-format metrics. Planned: traces for a query and the same metrics as OTLP.",
     l:[["Roadmap", RP]]},
-   {c:"data", id:"F51", t:"Logical entities defined by a query (F51.3)", d:"A business entity aggregated from events and materialized with an OpenSearch transform: sessions, services and the calls between them. Filter entities (F51.1) are in 0.19.0. Merged on main, not released: the first slice and the engine's build, refresh and drop calls. Left: direct relationships, a refresh schedule.",
-    l:[["Roadmap", RP]]},
    {c:"query", id:"F49", t:"Constraints the planner uses", d:"Unique keys, foreign keys and cardinality declared on mappings, so the planner can drop redundant joins.",
-    l:[["Roadmap", RP]]},
-   {c:"data", id:"F48", t:"Standard mappings and RDF export", d:"Merged on main, not released: R2RML and RML import and N-Triples pages. Left: source IRIs, export of a mapping, Turtle.",
     l:[["Roadmap", RP]]}
+  ]},
+ {v:"0.23.0", title:"Prepared, not released: business entities, R2RML import, aggregates over hops and stricter Cypher", line:3, closed:true,
+  f:[
+   {c:"data", id:"F51.3", t:"Business entities kept as indices", d:"An Event entity with a materialized block is built by an OpenSearch transform on request: four admin calls (build, refresh, status, drop), off by default (fuse.materialized.enabled). Left: direct relationships, a refresh schedule. Permissions not tried on a managed domain.",
+    l:[["Design", G+"docs/revival/F51_3_MATERIALIZED_ENTITIES.md"],["Release notes", NOTES("0.23.0")+"#new-materialized-business-entities-f513"]]},
+   {c:"data", id:"F48", t:"R2RML and RML import, N-Triples pages", d:"POST /fuse/mapping/r2rml turns a mapping (a documented subset) into an ontology and index provider and refuses what it does not read. A graph page can be written as N-Triples. Left: source IRIs, export of a mapping, Turtle.",
+    l:[["Subset", G+"docs/revival/F48_R2RML_SUBSET.md"],["Release notes", NOTES("0.23.0")+"#new-import-r2rml-and-rml-mappings-f48-first-slice"]]},
+   {c:"speed", id:"F18", t:"An aggregate over a hop to a derived end by OpenSearch", d:"Counts over one hop to an entity derived from a field are computed by OpenSearch and no longer cut by the match, value and traversal limits. Speed not measured. Q131: ids a document writes as numbers are now matched on every hop.",
+    l:[["Release notes", NOTES("0.23.0")+"#new-an-aggregate-over-one-hop-to-a-derived-end-is-computed-by-opensearch-f18-slice-4"],["Design", G+"docs/revival/F18_AGGREGATIONS_DESIGN.md"]]},
+   {c:"speed", id:"Q115", t:"Decimal sum and avg by OpenSearch", d:"On for everyone. The last digits can differ from exact arithmetic (about 1e-15 of the sum for one sign, 1e-9 when signs mix). Speed not measured.",
+    l:[["Release notes", NOTES("0.23.0")+"#changed-decimal-sum-and-avg-by-opensearch-q115"]]},
+   {c:"query", id:"Q119", t:"Cypher values that were read as text are refused", d:"Parameters, other properties, functions, lists after =, IN with non-literals and regular expressions beyond .* in WHERE answer 400 instead of filtering on their text.",
+    l:[["Release notes", NOTES("0.23.0")+"#changed-refusals-cypher-values-that-were-read-as-text-q119"]]},
+   {c:"fix", id:"Q120", t:"A new query cannot take another caller's id", d:"With authentication on, it answers 409 instead of replacing the query.",
+    l:[["Release notes", NOTES("0.23.0")+"#query-ids-409-when-another-caller-has-the-id-q120"]]},
+   {c:"fix", id:"Q132", t:"Consistent cursors keep one snapshot", d:"Derived starts and count filters read the cursor's Point in Time (Q132), a filtered alias keeps its filter (Q151), the Point in Time is extended while rows are read (Q170), and count filters keep nodes with numeric ids (Q134). Custom roles need indices:admin/get.",
+    l:[["Release notes", NOTES("0.23.0")+"#consistent-cursors-point-in-time-fixes-q132-q134-q151-q170"]]},
+   {c:"fix", id:"Q110", t:"The promise controllers are removed", d:"Nothing shipped used them; a configuration that names the promise provider must switch to discrete.",
+    l:[["Release notes", NOTES("0.23.0")+"#removed-the-promise-controllers-q110"]]},
+   {c:"fix", id:"Q113", t:"Sniffer client and float-in-double aggregates", d:"SnifferFuseClient survives a failed refresh (Q113); a float in the ontology over a double in the index keeps 64 bits in aggregates (Q114); the dashboard count marks a failed type (Q111).",
+    l:[["Release notes", NOTES("0.23.0")+"#changed-float-in-the-ontology-double-in-the-index-q114-and-q113"]]}
   ]}
 ];
 
