@@ -6,6 +6,10 @@ import com.yangdb.fuse.dispatcher.provision.ScrollProvisioning;
 import com.yangdb.fuse.unipop.controller.search.SearchOrderProvider;
 import com.yangdb.fuse.unipop.converter.SearchHitScrollIterable;
 import com.yangdb.test.BaseITMarker;
+import com.yangdb.fuse.model.asgQuery.AsgEBase;
+import com.yangdb.fuse.model.execution.plan.composite.Plan;
+import com.yangdb.fuse.model.execution.plan.entity.EntityOp;
+import com.yangdb.fuse.model.query.entity.ETyped;
 import com.yangdb.fuse.unipop.controller.discrete.DerivedVertexSearch;
 import com.yangdb.fuse.unipop.schemaProviders.GraphEdgeSchema;
 import com.yangdb.fuse.unipop.schemaProviders.GraphElementSchemaProvider;
@@ -23,6 +27,7 @@ import org.opensearch.action.search.CreatePitRequest;
 import org.opensearch.action.search.DeletePitAction;
 import org.opensearch.action.search.DeletePitRequest;
 import org.opensearch.action.search.SearchType;
+import org.opensearch.action.search.SearchRequestBuilder;
 import org.opensearch.action.support.IndicesOptions;
 import org.opensearch.action.support.WriteRequest;
 import org.opensearch.common.settings.Settings;
@@ -47,6 +52,7 @@ import static com.yangdb.fuse.executor.TestSuiteIndexProviderSuite.client;
 public class PointInTimeConsistencyIT implements BaseITMarker {
     private static final String INDEX = "pit_consistency_it";
     private static final String FLIGHTS = "pit_flights_it";
+    private static final String OPEN_FLIGHTS = "pit_open_flights_it";
     private static final String WEATHER = "pit_weather_it";
     private static final String CONSISTENT = PointInTimes.cursorContext("pitQuery", "1");
     private static final String NOT_CONSISTENT = PointInTimes.cursorContext("scrollQuery", "1");
@@ -104,6 +110,56 @@ public class PointInTimeConsistencyIT implements BaseITMarker {
         } finally {
             client.admin().indices().prepareDelete(FLIGHTS, WEATHER).setIndicesOptions(IndicesOptions.lenientExpandOpen()).get();
         }
+    }
+
+    /** Q151: OpenSearch drops the filter of an alias when the Point in Time is opened on its index too */
+    @Test
+    public void testADerivedEntityIsReadThroughTheFilterOfAnAlias() {
+        try {
+            airports(FLIGHTS, "keyword", "1", "9");
+            client.prepareIndex(FLIGHTS).setId("of").setRefreshPolicy(WriteRequest.RefreshPolicy.IMMEDIATE)
+                    .setSource("type", "Of", "airport", "2").get();
+            client.admin().indices().prepareAliases()
+                    .addAlias(FLIGHTS, OPEN_FLIGHTS, QueryBuilders.boolQuery().mustNot(QueryBuilders.termQuery("airport", "9"))).get();
+            GraphElementSchemaProvider schema = new GraphElementSchemaProvider.Impl(Collections.emptyList(),
+                    Arrays.asList(airportOf("To", OPEN_FLIGHTS), airportOf("Of", FLIGHTS)));
+            Assert.assertEquals("[1, 2]", airports(schema, NOT_CONSISTENT));
+            PointInTimeCursorDriver.open(client, schema, "pitQuery", new Plan(new EntityOp(new AsgEBase<>(new ETyped(1, "a", "Airport", 0)))));
+            Assert.assertTrue(PointInTimes.get(CONSISTENT).isPresent());
+            client.prepareDelete(FLIGHTS, "1").setRefreshPolicy(WriteRequest.RefreshPolicy.IMMEDIATE).get();
+            Assert.assertEquals("[1, 2]", airports(schema, CONSISTENT));
+        } finally {
+            client.admin().indices().prepareDelete(FLIGHTS).setIndicesOptions(IndicesOptions.lenientExpandOpen()).get();
+        }
+    }
+
+    /** two aliases of two indices, each with its own filter, and names that are no alias */
+    @Test
+    public void testEveryAliasKeepsItsOwnFilter() {
+        try {
+            airports(FLIGHTS, "keyword", "1", "2", "3", "9");
+            airports(WEATHER, "keyword", "4", "9");
+            client.admin().indices().prepareAliases().addAlias(new String[]{FLIGHTS, WEATHER}, OPEN_FLIGHTS,
+                            QueryBuilders.boolQuery().mustNot(QueryBuilders.termQuery("airport", "9")))
+                    .addAlias(FLIGHTS, "pit_first_flight_it", QueryBuilders.termQuery("airport", "1")).get();
+            GraphElementSchemaProvider schema = new GraphElementSchemaProvider.Impl(Collections.emptyList(), Arrays.asList(
+                    airportOf("To", OPEN_FLIGHTS), airportOf("Of", "pit_first_flight_it"), airportOf("No", "pit_weath*"), airportOf("No", "pit_missing_it")));
+            PointInTimeCursorDriver.open(client, schema, "pitQuery", new Plan(new EntityOp(new AsgEBase<>(new ETyped(1, "a", "Airport", 0)))));
+            Assert.assertEquals("[1, 2, 3]", airports(schema, CONSISTENT));
+            PointInTimes.Handle pit = PointInTimes.get(CONSISTENT).get();
+            Assert.assertEquals(new TreeSet<>(Arrays.asList(OPEN_FLIGHTS, "pit_first_flight_it")), new TreeSet<>(pit.getAliasQueries().keySet()));
+            Assert.assertEquals(4, throughThePointInTime(pit, OPEN_FLIGHTS));
+            Assert.assertEquals(1, throughThePointInTime(pit, "pit_first_flight_it"));
+            Assert.assertEquals(2, throughThePointInTime(pit, "pit_weath*"));
+        } finally {
+            client.admin().indices().prepareDelete(FLIGHTS, WEATHER).setIndicesOptions(IndicesOptions.lenientExpandOpen()).get();
+        }
+    }
+
+    private static int throughThePointInTime(PointInTimes.Handle pit, String name) {
+        SearchRequestBuilder search = client.prepareSearch(name).setQuery(QueryBuilders.matchAllQuery());
+        SearchHitScrollIterable.readPointInTime(search, pit);
+        return search.get().getHits().getHits().length;
     }
 
     private static void airports(String index, String idType, String... ids) {

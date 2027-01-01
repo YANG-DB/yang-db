@@ -717,7 +717,7 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 - **Left:**
   - a Point in Time holds one context per shard, so a start at an entity derived from many indices opens more of them (`search.max_open_pit_context`);
   - a cursor opened by an older engine keeps the indices it was opened on. If a newer engine task goes on with it, the start entity's ids that are only in a relationship the query doesn't name are not found;
-  - with a filtered alias among the indices, see Q151. Searches ordered by relevance, see Q152.
+  - searches ordered by relevance, see Q152.
 - Tests: `AggregatePushdownIT.testAHopFromTheDerivedEndReadsTheSnapshotOfAConsistentCursor`, `CountFilterIT.testPagesOfAConsistentCursorKeepTheirCountsWhileDocumentsChange`, `StandardCursorDriverPointInTimeTest`, and over two indices `PointInTimeConsistencyIT.testADerivedEntityIsReadFromTheSnapshotOfAllItsIndices` and `CountFilterIT.testACountFilterOnAPointInTimeIsOfItsOwnIndexOnly`. Not run: going on with such a cursor in another engine task.
 
 ### Q133 — A null in an array of ids made a hop fail · **fixed** on `main` (for 0.23.0) (found 2026-12-31 with F18 slice 4)
@@ -742,11 +742,14 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 - **Workaround:** return the count per node (`RETURN f.id, count(r)`) and filter in the client.
 - **Fix idea:** take the id field of the relationship's end A from the schema, or refuse the query. Units: small.
 
-### Q151 — A Point in Time on a filtered alias and its index loses the alias's filter · **open** · severity: silent extra rows (filed 2026-12-31 with Q132)
-- **Seen** on an embedded node: a search of a filtered alias through a Point in Time opened on that alias alone returned its 2 documents; through one opened on the alias and its index, all 4. OpenSearch drops an alias's filter when the index is named too, and a search on a Point in Time names no indices, so the engine can only filter by `_index` (`SearchHitScrollIterable.readPointInTime`).
-- **Affected:** consistent cursors of a query that reads one type from a filtered alias and another from the alias's index. Since Q132's fix also a query that starts at a derived entity, when one of the relationships it is derived from is read from the alias and another from the index, and a count filter, whose count then includes relationships the alias hides.
-- **Workaround:** use filtered aliases, or the index, for all the types of such a query, or a cursor that isn't consistent.
-- **Fix idea:** refuse a consistent cursor on such a pair, or add the alias's filter to the search. Units: small to medium.
+### Q151 — A Point in Time on a filtered alias and its index lost the alias's filter · **fixed** on `main` (for 0.23.0) · severity: silent extra rows (filed 2026-12-31 with Q132)
+- **Seen** (reproduced on an embedded node, with a Point in Time opened as the engine does): a consistent cursor on a query that reads one type from a filtered alias and another from the alias's index (or from another alias of it) also returned the documents the alias hides. Hops, counts and searches of a derived entity did.
+- **Cause:** OpenSearch keeps one filter per index of a Point in Time. It drops an alias's filter when the index is named too, and merges those of two aliases. A search on a Point in Time names no indices, so the engine only filtered by `_index`.
+- **Fix:** when two names of a cursor's Point in Time share an index, the engine reads the filtered aliases' definitions (`AliasQueries`) and adds an alias's own filter to every search of it (`SearchHitScrollIterable.readPointInTime`).
+- **What clients see:** the rows the alias hides are gone from such consistent cursors. Cursors that aren't consistent were right.
+- **Cost:** opening a consistent cursor on two or more names asks for their mappings once, and once more per name that isn't an index. Only when two names share an index are the aliases asked for (`GET /_alias/<names>`). If the engine's role may not do that, opening such a cursor fails with OpenSearch's message, not with wrong rows ([the AWS guide](../deploy/aws.md#step-1-access-for-the-engine)).
+- **Left:** a definition changed in the moment between opening the Point in Time and reading the aliases, or before another engine task goes on with the cursor, is the one used. An alias that only a name with a `*` matches keeps no filter of its own.
+- Tests: `PointInTimeConsistencyIT.testADerivedEntityIsReadThroughTheFilterOfAnAlias`, `testEveryAliasKeepsItsOwnFilter`, `CountFilterIT.testACountFilterOnAPointInTimeCountsThroughTheFilterOfAnAlias`, `RestBridgeClientTest.testGetAliasesAnswersTheAliasesThatExist`.
 
 ### Q152 — A search ordered by relevance, and a `neighbourhood` cursor's last search, ignore the Point in Time of a consistent cursor · **open, read from the code** · severity: rows of two moments (filed 2026-12-31 with Q132)
 - **Seen:** `DiscreteElementVertexController.scoredSearch` (F34.4) reads the current documents, because `readPointInTime` wraps the query in a filter, which drops the scores. The hops after it read the Point in Time.

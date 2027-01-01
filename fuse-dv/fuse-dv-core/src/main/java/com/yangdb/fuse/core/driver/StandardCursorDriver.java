@@ -149,7 +149,7 @@ public class StandardCursorDriver extends CursorDriverBase {
             requireOwnRowNumbers(queryId, saved);
             //a handle this task still has on it, from holding the cursor before, must not delete it when it is replaced
             PointInTimes.forget(prefix);
-            registerPointInTime(query, saved.getCursorId(), pitId);
+            registerPointInTime(query, saved.getCursorId(), pitId, pointInTimeIndices(query.getExecutionPlan().getPlan(), this.schemaProvider.get(ontology)));
         }
         return cursorResource(query, saved.getCursorId(), saved.getCursorRequest(), ontology, traversal);
     }
@@ -216,16 +216,16 @@ public class StandardCursorDriver extends CursorDriverBase {
     }
 
     private void openPointInTime(QueryResource query, String cursorId, Ontology ontology) {
-        String[] indices = pointInTimeIndices(query.getExecutionPlan().getPlan(), this.schemaProvider.get(ontology)).toArray(new String[0]);
-        if (indices.length == 0) {
+        Set<String> indices = pointInTimeIndices(query.getExecutionPlan().getPlan(), this.schemaProvider.get(ontology));
+        if (indices.isEmpty()) {
             return; // nothing to search: the cursor's searches have no indices either
         }
-        CreatePitRequest request = new CreatePitRequest(TimeValue.timeValueMillis(keepAlive(query)), false, indices);
+        CreatePitRequest request = new CreatePitRequest(TimeValue.timeValueMillis(keepAlive(query)), false, indices.toArray(new String[0]));
         // the schema may name indices that don't exist (a nested type, e.g. Dragons' profession, or a type with no data
         // yet), and the plan's searches may not need them: the PIT skips them. Q87: a scroll search on one is refused
         request.indicesOptions(org.opensearch.action.support.IndicesOptions.LENIENT_EXPAND_OPEN);
         CreatePitResponse response = this.client.execute(CreatePitAction.INSTANCE, request).actionGet();
-        registerPointInTime(query, cursorId, response.getId());
+        registerPointInTime(query, cursorId, response.getId(), indices);
     }
 
     /** the PIT lives while the cursor may still be read: the query's ttl between pages (each search extends it) */
@@ -234,9 +234,9 @@ public class StandardCursorDriver extends CursorDriverBase {
         return ttl > 0 ? ttl : DEFAULT_PIT_KEEP_ALIVE_MS;
     }
 
-    private void registerPointInTime(QueryResource query, String cursorId, String pitId) {
+    private void registerPointInTime(QueryResource query, String cursorId, String pitId, Set<String> indices) {
         final String queryId = query.getQueryMetadata().getId();
-        PointInTimes.register(PointInTimes.cursorContext(queryId, cursorId), new PointInTimes.Handle(pitId, keepAlive(query), () -> {
+        PointInTimes.register(PointInTimes.cursorContext(queryId, cursorId), new PointInTimes.Handle(pitId, keepAlive(query), AliasQueries.of(this.client, indices), () -> {
             //F35.3b: not when another engine task went on with the cursor: it reads this PIT now
             if (this.resourceStore.holdsCursor(queryId, cursorId)) {
                 this.client.execute(DeletePitAction.INSTANCE, new DeletePitRequest(pitId),

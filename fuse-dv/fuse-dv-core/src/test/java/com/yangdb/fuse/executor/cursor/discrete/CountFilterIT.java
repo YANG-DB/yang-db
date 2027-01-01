@@ -4,8 +4,15 @@ import com.codahale.metrics.MetricRegistry;
 import com.yangdb.fuse.dispatcher.provision.PointInTimes;
 import com.yangdb.fuse.executor.ontology.discrete.M1ElasticUniGraphProvider;
 import com.yangdb.fuse.executor.opensearch.CountingClient;
+import com.yangdb.fuse.executor.opensearch.PointInTimeCursorDriver;
 import com.yangdb.fuse.model.GlobalConstants;
+import com.yangdb.fuse.model.asgQuery.AsgEBase;
+import com.yangdb.fuse.model.execution.plan.composite.Plan;
+import com.yangdb.fuse.model.execution.plan.entity.EntityOp;
+import com.yangdb.fuse.model.execution.plan.relation.RelationOp;
 import com.yangdb.fuse.model.ontology.Ontology;
+import com.yangdb.fuse.model.query.Rel;
+import com.yangdb.fuse.model.query.entity.ETyped;
 import com.yangdb.fuse.opensearch.client.ClientFactory;
 import com.yangdb.fuse.test.framework.index.ElasticEmbeddedNode;
 import com.yangdb.fuse.unipop.controller.OpensearchGraphConfiguration;
@@ -37,6 +44,7 @@ import org.opensearch.action.support.WriteRequest;
 import org.opensearch.common.settings.Settings;
 import org.opensearch.common.unit.TimeValue;
 import org.opensearch.common.xcontent.XContentType;
+import org.opensearch.index.query.QueryBuilders;
 import org.opensearch.transport.client.Client;
 import org.unipop.configuration.UniGraphConfiguration;
 import org.unipop.process.predicate.CountFilterP;
@@ -58,11 +66,14 @@ import static org.junit.Assert.*;
  */
 public class CountFilterIT implements BaseITMarker {
     private static final String INDEX = "count_filter_it";
+    private static final String OPEN = "count_filter_open_it";
     private static final String OTHER = "count_filter_other_it";
     private static final String CURSOR = PointInTimes.cursorContext("countFilterQuery", "1");
 
     private static Client rest;
     private int bulk = 1000;
+    /** where the relationships are read from */
+    private String relationships = INDEX;
 
     @BeforeClass
     public static void connect() {
@@ -108,11 +119,11 @@ public class CountFilterIT implements BaseITMarker {
         client.prepareDelete(INDEX, from + "-" + to).setRefreshPolicy(WriteRequest.RefreshPolicy.IMMEDIATE).get();
     }
 
-    private static GraphElementSchemaProvider schema() {
+    private GraphElementSchemaProvider schema() {
         StaticIndexPartitions index = new StaticIndexPartitions(INDEX);
         return new GraphElementSchemaProvider.Impl(Collections.singletonList(new GraphVertexSchema.Impl("Person", index)),
                 Collections.singletonList(new GraphEdgeSchema.Impl("Know", Optional.of(end("entityA.id")), Optional.of(end("entityB.id")),
-                        Direction.OUT, Optional.of(new GraphEdgeSchema.DirectionSchema.Impl("direction", "out", "in")), index)));
+                        Direction.OUT, Optional.of(new GraphEdgeSchema.DirectionSchema.Impl("direction", "out", "in")), new StaticIndexPartitions(relationships))));
     }
 
     private static GraphEdgeSchema.End end(String idField) {
@@ -190,6 +201,24 @@ public class CountFilterIT implements BaseITMarker {
         } finally {
             client.admin().indices().delete(new DeleteIndexRequest(OTHER)).actionGet();
         }
+    }
+
+    /** Q151: the persons are of the index, their relationships of an alias that hides some */
+    @Test
+    public void testACountFilterOnAPointInTimeCountsThroughTheFilterOfAnAlias() throws Exception {
+        persons("keyword", 2);
+        knows("'1'", "'1'", "'9'");
+        knows("'2'", "'1'", "'2'", "'9'");
+        client.admin().indices().prepareAliases()
+                .addAlias(INDEX, OPEN, QueryBuilders.boolQuery().mustNot(QueryBuilders.termQuery("entityB.id", "9"))).get();
+        relationships = OPEN;
+        assertEquals("[2-1, 2-2]", matches(knowMoreThanOne(rest)));
+        EntityOp person = new EntityOp(new AsgEBase<>(new ETyped(1, "p", "Person", 0)));
+        PointInTimeCursorDriver.open(rest, schema(), "countFilterQuery",
+                new Plan(person, new RelationOp(new AsgEBase<>(new Rel(2, "Know", Rel.Direction.R, "k", 3))), person));
+        assertTrue(PointInTimes.get(CURSOR).isPresent());
+        forgets("'2'", "'2'");
+        assertEquals("[2-1, 2-2]", matches(knowMoreThanOne(rest)));
     }
 
     @Test

@@ -130,7 +130,7 @@ public class SearchHitScrollIterable implements Iterable<SearchHit> {
 
     /**
      * makes a search read a cursor's Point in Time. Such a request names no indices, so those it named become an
-     * {@code _index} filter
+     * {@code _index} filter, and an alias whose filter the Point in Time has lost the query of its documents (Q151)
      */
     public static void readPointInTime(SearchRequestBuilder builder, PointInTimes.Handle pit) {
         String[] indices = builder.request().indices();
@@ -139,7 +139,8 @@ public class SearchHitScrollIterable implements Iterable<SearchHit> {
         if (indices != null && indices.length > 0) {
             BoolQueryBuilder inIndices = QueryBuilders.boolQuery().minimumShouldMatch(1);
             for (String index : indices) {
-                inIndices.should(index.contains("*") || index.contains("?")
+                String alias = pit.getAliasQueries().get(index);
+                inIndices.should(alias != null ? QueryBuilders.wrapperQuery(alias) : index.contains("*") || index.contains("?")
                         ? QueryBuilders.wildcardQuery("_index", index)
                         : QueryBuilders.termQuery("_index", index));
             }

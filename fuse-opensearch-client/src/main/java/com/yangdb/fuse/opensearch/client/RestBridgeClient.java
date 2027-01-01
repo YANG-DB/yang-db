@@ -24,6 +24,9 @@ import org.opensearch.OpenSearchException;
 import org.opensearch.OpenSearchStatusException;
 import org.opensearch.ResourceAlreadyExistsException;
 import org.opensearch.core.action.ActionListener;
+import org.opensearch.action.admin.indices.alias.get.GetAliasesAction;
+import org.opensearch.action.admin.indices.alias.get.GetAliasesRequest;
+import org.opensearch.action.admin.indices.alias.get.GetAliasesResponse;
 import org.opensearch.action.ActionRequest;
 import org.opensearch.core.action.ActionResponse;
 import org.opensearch.action.ActionType;
@@ -100,6 +103,7 @@ import org.opensearch.client.ResponseException;
 import org.opensearch.client.ResponseListener;
 import org.opensearch.client.RestHighLevelClient;
 import org.opensearch.transport.client.support.AbstractClient;
+import org.opensearch.cluster.metadata.AliasMetadata;
 import org.opensearch.cluster.ClusterName;
 import org.opensearch.cluster.ClusterState;
 import org.opensearch.cluster.metadata.IndexMetadata;
@@ -127,6 +131,7 @@ import org.slf4j.LoggerFactory;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -264,6 +269,7 @@ public class RestBridgeClient extends AbstractClient {
         h.put(CreateIndexAction.INSTANCE, RestBridgeClient::createIndex);
         h.put(PutMappingAction.INSTANCE, RestBridgeClient::putMapping);
         h.put(GetMappingsAction.INSTANCE, RestBridgeClient::getMappings);
+        h.put(GetAliasesAction.INSTANCE, RestBridgeClient::getAliases);
         h.put(PutIndexTemplateAction.INSTANCE, RestBridgeClient::putTemplate);
         h.put(GetIndexTemplatesAction.INSTANCE, RestBridgeClient::getTemplates);
         // admin: cluster
@@ -383,6 +389,15 @@ public class RestBridgeClient extends AbstractClient {
         get.setClusterManagerTimeout(request.clusterManagerNodeTimeout());
         c.rest.indices().getMappingAsync(get, c.options, ActionListener.wrap(
                 response -> l.onResponse(new GetMappingsResponse(response.mappings())), l::onFailure));
+    }
+
+    /** the aliases there are: one that doesn't exist is left out */
+    private static void getAliases(RestBridgeClient c, ActionRequest r, ActionListener<Object> l) {
+        c.rest.indices().getAliasAsync((GetAliasesRequest) r, c.options, ActionListener.wrap(response -> {
+            Map<String, List<AliasMetadata>> aliases = new LinkedHashMap<>();
+            response.getAliases().forEach((index, ofIndex) -> aliases.put(index, new ArrayList<>(ofIndex)));
+            l.onResponse(new GetAliasesResponse(aliases));
+        }, l::onFailure));
     }
 
     private static void putTemplate(RestBridgeClient c, ActionRequest r, ActionListener<Object> l) {
