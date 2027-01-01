@@ -204,7 +204,12 @@ def progress_of(fuse, query_id, until=lambda progress: False):
     """the projection's progress once it has ended, or ``until`` is true of it"""
     end = time.time() + 400
     while True:
-        progress = http("GET", f"{fuse}/query/{query_id}/projection/progress")["data"]
+        try:
+            progress = http("GET", f"{fuse}/query/{query_id}/projection/progress")["data"]
+        except urllib.error.HTTPError as e:
+            if e.code != 404:
+                raise
+            return {"state": "not run on this engine", "rows": 0, "errors": 0}  # it refused the page that starts it
         if progress["state"] != "running" or until(progress) or time.time() > end:
             return progress
         time.sleep(0.5)
@@ -281,7 +286,8 @@ def projection_takeover(one, two, opensearch, query, kill_cmd):
     # pages of one row: slow enough to be killed halfway
     moved_cursor, changed_cursor = start_projection(one, moved, 1), start_projection(one, changed, 1)
     scroll_cursor, graph_cursor = start_projection(one, scroll, 1000, False), open_cursor(one, graph, "graph")
-    # the saved expiry moves after a third of a lease (10 s), so once before the engine is gone
+    # the saved expiry moves after a third of a lease (10 s), and the Point in Time's with it, so once before the engine
+    # is gone. Its only search was at the start: 10,000 rows are read ahead
     halfway = [progress_of(one, query_id, lambda p: p["rows"] >= 1000 and time.time() > posted + 13) for query_id in (moved, changed)]
     check("both projections are running", all(p["state"] == "running" and 1000 <= p["rows"] < KILLED for p in halfway),
           " | ".join(told(p) for p in halfway))
@@ -299,7 +305,9 @@ def projection_takeover(one, two, opensearch, query, kill_cmd):
     # a Point in Time never changes: give this cursor one of the changed index
     pit = http("POST", f"{opensearch}/{INDEX}/_search/point_in_time?keep_alive=10m")["pit_id"]
     http("POST", f"{opensearch}/fuse_system/_update/{changed}%2F{changed_cursor}", {"doc": {"pointInTime": pit}})
-    time.sleep(max(wait + 1, posted + ttl / 1000 + 1 - time.time()))
+    # past the ttl since that search by more than the sweep of expired Points in Time takes (OS_KEEP_ALIVE_INTERVAL=1s
+    # in CI), and short of the ttl since the expiry moved
+    time.sleep(max(wait + 1, posted + ttl / 1000 + 5 - time.time()))
 
     e, said = refusal(lambda: next_page(two, moved, moved_cursor, 500))
     check("after the lease, and the ttl of its query, engine 2 runs the projection again", e is None and said == "0 rows", said)
