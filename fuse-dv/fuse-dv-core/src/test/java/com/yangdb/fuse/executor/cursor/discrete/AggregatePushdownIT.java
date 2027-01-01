@@ -102,6 +102,8 @@ import org.opensearch.common.settings.Settings;
 import org.opensearch.common.unit.TimeValue;
 import org.opensearch.common.xcontent.XContentType;
 import org.opensearch.index.query.QueryBuilders;
+import org.opensearch.search.aggregations.AggregationBuilders;
+import org.opensearch.search.aggregations.metrics.Stats;
 import org.opensearch.transport.client.Client;
 import org.unipop.configuration.UniGraphConfiguration;
 import org.unipop.process.predicate.ExistsP;
@@ -956,6 +958,18 @@ public class AggregatePushdownIT implements BaseITMarker {
         assertEquals("[[1.0E308]]", folded(of(Function.avg, "weight")));
         add(2, "'name':'a','weight':-1e308");
         assertEquals("on the way only", "[[1.0E308]]", folded(of(Function.sum, "weight")));
+    }
+
+    /** Q114: a hand-written mapping may hold a property that the ontology calls a float as a double */
+    @Test
+    public void testAFloatOfTheOntologyInADoubleFieldIsMeasuredAsTheIndexHoldsIt() throws Exception {
+        index(FIELDS.replace("'height':{'type':'float'}", "'height':{'type':'double'}") + NAME,
+                "'height':16777217", "'height':16777216", "'height':0.5");
+        Stats stats = client.prepareSearch(INDEX).addAggregation(AggregationBuilders.stats("height").field("height")).get()
+                .getAggregations().get("height");
+        assertEquals(33554433.5, stats.getSum(), 0);
+        assertEquals("[[" + stats.getSum() + ", " + stats.getAvg() + ", " + stats.getMin() + ", " + stats.getMax() + "]]", folded(all("height")));
+        assertEquals("[[0.5, 1], [1.6777216E7, 1], [1.6777217E7, 1]]", folded(key("height"), COUNT));
     }
 
     @Test

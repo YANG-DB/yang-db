@@ -97,6 +97,9 @@ public class AggregateCursor extends BaseCursor {
     /** the types of a field that holds whole numbers only */
     static final Set<String> WHOLE_NUMBERS = Set.of("long", "integer", "short", "byte");
     private static final String WHOLE = "whole";
+    /** the other types of a field that holds 64 bits; an unsigned_long may pass the range of a long */
+    private static final Set<String> WIDE_NUMBERS = Set.of("double", "scaled_float", "unsigned_long");
+    private static final String WIDE = "wide";
     /** matches read from the traversal per call */
     static final int TRAVERSAL_PAGE = 1000;
 
@@ -166,7 +169,7 @@ public class AggregateCursor extends BaseCursor {
 
     /**
      * how the plan's indices hold each property of the aggregation, from their mappings: an index mapped as a graph has
-     * types and formats of its own. A property they hold in several ways is left out, and its values stay as stored
+     * types and formats of its own. A property they hold in several ways is left out: its dates stay as stored, and a float is rounded to 32 bits
      */
     private static Map<String, AggregateValue.Stored> stored(TraversalCursorContext context, Collection<MappingMetadata> mappings) {
         Ontology.Accessor ontology = new Ontology.Accessor(context.getOntology());
@@ -185,12 +188,13 @@ public class AggregateCursor extends BaseCursor {
                 Map<String, Object> field = ProjectionAggregator.field(mapping.sourceAsMap(), property);
                 if (field != null) {
                     found.add("date".equals(field.get("type")) ? (String) field.getOrDefault("format", OPENSEARCH_DATE_FORMAT)
-                            : WHOLE_NUMBERS.contains(field.get("type")) ? WHOLE : "");
+                            : WHOLE_NUMBERS.contains(field.get("type")) ? WHOLE
+                            : WIDE_NUMBERS.contains(field.get("type")) ? WIDE : "");
                 }
             }
             if (found.size() == 1 && !found.contains("")) {
                 String how = found.iterator().next();
-                all.put(property, WHOLE.equals(how) ? new AggregateValue.Stored(null, true)
+                all.put(property, WHOLE.equals(how) || WIDE.equals(how) ? new AggregateValue.Stored(null, WHOLE.equals(how))
                         : new AggregateValue.Stored(DateFormatter.forPattern(how), false));
             }
         }

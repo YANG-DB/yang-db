@@ -118,7 +118,8 @@ MATCH (d:Dragon) RETURN d.color AS color, count(d.name) AS named ORDER BY color 
     `ORDER BY` and don't rely on which of them a `LIMIT` keeps.
   - For money, store whole cents in a `long`: whole numbers are added exactly.
   - A property of the ontology type `float` is added as 32 bits, about 7 digits per value: ten times `0.1` is `1.0000000149011612`. The digits above are
-    about the sum of these 32-bit values. Use `double` to avoid that.
+    about the sum of these 32-bit values. Use `double` to avoid that. If your own mapping holds the property as a `double`, the
+    engine reads the documents and adds the 64-bit values.
 - **Values that aren't one number.** `sum`, `avg`, `min` and `max` answer HTTP 422 if a matched document holds several different values in the
   property, a text that isn't a number, or a date that can't be read. This includes most dates of a `date_nanos` field. The message shows the value. They never skip it silently.
 - **Dates.** A date key, `min` or `max` is ISO 8601 in UTC, such as `1968-12-22T02:11:40.000Z`, however the document stores it. The format is read from

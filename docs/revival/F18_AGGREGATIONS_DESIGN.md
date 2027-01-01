@@ -193,7 +193,7 @@ The profile and the plan print must say which way ran, and why the pushdown was 
 | **Numbers stored as text** | `"12"` and `12` in a numeric field are one bucket, but two values in the JSON | The fold converts to the property's type first |
 | **`_doc_count`** | A document with this field (rollups write it) counts as many in a bucket (the field type is in the 3.10.1 jar; behaviour not tested) | If any document has it, fold |
 | **Whole-number sums** | OpenSearch adds in floating point (`SumAggregator`, checked in the 3.10.1 jar): exact only up to 2^53. `min` and `max` of larger numbers are rounded too | From `stats`: if `count × max(abs(min), abs(max))` is 2^53 or more, fold, also for `min` and `max` alone. The fold adds with an overflow check and refuses past the 64-bit range |
-| **`float` fields** | OpenSearch adds the stored 32-bit value; the fold reads the JSON text. `0.1` differs from the 8th digit | The fold rounds to 32 bits first, for keys, `min` and `max` too. Tests allow a small relative difference for `avg` and decimal `sum` |
+| **`float` fields** | OpenSearch adds the stored 32-bit value; the fold reads the JSON text. `0.1` differs from the 8th digit | The fold rounds to 32 bits first (not if the index holds 64 bits: Q114), for keys, `min` and `max` too. Tests allow a small relative difference for `avg` and decimal `sum` |
 | **`avg` of whole numbers** | Both return a decimal | None |
 | **`sum` type** | `stats` always returns a decimal | Return a whole number for `int` and `long` |
 | **Dates as keys** | Buckets hold milliseconds; rows show the stored text, in one of three formats | One function turns both into one form (question 5) |
@@ -474,4 +474,5 @@ and `VertexGroups` sends slice 2's search with a filter: the field exists. The r
 - `SearchBuilder.java:205-206` casts a `composite` aggregation to a `terms` one, which would throw. Nothing sends one today (**read**). Fixed with
   slice 2.
 - The fold rounds a property to 32 bits when the **ontology** calls it a `float`, also when a hand-written mapping stores it as a `double`
-  (`AggregateValue.single`, slice 1). A `sum` then differs from the index's from the 8th digit. The tutorial says so (**read**).
+  (`AggregateValue.single`, slice 1). A `sum` then differs from the index's from the 8th digit. The tutorial says so (**read**). Fixed:
+  KNOWN_ISSUES Q114.

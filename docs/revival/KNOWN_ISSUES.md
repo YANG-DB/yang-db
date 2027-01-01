@@ -645,16 +645,21 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 - **Unchanged:** when the whole multi-get request fails, the load stops and says so (`load stopped`, or an error if nothing was sent yet).
 - **Tests:** `CsvCopiedFieldsTest` and `IncompleteSearchTest` (the real REST client against a stub server). Not reproduced against a cluster with a shard down.
 
-### Q113 — `SnifferFuseClient` stops refreshing its list of engines after one failed refresh · **open, read from the code** (filed 2026-12-29)
-- **Seen:** the constructor runs `loadClusterState` with `scheduleAtFixedRate` (`SnifferFuseClient.java:116`), and nothing catches an exception of the search (line 125) or of `updateNodeStatus` (line 137). Java's scheduler drops a task after its first exception, without a message.
-- **Effect:** one failed search ends the refresh for the life of the client. The known engines expire 10 minutes after their last refresh (line 107), and `selectNode` (line 143) then throws `NoSuchElementException`.
+### Q113 — `SnifferFuseClient` stopped refreshing its list of engines after one failed refresh · **fixed** on `main` (for 0.23.0) (filed 2026-12-29, reproduced by tests 2026-12-31)
+- **Was:** Java's scheduler drops a task after its first exception, without a message. One failed search ended the refresh for the life of the client, the known engines expired 10 minutes later, and every call then threw `NoSuchElementException`.
+- **The more likely cause, missing from the first report:** listing an engine calls it (`/internal/cursorBindings`), and nothing removes a stopped engine from `fuse_node_info`. So one stopped engine ended the refresh, and a new client could not be made while it was in the index.
+- **Now:** a failed refresh is logged as a warning and the next one, 10 seconds later, tries again; the known engines stay until they expire, 10 minutes after they were last listed. An engine that fails to answer is logged once and not listed again until it answers; the others are still listed.
+- **Client-visible:** the constructor no longer fails because an engine is stopped. If none answers it succeeds, and calls throw `NoSuchElementException` until one does, as with an empty index. It still fails if OpenSearch can't be read.
 - **Affected:** Java programs that use this client. The engine itself doesn't use it.
-- **Fix idea:** catch and log in the scheduled task, so the next run tries again. The test needs a client that fails once.
+- **Not fixed:** an engine that stops is still picked until its entry expires (10 minutes). Engines that hang, and more than 10 engines: Q136.
+- **Tests:** `SnifferFuseClientTest` (the real clients against a stub server; 4 of its 6 tests fail without the fix).
 
-### Q114 — Aggregates by the engine round a property to 32 bits when the ontology says `float` and the index stores a `double` · **open, read from the code** (filed 2026-12-29; first noted in [F18_AGGREGATIONS_DESIGN](F18_AGGREGATIONS_DESIGN.md#found-on-the-way-flagged-not-fixed))
-- **Seen:** `AggregateValue.single` (line 117) converts to `floatValue()` by the ontology's type alone. That is right for a `float` field. With a hand-written mapping that stores the property as `double`, `sum`, `avg`, `min`, `max` and group keys lose digits, and a sum differs from the index's from about the 8th digit.
-- **Not affected:** properties whose ontology type is `double`, and mappings the engine generates.
-- **Fix idea:** round only when the index's field is a `float`. The method already receives some of the index's settings (`Stored`); this one would be added.
+### Q114 — Aggregates by the engine rounded a property to 32 bits when the ontology says `float` and the index stores a `double` · **fixed** on `main` (for 0.23.0) (filed 2026-12-29, reproduced by a test 2026-12-31; first noted in [F18_AGGREGATIONS_DESIGN](F18_AGGREGATIONS_DESIGN.md#found-on-the-way-flagged-not-fixed))
+- **Was:** the value was rounded by the ontology's type alone. 16777217 in a `double` field was added as 16777216, and the two numbers were one group and one `count(DISTINCT ...)`.
+- **Now:** a `float` property keeps 64 bits when every index of the pattern that has it maps it as `double` or `scaled_float`, or every one as `long`, `integer`, `short` or `byte`, or every one as `unsigned_long`, in `sum`, `avg`, `min`, `max`, group keys and `count(DISTINCT ...)`.
+- **Client-visible:** for such a mapping only, the last digits of these numbers change, values that differ past the 7th digit or so become groups of their own, and a number past the range of a `float` (`1e39`) is added instead of answering HTTP 422. No setting, and nothing to index again.
+- **Still rounded to 32 bits:** a `float` or `half_float` field, which is right for `float`; a field that isn't mapped or isn't a number (`keyword`); a property that the pattern's indices hold in different ways (`double` in one, `float` or `long` in another); a property read from a field of another name (Q135).
+- **Tests:** `AggregateCursorTest.testAFloatOfTheOntologyIsRoundedTo32BitsOnlyIfTheIndicesMayHoldItSo`; `AggregatePushdownIT.testAFloatOfTheOntologyInADoubleFieldIsMeasuredAsTheIndexHoldsIt` compares with OpenSearch's own numbers.
 
 ### Q115 — `sum` and `avg` of a decimal property read every matching document instead of using an OpenSearch aggregation · **fixed** (after 0.22.2; filed 2026-12-29, fixed 2026-12-31)
 - **Was:** `AggregatePushdown` refused the pushdown for `sum` and `avg` of a `double`, and for every measure of a `float`. The engine read and added the matches itself: exact, but the time grew with the rows, and the engine's budgets applied.
@@ -730,6 +735,23 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 - **Affected:** a filter on the number of relationships per node (`WHERE count(r) > 1`), when the relationship's id field is numeric. Engine-created indices hold these ids as text.
 - **Workaround:** map id fields as `keyword`.
 - **Fix idea:** compare with the bucket's `getKeyAsString()`, after a test that shows the fault. Units: small.
+
+### Q135 — Aggregates don't find the mapping of a property that is read from a field of another name · **open, read from the code, not run** (filed 2026-12-31, found with Q114)
+- **Seen:** `AggregateCursor.stored` looks the property's own name up in the index's mapping. For a renamed property (`price` read from `unit.price`), or one copied from a derived entity's source, it finds nothing and the field's type and date format count as unknown, or it finds an unrelated field that has the property's name.
+- **Effect:** a date key is the stored text, not ISO 8601, and `min` and `max` of a date answer HTTP 422; a fraction in a whole-number field isn't cut off; a `float` property in a `double` field is still rounded to 32 bits (Q114).
+- **Workaround:** for decimals, the ontology type `double`.
+- **Fix idea:** look up the field's name from the schema (`SchemaFields.renames`). Date keys of such properties would change. Units: small.
+
+### Q136 — `SnifferFuseClient`: an engine that hangs holds up the refresh, and only 10 engines are read · **open, partly run** (filed 2026-12-31, found with Q113)
+- **Seen:** `FuseHttp` sets no timeout. An address that didn't answer held one connection attempt for 150 s in a local test run; an engine that accepts the call and never answers would hold it for good (read from the code). The engines are called one after the other, so the others can expire meanwhile.
+- **Also (read from the code):** the search of `fuse_node_info` sets no size, so OpenSearch returns 10 documents. Stopped engines are never removed and count among them.
+- **Affected:** Java programs that use this client.
+- **Fix idea:** a timeout for the call that lists an engine, a size for the search, and leaving out engines whose `updateTime` is old. Units: small.
+
+### Q137 — Aggregates use the document's decimal where the index holds a whole number or a `scaled_float` · **open, read from the code, not run** · severity: low (filed 2026-12-31, found with Q114)
+- **Seen:** with the ontology type `float` or `double` and an `integer` or `long` field, a document's `1.9` is added and grouped as 1.9 (`AggregateValue.single`). The index holds 1, which is what a `WHERE` compares. The ontology types `int` and `long` cut it to 1. A `scaled_float` field likewise holds the value rounded to its `scaling_factor`, and the engine adds the unrounded one.
+- **Workaround:** the ontology type `int` or `long`, or a `double` field.
+- **Fix idea:** cut or round the value as the index does. Units: small.
 
 ### Q170 — A cursor's Point in Time could expire while its rows were still being read · **fixed** on `main` (for 0.23.0) · severity: a refused answer, no wrong rows (found 2026-12-31 by a Docker e2e case that failed once)
 - **Cause:** the Point in Time stays open for one `ttl` of the query, and only a search extended it. A search reads up to `opensearch.scroll_size` rows ahead (10,000 in the image). Saving or returning those rows extended the query, the cursor and its lease, but not the Point in Time.
