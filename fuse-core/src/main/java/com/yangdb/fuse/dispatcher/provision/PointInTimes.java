@@ -23,6 +23,7 @@ package com.yangdb.fuse.dispatcher.provision;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 
 /**
  * The OpenSearch Point in Time of each cursor that reads a consistent snapshot (ROADMAP 7.8).
@@ -37,21 +38,25 @@ import java.util.concurrent.ConcurrentHashMap;
  * pages to give.
  */
 public final class PointInTimes {
+    private static final long MOST_MILLIS_BETWEEN_EXTENSIONS = 10_000;
     private static final Map<String, Handle> BY_CURSOR = new ConcurrentHashMap<>();
 
     private PointInTimes() {
     }
 
-    /** A cursor's PIT: its id, the keep-alive each search extends it by, and how to delete it. */
+    /** A cursor's PIT: its id, the keep-alive each search extends it by, how to extend it without one, and how to delete it. */
     public static final class Handle {
         private final String id;
         private final long keepAliveMillis;
+        private final Runnable extend;
         private final Runnable release;
         private volatile boolean released;
+        private long extendedAt = System.nanoTime();
 
-        public Handle(String id, long keepAliveMillis, Runnable release) {
+        public Handle(String id, long keepAliveMillis, Runnable extend, Runnable release) {
             this.id = id;
             this.keepAliveMillis = keepAliveMillis;
+            this.extend = extend;
             this.release = release;
         }
 
@@ -61,6 +66,15 @@ public final class PointInTimes {
 
         public long getKeepAliveMillis() {
             return keepAliveMillis;
+        }
+
+        private synchronized void extend() {
+            final long now = System.nanoTime();
+            final long interval = Math.min(keepAliveMillis / 3, MOST_MILLIS_BETWEEN_EXTENSIONS);
+            if (now - extendedAt >= TimeUnit.MILLISECONDS.toNanos(interval)) {
+                extendedAt = now;
+                extend.run();
+            }
         }
 
         void release() {
@@ -84,6 +98,14 @@ public final class PointInTimes {
 
     public static Optional<Handle> get(String cursorContext) {
         return cursorContext == null ? Optional.empty() : Optional.ofNullable(BY_CURSOR.get(cursorContext));
+    }
+
+    /**
+     * Q170: a cursor is being read, so its PIT, if it has one, lasts for its keep-alive from now. Rows read ahead by an
+     * earlier search are returned without a search, which alone extends it otherwise. Does nothing when called again soon.
+     */
+    public static void extend(String cursorContext) {
+        get(cursorContext).ifPresent(Handle::extend);
     }
 
     /** releases the PIT of one cursor, if it has one */

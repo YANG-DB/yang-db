@@ -70,6 +70,7 @@ import org.opensearch.action.search.CreatePitRequest;
 import org.opensearch.action.search.CreatePitResponse;
 import org.opensearch.action.search.DeletePitAction;
 import org.opensearch.action.search.DeletePitRequest;
+import org.opensearch.action.search.SearchRequestBuilder;
 import org.opensearch.common.unit.TimeValue;
 import org.opensearch.core.action.ActionListener;
 import org.opensearch.core.rest.RestStatus;
@@ -163,12 +164,15 @@ public class StandardCursorDriver extends CursorDriverBase {
     /** the Point in Time is still there: its keep-alive ends when no page is asked for longer than the query's ttl */
     private void requireOpen(String queryId, String cursorId, String pitId) {
         try {
-            this.client.prepareSearch().setSize(0).setAllowPartialSearchResults(false)
-                    .setPointInTime(new PointInTimeBuilder(pitId)).get();
+            searchForNothing(new PointInTimeBuilder(pitId)).get();
         } catch (OpenSearchException e) {
             if (e.status() != RestStatus.NOT_FOUND) throw e;
             throw CursorInterruptedException.notResumable(queryId, cursorId, "its Point in Time has expired");
         }
+    }
+
+    private SearchRequestBuilder searchForNothing(PointInTimeBuilder pointInTime) {
+        return this.client.prepareSearch().setSize(0).setAllowPartialSearchResults(false).setPointInTime(pointInTime);
     }
 
     /** a projection writes its rows again under the numbers they had: no other cursor of the query may have those now */
@@ -226,7 +230,7 @@ public class StandardCursorDriver extends CursorDriverBase {
         registerPointInTime(query, cursorId, response.getId());
     }
 
-    /** the PIT lives while the cursor may still be read: the query's ttl between pages (each search extends it) */
+    /** the PIT lives while the cursor may still be read: the query's ttl between pages (each search extends it, and a page read without one: Q170) */
     private static long keepAlive(QueryResource query) {
         final long ttl = query.getQueryMetadata().getTtl();
         return ttl > 0 ? ttl : DEFAULT_PIT_KEEP_ALIVE_MS;
@@ -234,7 +238,10 @@ public class StandardCursorDriver extends CursorDriverBase {
 
     private void registerPointInTime(QueryResource query, String cursorId, String pitId) {
         final String queryId = query.getQueryMetadata().getId();
-        PointInTimes.register(PointInTimes.cursorContext(queryId, cursorId), new PointInTimes.Handle(pitId, keepAlive(query), () -> {
+        final long keepAlive = keepAlive(query);
+        PointInTimes.register(PointInTimes.cursorContext(queryId, cursorId), new PointInTimes.Handle(pitId, keepAlive, () ->
+            searchForNothing(new PointInTimeBuilder(pitId).setKeepAlive(TimeValue.timeValueMillis(keepAlive)))
+                    .execute(ActionListener.wrap(r -> { }, e -> { /* the next search tells whether it is still open */ })), () -> {
             //F35.3b: not when another engine task went on with the cursor: it reads this PIT now
             if (this.resourceStore.holdsCursor(queryId, cursorId)) {
                 this.client.execute(DeletePitAction.INSTANCE, new DeletePitRequest(pitId),

@@ -90,6 +90,7 @@ public class PageDriverBaseHandoverTest {
     /** the failing save reached the saved cursor all the same */
     private boolean savedAllTheSame;
     private int pointsInTimeDeleted;
+    private int pointInTimeExtended;
     private int heartbeats;
     /** the rows projections saved: each document's id and its rowId */
     private final Map<String, Long> projected = new java.util.TreeMap<>();
@@ -341,7 +342,7 @@ public class PageDriverBaseHandoverTest {
                 protected CursorResource createResource(QueryResource query, String cursorId, CreateCursorRequest request) {
                     if (isConsistent(request)) {
                         PointInTimes.register(PointInTimes.cursorContext(query.getQueryMetadata().getId(), cursorId),
-                                new PointInTimes.Handle("pit", 1000, () -> pointsInTimeDeleted++));
+                                new PointInTimes.Handle("pit", 0, () -> pointInTimeExtended++, () -> pointsInTimeDeleted++));
                     }
                     return new CursorResource(cursorId, rows(request), CursorDriverBaseTest.PROFILE, request);
                 }
@@ -677,6 +678,16 @@ public class PageDriverBaseHandoverTest {
     }
 
     @Test
+    public void testPointInTimeIsExtendedWithEachPageADrainReads() {
+        projection();
+        int before = pointInTimeExtended;
+        a.projection.step();
+        a.projection.step();
+        assertEquals("its rows may all come from one search", before + 2, pointInTimeExtended);
+        a.projection.run();
+    }
+
+    @Test
     public void testDrainThatLostItsCursorStopsAndLeavesItToTheOtherEngine() {
         String cursor = projection();
         a.projection.step();
@@ -846,7 +857,7 @@ public class PageDriverBaseHandoverTest {
         now += LEASE;
         a.pages.create("q", cursor, 10);
         String context = PointInTimes.cursorContext("q", cursor);
-        PointInTimes.register(context, new PointInTimes.Handle("pit", 1000, () -> pointsInTimeDeleted++));
+        PointInTimes.register(context, new PointInTimes.Handle("pit", 0, () -> pointInTimeExtended++, () -> pointsInTimeDeleted++));
         try {
             old.run();
             fail("the old drain read on");

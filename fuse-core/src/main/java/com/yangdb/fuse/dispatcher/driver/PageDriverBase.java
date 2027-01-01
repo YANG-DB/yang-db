@@ -272,6 +272,7 @@ public abstract class PageDriverBase implements PageDriver {
     private PageResourceInfo nextPage(QueryResource query, CursorResource cursor, int pageSize) {
         final String queryId = query.getQueryMetadata().getId();
         final String cursorId = cursor.getCursorId();
+        PointInTimes.extend(PointInTimes.cursorContext(queryId, cursorId));
         //outer page id resource
         String pageId = cursor.getNextPageId();
         //create inner page resources
@@ -390,6 +391,7 @@ public abstract class PageDriverBase implements PageDriver {
 
         @Override
         public void read(int size, QueryResultBase page) {
+            PointInTimes.extend(PointInTimes.cursorContext(query.getQueryMetadata().getId(), cursor.getCursorId()));
             if (!moves) return;
             if (page.getSize() == 0) {
                 if (pagesRead < pagesBefore) throw refusal(OTHER_ROWS);

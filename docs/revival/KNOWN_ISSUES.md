@@ -728,6 +728,16 @@ a second `MATCH`, `OPTIONAL MATCH`, `WITH` and `UNWIND` are removed and the quer
 - **Workaround:** map id fields as `keyword`.
 - **Fix idea:** compare with the bucket's `getKeyAsString()`, after a test that shows the fault. Units: small.
 
+### Q170 — A cursor's Point in Time could expire while its rows were still being read · **fixed** on `main` (for 0.23.0) · severity: a refused answer, no wrong rows (found 2026-12-31 by a Docker e2e case that failed once)
+- **Cause:** the Point in Time stays open for one `ttl` of the query, and only a search extended it. A search reads up to `opensearch.scroll_size` rows ahead (10,000 in the image). Saving or returning those rows extended the query, the cursor and its lease, but not the Point in Time.
+- **Seen by a client:** an async projection whose engine is gone is asked for a page on another engine, within the `ttl` of its last heartbeat. It gets `409` "its Point in Time has expired" without a `Retry-After`, instead of being run again. `GET .../projection/progress` there answers `404`, as on any engine that did not run it. The rows saved so far stay, and the query has to be posted again.
+- **Also affected, read from the code, not run:** any consistent cursor, on one engine too, when more than a `ttl` passes between two of its searches while its pages are still asked for. The next search finds no Point in Time and the page, or the projection, fails.
+- **Why it was rare:** OpenSearch closes expired ones once a minute (`search.keep_alive_interval`), so one often outlives its keep-alive. The default `ttl` is 5 minutes; the e2e case uses 45 s.
+- **Workaround before the fix:** a longer `ttl` on the query.
+- **Fix:** while a cursor is read, its Point in Time is extended every 10 seconds, or every third of the `ttl` when that is shorter, by a search for no rows that the page does not wait for.
+- **Left:** a single page that takes longer than the `ttl` without any search does not extend it.
+- Tests: `PointInTimesTest`, `PageDriverBaseHandoverTest.testPointInTimeIsExtendedWithEachPageADrainReads`, `PageDriverBaseCursorEndTest.testPointInTimeIsExtendedWithEachPageAlsoOfACursorWithoutALease`, `docker/e2e/cursor_handover.py` (CI closes expired ones every second, so the case no longer depends on when that runs).
+
 ### Q121 — `=~` (and V1 `like`) with text in more than one place matches rows it should not; `=~ '.*'` keeps nodes that lack the property · **open, read from the code** · severity: silent wrong answers (filed 2026-12-31 from the Q119 audit; not run on a cluster)
 - **Seen:** `LikeUtil.applyWildcardRules` (`fuse-dv-asg`, used by `LikeConstraintTransformationAsgStrategy` and `LikeAnyConstraintTransformationAsgStrategy`) splits the pattern on `*` and turns each piece of text into a separate filter ANDed with the others: `piece*` for an anchored first piece, `*piece` for an anchored last one, `*piece*` otherwise (an `eq` on the ngrams field where the index has one). The order and the overlap of the pieces are lost. `p.name =~ '.*a.*b.*'` also matches "ba", and `'a.*a'` matches "a".
 - **A pattern that is only gaps** (`=~ '.*'`) leaves no piece, so no filter is added: nodes without the property stay in the answer, where Cypher keeps none.

@@ -42,6 +42,7 @@ public class PageDriverBaseCursorEndTest {
     /** the states written to the saved cursor, in order */
     private final List<String> saved = new ArrayList<>();
     private int pointsInTimeDeleted;
+    private int pointInTimeExtended;
     private CursorResource resource;
 
     private final InMemoryResourceStore store = new InMemoryResourceStore() {
@@ -141,7 +142,7 @@ public class PageDriverBaseCursorEndTest {
                 CreateQueryRequestMetadata.StorageType._volatile, "q", "q", false, System.currentTimeMillis(), 60_000), null));
         resource = new CursorResource("1", new LoggingCursor(cursor, LoggerFactory.getLogger(getClass()), new MetricRegistry()), null, null);
         store.addCursorResource("q", resource);
-        if (pointInTime) PointInTimes.register(CONTEXT, new PointInTimes.Handle("pit", 1000, () -> pointsInTimeDeleted++));
+        if (pointInTime) PointInTimes.register(CONTEXT, new PointInTimes.Handle("pit", 0, () -> pointInTimeExtended++, () -> pointsInTimeDeleted++));
     }
 
     private void page() {
@@ -163,6 +164,14 @@ public class PageDriverBaseCursorEndTest {
     @After
     public void tearDown() {
         PointInTimes.forget(CONTEXT);
+    }
+
+    @Test
+    public void testPointInTimeIsExtendedWithEachPageAlsoOfACursorWithoutALease() {
+        cursor(new OneRowPages(3), true);
+        page();
+        page();
+        assertEquals(2, pointInTimeExtended);
     }
 
     @Test
