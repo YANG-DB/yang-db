@@ -74,7 +74,8 @@ Answer three questions before you start:
 The engine gets one IAM role (the stack creates it and prints its ARN as `TaskRoleArn`). It needs:
 
 - **read** on your indices: search, get, scroll, point in time, mappings, and `indices:admin/get` (in
-  the shipped `fgac-role.json`), which from 0.23.0 a consistent cursor on two or more indices or aliases needs (Q151);
+  the shipped `fgac-role.json`), which from 0.23.0 a consistent cursor on two or more indices or aliases needs (Q151). **A custom role
+  without it loses those cursors**, also when going on with one that an older engine opened, so add it before you upgrade;
   the target index of a transform you run yourself ([F51.3](../revival/F51_3_MATERIALIZED_ENTITIES.md)) needs no more. Letting the
   engine run it needs [the permissions below](#materialized-entities);
 - **write** only on the engine's own indices: `.idgenerator`, `fuse_system`, and `projection*` for saved results
@@ -599,7 +600,8 @@ future edit of the `TargetGroupAttributes` block.
   plan has no join. Other cursors (graph, count, find paths, neighbourhood) answer `409` with the reason; their saved
   pages are still read.
 - The Point in Time has not expired: it stays open for the query's `ttl` after its last
-  extension, by a search, a page or a heartbeat (Q170: at most 10 seconds before the last page). The query has not expired either: such
+  extension, by a search, a page or a heartbeat (Q170: the engine extends it with a search for no rows, at most every 10 seconds, so a
+  long read of saved rows no longer lets it expire; it needs only `read`; at most 10 seconds before the last page). The query has not expired either: such
   a cursor moves the expiry of its `_volatile` query with every page and heartbeat, and one `ttl` after the last one
   another task answers `404`. Set a `ttl` longer than the lease plus a client's longest pause; for a projection, longer
   than it takes to notice that its task is gone.

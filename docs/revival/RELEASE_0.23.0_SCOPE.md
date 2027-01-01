@@ -1,6 +1,6 @@
 # Release 0.23.0 scope: business entities and scale (DRAFT)
 
-Status: **draft, 2026-12-29, for the owner to approve; updated 2026-12-31 with what has merged on `main`.** The scope is not decided; items marked merged are on `main` and in no release yet. Items and their status come from the
+Status: **prepared 2026-12-31 (release-prep PR; not tagged, not published).** The scope was settled by what merged; the table below is the original draft, with status refreshed. Items marked merged are in the prepared release; the notes are [v0.23.0](../releases/v0.23.0.md). Items and their status come from the
 [ROADMAP](ROADMAP.md) and [KNOWN_ISSUES](KNOWN_ISSUES.md).
 
 ## Goal
@@ -31,11 +31,11 @@ A size marked ~ is this draft's own guess. Cloud bills are **not measured** and 
 | **F35.3b** 8-check AWS verification | all 8 "not run"; keep sticky sessions until then | not estimated | Sonnet, Haiku watches | not estimated | two Fargate tasks behind a balancer | **yes** |
 | **F18** pushdown for hops with derived ends | **merged 2026-12-31 (#673, #675)**; speed not measured | 3 | Opus | $15-18 | 0.22 slices (done) | no |
 | **F39** `RETURN` expressions | not built | 3 | Opus | $15-18 | design note; after the F18 pushdown | no |
-| **Q115** decimal `sum` / `avg` in OpenSearch | by design uses the slow way | ~2 | Opus | $10-12 | question 3 | no (a measurement: yes) |
+| **Q115** decimal `sum` / `avg` in OpenSearch | **merged 2026-12-31 (#681)**; speed not measured | ~2 | Opus | $10-12 | question 3 | no (a measurement: yes) |
 | **OpenTelemetry** step 1 | not built | 3 | Opus | $22-45 | new dependency; agent or SDK is open | no |
 | **F49** constraints for the planner | not built; changes plans | 5 | Opus | $37-75 | design note | no |
 | Join transfer, step 0: measure | not run | 3 | Sonnet; Opus reads | $15-18 | none | no |
-| Smaller bugs: table below, rows 7 to 12 | open, except Q110 (removed) | ~5 | Opus 3, Sonnet 2 | $21-24 | none | no |
+| Smaller bugs: table below, rows 7 to 12 | done in the prepared release (Q110 removed; Q113 to Q116, Q118 fixed; Q117 partly) | ~5 | Opus 3, Sonnet 2 | $21-24 | none | no |
 
 Reason: useful, but the release stands without them. The cloud checks come first because they are mostly built and test what is already released.
 
@@ -70,10 +70,10 @@ Reason: the largest cost and cloud time, and most wait for a measurement or a de
 | 7 | Q114 `float` in the ontology, `double` in the index | sums differ from the 8th digit | reproduced by a test, **fixed** 2026-12-31 (#680) | ~1 |
 | 8 | Q110 promise controller | failed search looks empty; no shipped configuration | decided: deleted (see Release notes: removed) | ~0 |
 | 9 | Q113 `SnifferFuseClient` | stops finding engines after one error | reproduced by tests, **fixed** 2026-12-31 (#680) | ~1 |
-| 10 | Q116 direct scripts | a test can be wrong about its expected value | code | ~1 |
-| 11 | Q117 Google Cloud harness | long wait, leftover file; 100M cause unknown | one part run, the rest code | ~1 |
-| 12 | Q118 test gap | none today | code | in row 11 |
-| - | Q115 decimal `sum` / `avg` | right but slow | code; decimals not measured | see above |
+| 10 | Q116 direct scripts | a test can be wrong about its expected value | code; **fixed** 2026-12-31 (#679) | ~1 |
+| 11 | Q117 Google Cloud harness | long wait, leftover file; 100M cause unknown | one part run, the rest code; **partly fixed** 2026-12-31 (#679), the two causes stay open | ~1 |
+| 12 | Q118 test gap | none today | code; **fixed** 2026-12-31 (#679) | in row 11 |
+| - | Q115 decimal `sum` / `avg` | right but slow | code; decimals not measured; **fixed** 2026-12-31 (#681) | see above |
 
 **Not ranked here, older and still open:** Q94 (`mapping/register` says "registered" when the ontology was not written) and the SPARQL part of Q36 (goes with F45, which isn't in this draft).
 
@@ -89,16 +89,16 @@ Q88 is fixed for saved queries and cursors (0.21.0). KNOWN_ISSUES doesn't say wh
 6. **Size:** is a must-have of about 19 units fine, and is there a target date or a budget cap?
 7. **1 TB run:** does it stay after 0.23.0?
 
-## Merged on `main`, not in 0.22.2 (2026-12-31)
+## In 0.23.0 (merged on `main` after 0.22.2, 2026-12-31)
 
-Q111, Q119, Q120 and Q129 fixed (Q82, Q90, Q108, Q109 and Q112 are on main too and were released in 0.22.2); Q110 removed; F48 first slice (#672); F51.3 first slice (#671) and engine slice (#674); F18 slice 4 (#673, #675, with Q131 and Q133 fixed). Follow-ups filed: Q121 to Q128 (#670), Q130, Q132, Q134. Not built: F49, F39, OpenTelemetry, Terraform part 2, the 1 TB run, the cloud checks. SPARQL (F45) has its own release, [0.25.0](RELEASE_0.25.0_SCOPE.md).
+Q111, Q119, Q120 and Q129 fixed (Q82, Q90, Q108, Q109 and Q112 are on main too and were released in 0.22.2); Q110 removed; F48 first slice (#672); F51.3 first slice (#671) and engine slice (#674); F18 slice 4 (#673, #675, with Q131 and Q133 fixed). Follow-ups filed: Q121 to Q128 (#670), Q130, Q135 to Q137, Q150, Q152, Q153. Also fixed since: Q113 and Q114 (#680), Q115 (#681), Q116 to Q118 (#679), Q132, Q134 and Q151 (#682), Q170 (#678). Q150 ships open by the owner's decision. Not built: F49, F39, OpenTelemetry, Terraform part 2, the 1 TB run, the cloud checks. SPARQL (F45) has its own release, [0.25.0](RELEASE_0.25.0_SCOPE.md).
 
-## Release notes: changed
+## Release notes: changed (final text in [v0.23.0](../releases/v0.23.0.md))
 
 - **`sum` and `avg` of decimals are computed by OpenSearch** (KNOWN_ISSUES Q115), like those of whole numbers; before, the engine read every match. **The last digits can differ** from exact decimal arithmetic, from 0.22's answer and between two runs. Don't compare them with `=`; for money, store whole cents in a `long`. If the numbers nearly cancel out, the engine still adds them itself. Speed for decimals: not measured.
 
-## Release notes: removed
+## Release notes: removed (final text in [v0.23.0](../releases/v0.23.0.md))
 
 - **The "promise" controllers** (KNOWN_ISSUES Q110) are removed: `PromiseElementVertexController`, `PromiseElementEdgeController`, `PromiseVertexController` and `PromiseVertexFilterController`, with the appenders, contexts and converters only they used, the `promise` `M1ElasticUniGraphProvider` that wired them, and their tests. `PromiseVertexController` turned any failed search into an empty answer.
 - **Nothing shipped used them.** No distribution or example configuration named the `promise` provider; only two test configurations did (`application.engine2.dev.conf`, `application.engine2.dev.M2.conf` in `fuse-service/src/test/conf`), which are removed too. The standard path (`discrete`) is unchanged.
-- **If you used them:** a configuration with `fuse.unigraph_provider = com.yangdb.fuse.executor.ontology.promise.M1ElasticUniGraphProvider` no longer starts. Switch it to `com.yangdb.fuse.executor.ontology.discrete.M1ElasticUniGraphProvider` (and the `discrete` plan translator), or stay on 0.22.x.
+- **If you used them:** a configuration with `<assembly>.unigraph_provider` (for example `Dragons.unigraph_provider`) = `com.yangdb.fuse.executor.ontology.promise.M1ElasticUniGraphProvider` no longer starts. Switch it to `com.yangdb.fuse.executor.ontology.discrete.M1ElasticUniGraphProvider` (and the `discrete` plan translator), or stay on 0.22.x.
