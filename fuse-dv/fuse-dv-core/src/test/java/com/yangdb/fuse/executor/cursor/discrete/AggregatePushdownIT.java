@@ -207,7 +207,7 @@ public class AggregatePushdownIT implements BaseITMarker {
     private static void openPointInTime() {
         String pit = client.execute(CreatePitAction.INSTANCE, new CreatePitRequest(TimeValue.timeValueMinutes(1), false, INDEX))
                 .actionGet().getId();
-        PointInTimes.register(PointInTimes.cursorContext("countQuery", "1"), new PointInTimes.Handle(pit, 60_000,
+        PointInTimes.register(PointInTimes.cursorContext("countQuery", "1"), new PointInTimes.Handle(pit, 60_000, answered -> { },
                 () -> client.execute(DeletePitAction.INSTANCE, new DeletePitRequest(pit)).actionGet()));
     }
 

@@ -598,7 +598,8 @@ future edit of the `TargetGroupAttributes` block.
 - It is a `paths`, `forwardPaths`, `csv`, `subgraph` or `projection` cursor, on a query without inner queries and whose
   plan has no join. Other cursors (graph, count, find paths, neighbourhood) answer `409` with the reason; their saved
   pages are still read.
-- The Point in Time has not expired: every page extends it by the query's `ttl`. The query has not expired either: such
+- The Point in Time has not expired: it stays open for the query's `ttl` after its last
+  extension, by a search, a page or a heartbeat (Q170: at most 10 seconds before the last page). The query has not expired either: such
   a cursor moves the expiry of its `_volatile` query with every page and heartbeat, and one `ttl` after the last one
   another task answers `404`. Set a `ttl` longer than the lease plus a client's longest pause; for a projection, longer
   than it takes to notice that its task is gone.

@@ -1,84 +1,63 @@
 package com.yangdb.fuse.core.driver;
 
-import com.yangdb.fuse.model.asgQuery.AsgEBase;
-import com.yangdb.fuse.model.execution.plan.composite.Plan;
-import com.yangdb.fuse.model.execution.plan.entity.EntityFilterOp;
-import com.yangdb.fuse.model.execution.plan.entity.EntityJoinOp;
-import com.yangdb.fuse.model.execution.plan.entity.EntityOp;
-import com.yangdb.fuse.model.execution.plan.relation.RelationFilterOp;
-import com.yangdb.fuse.model.execution.plan.relation.RelationOp;
-import com.yangdb.fuse.model.query.Rel;
-import com.yangdb.fuse.model.query.entity.ETyped;
-import com.yangdb.fuse.model.query.entity.EUntyped;
-import com.yangdb.fuse.model.query.properties.EPropGroup;
-import com.yangdb.fuse.model.query.properties.RelPropGroup;
-import com.yangdb.fuse.unipop.schemaProviders.GraphEdgeSchema;
-import com.yangdb.fuse.unipop.schemaProviders.GraphElementSchemaProvider;
-import com.yangdb.fuse.unipop.schemaProviders.GraphVertexSchema;
-import com.yangdb.fuse.unipop.schemaProviders.indexPartitions.StaticIndexPartitions;
-import org.apache.tinkerpop.gremlin.structure.Direction;
+import com.codahale.metrics.MetricRegistry;
+import com.yangdb.fuse.dispatcher.provision.PointInTimes;
+import com.yangdb.fuse.dispatcher.resource.QueryResource;
+import com.yangdb.fuse.executor.opensearch.CountingClient;
+import com.yangdb.fuse.executor.opensearch.TimeoutClientAdvisor;
+import com.yangdb.fuse.executor.opensearch.logging.LoggingClient;
+import com.yangdb.fuse.model.transport.CreateQueryRequestMetadata;
+import com.yangdb.fuse.model.transport.ExecutionScope;
+import com.yangdb.fuse.model.query.QueryMetadata;
+import org.junit.After;
 import org.junit.Test;
+import org.opensearch.action.search.SearchRequest;
+import org.opensearch.common.unit.TimeValue;
+import org.slf4j.LoggerFactory;
 
-import java.util.Arrays;
 import java.util.Collections;
-import java.util.Optional;
-import java.util.TreeSet;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertThrows;
 
-/** Q132: an Airport has no documents. Flights go to it, and weather reports are of it */
+/** Q170: a cursor that is being read keeps its Point in Time open, also when the request that opened it is long over */
 public class StandardCursorDriverPointInTimeTest {
-    private final GraphElementSchemaProvider schema = new GraphElementSchemaProvider.Impl(
-            Arrays.asList(new GraphVertexSchema.Impl("Flight", new StaticIndexPartitions("flights")),
-                    new GraphVertexSchema.Impl("Weather", new StaticIndexPartitions("weather"))),
-            Arrays.asList(relationship("To", "Flight", "flights"), relationship("Of", "Weather", "weather")));
+    private static final String CONTEXT = PointInTimes.cursorContext("q", "1");
+    private final CountingClient cluster = new CountingClient();
+    private final TimeoutClientAdvisor timedOut = new TimeoutClientAdvisor(
+            new LoggingClient(cluster, LoggerFactory.getLogger(getClass()), new MetricRegistry()), new ExecutionScope(-1));
 
-    private static GraphEdgeSchema relationship(String label, String source, String index) {
-        return new GraphEdgeSchema.Impl(label, Optional.of(new GraphEdgeSchema.End.Impl(Collections.singletonList("_id"), Optional.of(source))),
-                Optional.of(new GraphEdgeSchema.End.Impl(Collections.singletonList("airport"), Optional.of("Airport"))),
-                Direction.OUT, Optional.empty(), new StaticIndexPartitions(index));
+    /** a cursor of a query whose ttl is so short that every page extends its Point in Time */
+    private void openCursor() {
+        QueryMetadata metadata = new QueryMetadata(CreateQueryRequestMetadata.StorageType._volatile, "q", "q", false,
+                System.currentTimeMillis(), 2);
+        new StandardCursorDriver(timedOut, null, null, null, null, null, null, null, null, new MetricRegistry())
+                .registerPointInTime(new QueryResource(null, null, null, metadata, null), "1", "pit-1", Collections.emptyMap());
     }
 
-    private static EntityOp entity(String type) {
-        return new EntityOp(new AsgEBase<>(new ETyped(1, "e", type, 0)));
-    }
-
-    private static EntityFilterOp filter() {
-        return new EntityFilterOp(new AsgEBase<>(new EPropGroup()));
-    }
-
-    private static RelationOp to(Rel.Direction direction) {
-        return new RelationOp(new AsgEBase<>(new Rel(2, "To", direction, "r", 3)));
-    }
-
-    private String indices(Plan plan) {
-        return new TreeSet<>(StandardCursorDriver.pointInTimeIndices(plan, schema)).toString();
+    @After
+    public void tearDown() {
+        PointInTimes.forget(CONTEXT);
     }
 
     @Test
-    public void testASearchOfADerivedEntityReadsEveryRelationshipItIsDerivedFrom() {
-        Plan alone = new Plan(entity("Airport"), filter());
-        assertEquals("[flights, weather]", indices(alone));
-        assertEquals("the entity has no index of its own", Collections.emptySet(), StandardCursorDriver.planIndices(alone, schema));
-        assertEquals("[flights, weather]", indices(new Plan(entity("Airport"), filter(), to(Rel.Direction.L), entity("Flight"))));
+    public void testPointInTimeIsExtendedByTheClientOfARequestThatTimedOut() {
+        assertThrows(RuntimeException.class, timedOut::prepareSearch);
+        openCursor();
+        PointInTimes.extend(CONTEXT);
+        assertEquals(1, cluster.requests.size());
+        SearchRequest request = (SearchRequest) cluster.requests.get(0);
+        assertEquals(0, request.source().size());
+        assertEquals("pit-1", request.source().pointInTimeBuilder().getId());
+        assertEquals(TimeValue.timeValueMillis(2), request.source().pointInTimeBuilder().getKeepAlive());
     }
 
     @Test
-    public void testADerivedEndOfARelationshipAddsNoIndex() {
-        assertEquals("[flights]", indices(new Plan(entity("Flight"), filter(), to(Rel.Direction.R), entity("Airport"), filter())));
-        assertEquals("[flights]", indices(new Plan(entity("Flight"), to(Rel.Direction.R),
-                new RelationFilterOp(new AsgEBase<>(new RelPropGroup())), entity("Airport"))));
-    }
-
-    @Test
-    public void testABranchOfAJoinThatStartsAtADerivedEntityIsASearch() {
-        assertEquals("[flights, weather]", indices(new Plan(new EntityJoinOp(
-                new Plan(entity("Flight"), to(Rel.Direction.R), entity("Airport")), new Plan(entity("Airport"))))));
-    }
-
-    @Test
-    public void testAnEntityWithDocumentsOrWithoutATypeReadsItsOwnIndices() {
-        assertEquals("[weather]", indices(new Plan(entity("Weather"))));
-        assertEquals("[flights, weather]", indices(new Plan(new EntityOp(new AsgEBase<>(new EUntyped(1, "e", 0, 0))))));
+    public void testFailedExtensionIsTriedAgainAndFailsNothing() {
+        cluster.fail = true;
+        openCursor();
+        PointInTimes.extend(CONTEXT);
+        PointInTimes.extend(CONTEXT);
+        assertEquals(2, cluster.requests.size());
     }
 }

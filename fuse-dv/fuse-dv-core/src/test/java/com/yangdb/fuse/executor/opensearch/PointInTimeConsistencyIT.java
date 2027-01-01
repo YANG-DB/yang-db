@@ -84,7 +84,7 @@ public class PointInTimeConsistencyIT implements BaseITMarker {
     public void aConsistentCursorDoesNotSeeWritesMadeBetweenItsSearches() {
         String pit = client.execute(CreatePitAction.INSTANCE,
                 new CreatePitRequest(TimeValue.timeValueMinutes(1), false, INDEX)).actionGet().getId();
-        PointInTimes.register(CONSISTENT, new PointInTimes.Handle(pit, 60_000,
+        PointInTimes.register(CONSISTENT, new PointInTimes.Handle(pit, 60_000, answered -> { },
                 () -> client.execute(DeletePitAction.INSTANCE, new DeletePitRequest(pit)).actionGet()));
 
         // page size 7: several search_after pages per search
@@ -111,7 +111,7 @@ public class PointInTimeConsistencyIT implements BaseITMarker {
                     Arrays.asList(airportOf("To", FLIGHTS), airportOf("Of", WEATHER)));
             String pit = client.execute(CreatePitAction.INSTANCE,
                     new CreatePitRequest(TimeValue.timeValueMinutes(1), false, FLIGHTS, WEATHER)).actionGet().getId();
-            PointInTimes.register(CONSISTENT, new PointInTimes.Handle(pit, 60_000,
+            PointInTimes.register(CONSISTENT, new PointInTimes.Handle(pit, 60_000, answered -> { },
                     () -> client.execute(DeletePitAction.INSTANCE, new DeletePitRequest(pit)).actionGet()));
             client.prepareDelete(WEATHER, "3").setRefreshPolicy(WriteRequest.RefreshPolicy.IMMEDIATE).get();
             for (int i = 0; i < 20; i++) {

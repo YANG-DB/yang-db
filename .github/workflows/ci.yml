@@ -379,6 +379,8 @@ jobs:
         env:
           # Q54: the parent circuit breaker tripped 4 times on 512 MB and 256 times on 1 GB (answers 429); the runner has room
           OS_JAVA_OPTS: -Xms2g -Xmx2g
+          # an expired Point in Time is gone at once, not at the next sweep up to a minute later (cursor_handover.py)
+          OS_KEEP_ALIVE_INTERVAL: 1s
         run: |
           sudo sysctl -w vm.max_map_count=262144
           docker compose -f docker-compose-os.yml up -d opensearch fuse

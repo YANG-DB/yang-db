@@ -26,6 +26,7 @@ import com.google.inject.Inject;
 import com.google.inject.Provider;
 import com.yangdb.fuse.dispatcher.cursor.CompositeCursorFactory;
 import com.yangdb.fuse.dispatcher.cursor.CreateCursorRequestDeserializer;
+import com.yangdb.fuse.dispatcher.provision.PointInTimes;
 import com.yangdb.fuse.dispatcher.resource.CursorLease;
 import com.yangdb.fuse.dispatcher.resource.CursorPosition;
 import com.yangdb.fuse.dispatcher.resource.CursorResource;
@@ -850,7 +851,9 @@ public class PersistentResourceStore implements ResourceStore {
         final long interval = Math.max(100, cursorLeaseMillis / 3);
         final java.util.concurrent.ScheduledFuture<?> beat = HEARTBEATS.scheduleWithFixedDelay(() -> {
             try {
-                renewCursor(query, cursor);
+                if (renewCursor(query, cursor)) {
+                    PointInTimes.extend(PointInTimes.cursorContext(query.getId(), cursor.getCursorId()));
+                }
             } catch (RuntimeException e) {
                 //the write after the page tells whether the cursor is still held
                 LOGGER.warn("heartbeat of cursor {}/{} not written: {}", query.getId(), cursor.getCursorId(), e.toString());

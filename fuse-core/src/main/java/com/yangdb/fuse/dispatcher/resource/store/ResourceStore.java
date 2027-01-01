@@ -102,7 +102,8 @@ public interface ResourceStore extends Predicate<CreateQueryRequest.StorageType>
     }
 
     /**
-     * F35.3b: renew the heartbeat of a cursor while a page of it is read, however long that takes
+     * F35.3b: renew the heartbeat of a cursor, and extend its Point in Time (Q170), while a page of it is read or waits to
+     * be, however long that takes
      *
      * @return stops it
      */

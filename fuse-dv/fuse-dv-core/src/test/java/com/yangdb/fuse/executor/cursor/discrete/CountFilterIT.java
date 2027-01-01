@@ -163,7 +163,7 @@ public class CountFilterIT implements BaseITMarker {
     private static void openPointInTime(String... indices) {
         String pit = client.execute(CreatePitAction.INSTANCE, new CreatePitRequest(TimeValue.timeValueMinutes(1), false, indices))
                 .actionGet().getId();
-        PointInTimes.register(CURSOR, new PointInTimes.Handle(pit, 60_000,
+        PointInTimes.register(CURSOR, new PointInTimes.Handle(pit, 60_000, answered -> { },
                 () -> client.execute(DeletePitAction.INSTANCE, new DeletePitRequest(pit)).actionGet()));
     }
     //endregion
