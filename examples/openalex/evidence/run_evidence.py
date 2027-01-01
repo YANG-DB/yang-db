@@ -34,7 +34,8 @@ def whole_answer(url, resp):
     shards = resp.get("_shards") or {}
     missing = (shards.get("total") or 0) - (shards.get("successful") or 0)
     if missing > 0 or resp.get("timed_out"):
-        raise RuntimeError(f"incomplete answer from {url.split('?')[0]}: {'timed out, ' if resp.get('timed_out') else ''}{max(missing, 0)} shards failed or are unavailable")
+        why = "; ".join(f"{f.get('index')}: {(f.get('reason') or {}).get('type')}" for f in (shards.get("failures") or [])[:3])
+        raise RuntimeError(f"incomplete answer from {url.split('?')[0]}: {'timed out, ' if resp.get('timed_out') else ''}{max(missing, 0)} shards failed or are unavailable" + (f" ({why})" if why else ""))
     return resp
 
 
