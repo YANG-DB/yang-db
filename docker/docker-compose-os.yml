@@ -28,6 +28,8 @@ services:
       - node.name=opensearch
       - discovery.type=single-node
       - bootstrap.memory_lock=true
+      # how often OpenSearch closes expired scrolls and Points in Time (1m is its default)
+      - search.keep_alive_interval=${OS_KEEP_ALIVE_INTERVAL:-1m}
       - "OPENSEARCH_JAVA_OPTS=${OS_JAVA_OPTS:--Xms512m -Xmx512m}"
       - "DISABLE_INSTALL_DEMO_CONFIG=true"
       - "DISABLE_SECURITY_PLUGIN=true"

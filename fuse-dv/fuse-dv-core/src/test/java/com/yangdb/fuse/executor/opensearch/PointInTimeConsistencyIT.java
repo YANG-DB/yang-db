@@ -55,7 +55,7 @@ public class PointInTimeConsistencyIT implements BaseITMarker {
     public void aConsistentCursorDoesNotSeeWritesMadeBetweenItsSearches() {
         String pit = client.execute(CreatePitAction.INSTANCE,
                 new CreatePitRequest(TimeValue.timeValueMinutes(1), false, INDEX)).actionGet().getId();
-        PointInTimes.register(CONSISTENT, new PointInTimes.Handle(pit, 60_000,
+        PointInTimes.register(CONSISTENT, new PointInTimes.Handle(pit, 60_000, answered -> { },
                 () -> client.execute(DeletePitAction.INSTANCE, new DeletePitRequest(pit)).actionGet()));
 
         // page size 7: several search_after pages per search
