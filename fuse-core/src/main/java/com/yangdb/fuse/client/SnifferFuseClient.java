@@ -127,7 +127,7 @@ public class SnifferFuseClient implements FuseClient{
         scheduler.scheduleAtFixedRate(this::refresh, delay, period, TimeUnit.MILLISECONDS);
     }
 
-    /** the scheduler drops a task that throws, so a failed refresh leaves the engines as they are until the next one */
+    /** the scheduler drops a task that throws, so a failed refresh ends here; the engines listed before stay until they expire */
     private void refresh() {
         try {
             loadClusterState();

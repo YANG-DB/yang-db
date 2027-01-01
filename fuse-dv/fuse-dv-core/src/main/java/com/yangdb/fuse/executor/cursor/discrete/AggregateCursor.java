@@ -96,7 +96,7 @@ public class AggregateCursor extends BaseCursor {
     /** the types of a field that holds whole numbers only */
     static final Set<String> WHOLE_NUMBERS = Set.of("long", "integer", "short", "byte");
     private static final String WHOLE = "whole";
-    /** the types of a field that holds other numbers in 64 bits */
+    /** the other types of a field that holds 64 bits; an unsigned_long may pass the range of a long */
     private static final Set<String> WIDE_NUMBERS = Set.of("double", "scaled_float", "unsigned_long");
     private static final String WIDE = "wide";
     /** matches read from the traversal per call */
