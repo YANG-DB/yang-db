@@ -280,20 +280,22 @@ def projection_takeover(one, two, opensearch, query, kill_cmd):
     """engine 1 is killed while it runs projections; it stays down"""
     load_many(opensearch, KILLED)
     text, ttl = "MATCH (p:Probe) RETURN p", 45000
-    posted = time.time()
     moved = query("projection-moved", text, NAME, ttl)
     changed, scroll, graph = (query(f"projection-{name}", text, NAME) for name in ("changed", "scroll", "graph"))
     # pages of one row: slow enough to be killed halfway
-    moved_cursor, changed_cursor = start_projection(one, moved, 1), start_projection(one, changed, 1)
+    moved_cursor = start_projection(one, moved, 1)
+    started = time.time()
+    changed_cursor = start_projection(one, changed, 1)
     scroll_cursor, graph_cursor = start_projection(one, scroll, 1000, False), open_cursor(one, graph, "graph")
     # the saved expiry moves after a third of a lease (10 s), and the Point in Time's with it, so once before the engine
     # is gone. Its only search was at the start: 10,000 rows are read ahead
-    halfway = [progress_of(one, query_id, lambda p: p["rows"] >= 1000 and time.time() > posted + 13) for query_id in (moved, changed)]
+    halfway = [progress_of(one, query_id, lambda p: p["rows"] >= 1000 and time.time() > started + 13) for query_id in (moved, changed)]
     check("both projections are running", all(p["state"] == "running" and 1000 <= p["rows"] < KILLED for p in halfway),
           " | ".join(told(p) for p in halfway))
     refused_for_now("engine 1 runs the projection, engine 2 is asked for a page", lambda: next_page(two, moved, moved_cursor, 2))
     subprocess.run(kill_cmd, shell=True, check=True)
     wait = refused_for_now("the same right after engine 1 was killed", lambda: next_page(two, moved, moved_cursor, 2))
+    lease_over = time.time() + wait + 1
     for name, query_id, cursor in (("projection on a scroll", scroll, scroll_cursor), ("graph cursor", graph, graph_cursor)):
         refused_for_good(f"a {name}", lambda: next_page(two, query_id, cursor, 2), "Point in Time")
     first_run = saved_rows(opensearch, moved)
@@ -307,7 +309,7 @@ def projection_takeover(one, two, opensearch, query, kill_cmd):
     http("POST", f"{opensearch}/fuse_system/_update/{changed}%2F{changed_cursor}", {"doc": {"pointInTime": pit}})
     # past the ttl since that search by more than the sweep of expired Points in Time takes (OS_KEEP_ALIVE_INTERVAL=1s
     # in CI), and short of the ttl since the expiry moved
-    time.sleep(max(wait + 1, posted + ttl / 1000 + 5 - time.time()))
+    time.sleep(max(0, lease_over - time.time(), started + ttl / 1000 + 5 - time.time()))
 
     e, said = refusal(lambda: next_page(two, moved, moved_cursor, 500))
     check("after the lease, and the ttl of its query, engine 2 runs the projection again", e is None and said == "0 rows", said)

@@ -70,8 +70,7 @@ public final class PointInTimes {
 
         private synchronized void extend() {
             final long now = System.nanoTime();
-            final long interval = Math.min(keepAliveMillis / 3, MOST_MILLIS_BETWEEN_EXTENSIONS);
-            if (now - extendedAt >= TimeUnit.MILLISECONDS.toNanos(interval)) {
+            if (now - extendedAt >= TimeUnit.MILLISECONDS.toNanos(millisBetweenExtensions(keepAliveMillis))) {
                 extendedAt = now;
                 extend.run();
             }
@@ -83,6 +82,10 @@ public final class PointInTimes {
                 release.run();
             }
         }
+    }
+
+    static long millisBetweenExtensions(long keepAliveMillis) {
+        return Math.min(keepAliveMillis / 3, MOST_MILLIS_BETWEEN_EXTENSIONS);
     }
 
     public static String cursorContext(String queryId, String cursorId) {

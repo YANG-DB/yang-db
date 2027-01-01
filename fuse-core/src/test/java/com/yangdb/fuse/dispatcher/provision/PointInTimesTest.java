@@ -63,6 +63,12 @@ public class PointInTimesTest {
     }
 
     @Test
+    public void testPointInTimeIsExtendedAsOftenAsTheLeaseOfItsQueryOrMore() {
+        Assert.assertEquals(10_000, PointInTimes.millisBetweenExtensions(3_600_000));
+        Assert.assertEquals(3_000, PointInTimes.millisBetweenExtensions(9_000));
+    }
+
+    @Test
     public void testPointInTimeIsNotExtendedOnEveryPage() {
         AtomicInteger extensions = new AtomicInteger();
         String cursor = PointInTimes.cursorContext("qE", "2");
