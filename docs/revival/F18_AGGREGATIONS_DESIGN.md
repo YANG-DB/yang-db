@@ -397,17 +397,26 @@ anything isn't certain, the fold counts, and the engine's log says why (`the agg
 | Property | `sum`, `avg` | `min`, `max` | Why |
 |---|---|---|---|
 | `int`, `long` | pushed below 2^53 | pushed below 2^53 | every whole number below 2^53 is exact in a double |
-| `double` | fold | pushed | OpenSearch rounds at each addition, in the order of the documents, so the last digits can't be proven equal |
-| `float` | fold | fold | the document's text may round to another 32-bit value, as for a `float` key |
+| `double` | pushed since Q115, unless the numbers nearly cancel out (was: fold) | pushed | OpenSearch rounds as it adds, in the order of the documents, so the last digits can't be proven equal |
+| `float` | as `double` | fold | the document's text may round to another 32-bit value, as for a `float` key |
 | `date` | refused | pushed | milliseconds, exact in a double |
 
 - **Decimal sums differ from section 4.3**, which pushed them and let the tests allow a small difference. The rule for slice 3 was: not proven
-  equal means the fold. The cost is that `avg(x.price)` over a large type reads its documents. Pushing it, with the difference stated in the docs, is
-  a possible later choice **for the owner**.
+  equal means the fold. The cost was that `avg(x.price)` over a large type read its documents.
+- **The owner decided to push them (Q115, after 0.22.2)**, with the difference stated in the docs. It is the default for everyone, without a setting: section 4.3
+  proposed it that way, and the decision named no opt-in.
+  - **How far off:** `StatsAggregator` adds with a correction (Kahan) in each shard, and `InternalStats` again over the shards (read in the 3.10.1 jar). The
+    error is at most about 2^-50 of the numbers' magnitude, their sum without signs.
+  - **The rule:** if the magnitude is more than 10^6 times the sum, the fold runs. So a pushed sum is within 10^-9 of the exact one, and within about 10^-15
+    if the numbers have one sign. `1e100 + 1 - 1e100` stays 1. The bound on the magnitude is the sum for one sign, else `count × max(abs(min), abs(max))`.
+    One such group sends the whole query to the fold, also a sum of exactly 0. A sum past the range of a double goes there too.
+  - **These bounds are on the indexed numbers.** A document that writes a `float` with many digits, close to the middle of two 32-bit values, may be read by the fold
+    as the neighbouring one (up to 6 × 10^-8 of that value; with numbers that partly cancel out, more of the sum). Not seen; read in the code.
+  - **Speed: not measured.**
 - **The 2^53 check for a sum:** if all numbers have one sign, no partial sum is larger than the final one, so the final one is checked. Otherwise
   `count × max(abs(min), abs(max))` is.
 - **Arrays:** if a property has more values than the nodes that have one, the fold runs. It reads equal values as one, and refuses others.
-- **The fold adds exactly** (`BigDecimal`) and rounds once, so its result doesn't depend on the order of the matches. `sum` past 64 bits, or past a
+- **The fold still adds exactly** (`BigDecimal`) and rounds once, so its result doesn't depend on the order of the matches. `sum` past 64 bits, or past a
   double, is refused; `avg` isn't.
 - **`avg` of whole numbers** is divided in the engine by one function for both ways, from OpenSearch's sum and count.
 - **No value at all:** `sum` is 0 (`0.0` for a decimal property), the others null, as in openCypher.

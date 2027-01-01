@@ -83,7 +83,7 @@ Q88 is fixed for saved queries and cursors (0.21.0). KNOWN_ISSUES doesn't say wh
 
 1. **Cut line:** is "silent errors, F51.3 and F48" the right must-have, or is F49 or OpenTelemetry worth more than F48? Should Q94, Q36 or F45 (SPARQL) come in?
 2. **Cloud runs:** which are approved: aggregations at 10M / 100M on AWS, at 1M / 10M on Google Cloud, the 8-check verification? Each needs your word and its own estimate.
-3. **Q115:** may OpenSearch add decimals if the docs say the last digits can differ? For everyone, or opt-in?
+3. **Q115:** may OpenSearch add decimals if the docs say the last digits can differ? For everyone, or opt-in? Answered: yes, with the caveat in the docs; built for everyone, see Release notes: changed.
 4. **Q110:** answered: delete them (nobody known uses them); done.
 5. **Q108 and Q90:** if Q108's test shows wrong stored dates, or Q90 is easy to fix, do they go out earlier as 0.22.2? Answered: both were released in 0.22.2 (2026-12-31).
 6. **Size:** is a must-have of about 19 units fine, and is there a target date or a budget cap?
@@ -92,6 +92,10 @@ Q88 is fixed for saved queries and cursors (0.21.0). KNOWN_ISSUES doesn't say wh
 ## Merged on `main`, not in 0.22.2 (2026-12-31)
 
 Q111, Q119, Q120 and Q129 fixed (Q82, Q90, Q108, Q109 and Q112 are on main too and were released in 0.22.2); Q110 removed; F48 first slice (#672); F51.3 first slice (#671) and engine slice (#674); F18 slice 4 (#673, #675, with Q131 and Q133 fixed). Follow-ups filed: Q121 to Q128 (#670), Q130, Q132, Q134. Not built: F49, F39, OpenTelemetry, Terraform part 2, the 1 TB run, the cloud checks. SPARQL (F45) has its own release, [0.25.0](RELEASE_0.25.0_SCOPE.md).
+
+## Release notes: changed
+
+- **`sum` and `avg` of decimals are computed by OpenSearch** (KNOWN_ISSUES Q115), like those of whole numbers; before, the engine read every match. **The last digits can differ** from exact decimal arithmetic, from 0.22's answer and between two runs. Don't compare them with `=`; for money, store whole cents in a `long`. If the numbers nearly cancel out, the engine still adds them itself. Speed for decimals: not measured.
 
 ## Release notes: removed
 

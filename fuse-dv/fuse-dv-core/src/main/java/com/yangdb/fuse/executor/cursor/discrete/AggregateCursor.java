@@ -79,7 +79,8 @@ import java.util.stream.StreamSupport;
  * keeps the numbers of each group and not the matches, then orders the groups and returns them as a table. The first page
  * computes every group; later pages read them from memory.
  * <p>
- * OpenSearch computes the groups instead when that is proven to give the same table ({@link AggregatePushdown}).
+ * OpenSearch computes the groups instead when that is proven to give the same table, but for the last digits of a
+ * sum or avg of decimals ({@link AggregatePushdown}).
  * <p>
  * A limit that runs out leaves the numbers incomplete. The answer is then flagged {@code truncated} on every page, with
  * what the cut does to the numbers and how to get the full answer; with {@code onBreach: fail} in the request the call
@@ -383,7 +384,7 @@ public class AggregateCursor extends BaseCursor {
 
     /**
      * ORDER BY (nulls as the largest value, as in Cypher), then the keys in the RETURN's order, so equal groups have one
-     * order whichever way they were counted, then SKIP and LIMIT
+     * order whichever way they were counted (two sums of decimals may be equal in one way only), then SKIP and LIMIT
      */
     private List<List<Object>> ordered(List<List<Object>> rows) {
         List<Order> all = new ArrayList<>(aggregation.getOrderBy());

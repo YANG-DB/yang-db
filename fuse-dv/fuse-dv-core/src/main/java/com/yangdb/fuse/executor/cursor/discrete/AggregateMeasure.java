@@ -82,7 +82,7 @@ final class AggregateMeasure {
     }
 
     /**
-     * the sum or avg of {@code values} values that add up to exactly {@code sum}
+     * the sum or avg of {@code values} values that add up to {@code sum}
      *
      * @param whole they are whole numbers, and then so is their sum; an avg is always a decimal
      */
