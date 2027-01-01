@@ -4,6 +4,7 @@ import org.opensearch.core.xcontent.XContentParser;
 import org.opensearch.common.xcontent.json.JsonXContent;
 import org.opensearch.core.xcontent.NamedXContentRegistry;
 import org.opensearch.core.xcontent.DeprecationHandler;
+import org.opensearch.action.support.IndicesOptions;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -24,9 +25,9 @@ import org.opensearch.action.admin.indices.delete.DeleteIndexRequest;
 import org.opensearch.action.admin.indices.exists.indices.IndicesExistsAction;
 import org.opensearch.action.admin.indices.exists.indices.IndicesExistsRequest;
 import org.opensearch.action.admin.indices.exists.indices.IndicesExistsResponse;
-import org.opensearch.action.admin.indices.alias.get.GetAliasesAction;
-import org.opensearch.action.admin.indices.alias.get.GetAliasesRequest;
-import org.opensearch.action.admin.indices.alias.get.GetAliasesResponse;
+import org.opensearch.action.admin.indices.get.GetIndexAction;
+import org.opensearch.action.admin.indices.get.GetIndexRequest;
+import org.opensearch.action.admin.indices.get.GetIndexResponse;
 import org.opensearch.action.admin.indices.mapping.get.GetMappingsAction;
 import org.opensearch.action.admin.indices.mapping.get.GetMappingsRequest;
 import org.opensearch.action.admin.indices.mapping.get.GetMappingsResponse;
@@ -355,20 +356,21 @@ public class RestBridgeClientTest {
         assertEquals(Arrays.asList("idx"), Arrays.asList(((org.opensearch.client.indices.GetMappingsRequest) lastRequest).indices()));
     }
 
-    /** OpenSearch names the aliases it has with a 404 when another one asked for doesn't exist */
     @Test
-    public void testGetAliasesAnswersTheAliasesThatExist() throws Exception {
-        GetAliasesRequest request = new GetAliasesRequest("open", "missing");
-        org.opensearch.client.GetAliasesResponse response;
+    public void testGetIndexAnswersTheAliasesWithTheirFilters() throws Exception {
+        GetIndexRequest request = client.admin().indices().prepareGetIndex().setIndices("open", "missing")
+                .setIndicesOptions(IndicesOptions.LENIENT_EXPAND_OPEN).request();
+        org.opensearch.client.indices.GetIndexResponse response;
         try (XContentParser parser = JsonXContent.jsonXContent.createParser(NamedXContentRegistry.EMPTY, DeprecationHandler.IGNORE_DEPRECATIONS,
-                "{\"error\":\"alias [missing] missing\",\"status\":404,\"idx\":{\"aliases\":{\"open\":{\"filter\":{\"term\":{\"c\":1}}}}}}")) {
-            response = org.opensearch.client.GetAliasesResponse.fromXContent(parser);
+                "{\"idx\":{\"aliases\":{\"open\":{\"filter\":{\"term\":{\"c\":1}}}},\"mappings\":{},\"settings\":{}}}")) {
+            response = org.opensearch.client.indices.GetIndexResponse.fromXContent(parser);
         }
-        GetAliasesResponse result = roundTrip(GetAliasesAction.INSTANCE, request, response, "getAliasAsync");
-        assertSame(request, lastRequest);
-        assertEquals(java.util.Collections.singleton("idx"), result.getAliases().keySet());
-        assertEquals("open", result.getAliases().get("idx").get(0).alias());
-        assertEquals("{\"term\":{\"c\":1}}", result.getAliases().get("idx").get(0).filter().string());
+        GetIndexResponse result = roundTrip(GetIndexAction.INSTANCE, request, response, "getAsync");
+        org.opensearch.client.indices.GetIndexRequest sent = (org.opensearch.client.indices.GetIndexRequest) lastRequest;
+        assertEquals(Arrays.asList("open", "missing"), Arrays.asList(sent.indices()));
+        assertEquals(IndicesOptions.LENIENT_EXPAND_OPEN, sent.indicesOptions());
+        assertEquals("open", result.aliases().get("idx").get(0).alias());
+        assertEquals("{\"term\":{\"c\":1}}", result.aliases().get("idx").get(0).filter().string());
     }
 
     @Test
@@ -496,7 +498,7 @@ public class RestBridgeClientTest {
                 org.opensearch.index.reindex.DeleteByQueryAction.INSTANCE,
                 CreateIndexAction.INSTANCE, DeleteIndexAction.INSTANCE, IndicesExistsAction.INSTANCE, RefreshAction.INSTANCE,
                 GetSettingsAction.INSTANCE, UpdateSettingsAction.INSTANCE, ForceMergeAction.INSTANCE,
-                PutMappingAction.INSTANCE, GetMappingsAction.INSTANCE, GetAliasesAction.INSTANCE,
+                PutMappingAction.INSTANCE, GetMappingsAction.INSTANCE, GetIndexAction.INSTANCE,
                 PutIndexTemplateAction.INSTANCE, GetIndexTemplatesAction.INSTANCE, DeleteIndexTemplateAction.INSTANCE,
                 ClusterStateAction.INSTANCE, RestCallAction.INSTANCE)), RestBridgeClient.supportedActions());
     }

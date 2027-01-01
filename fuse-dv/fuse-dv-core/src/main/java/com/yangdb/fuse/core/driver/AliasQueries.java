@@ -20,8 +20,6 @@ package com.yangdb.fuse.core.driver;
  * #L%
  */
 
-import com.yangdb.fuse.unipop.controller.discrete.converter.VertexSchemaLabels;
-import org.opensearch.action.admin.indices.alias.get.GetAliasesRequest;
 import org.opensearch.action.support.IndicesOptions;
 import org.opensearch.cluster.metadata.AliasMetadata;
 import org.opensearch.index.query.BoolQueryBuilder;
@@ -32,7 +30,6 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -45,33 +42,15 @@ final class AliasQueries {
     private AliasQueries() {
     }
 
-    /**
-     * per filtered alias among the names, the query of the documents it shows. Empty when no two names share an index:
-     * the Point in Time then keeps the filters itself, and the aliases' definitions are not asked for
-     */
+    /** per filtered alias among the names, the query of the documents it shows; the Point in Time of one name keeps its filter */
     static Map<String, String> of(Client client, Collection<String> names) {
         if (names.size() < 2) {
             return Collections.emptyMap();
         }
-        Set<String> indices = client.admin().indices().prepareGetMappings(names.toArray(new String[0]))
-                .setIndicesOptions(IndicesOptions.LENIENT_EXPAND_OPEN).get().mappings().keySet();
-        List<String> others = names.stream().filter(name -> !indices.contains(name)).collect(Collectors.toList());
-        Set<String> seen = names.stream().filter(indices::contains).collect(Collectors.toCollection(HashSet::new));
-        boolean shared = false;
-        for (String name : others) {
-            for (String index : VertexSchemaLabels.indicesOf(client).apply(name)) {
-                shared |= !seen.add(index);
-            }
-        }
-        return shared ? filtered(client, others) : Collections.emptyMap();
-    }
-
-    private static Map<String, String> filtered(Client client, List<String> names) {
         Map<String, BoolQueryBuilder> shown = new HashMap<>();
         Set<String> filtered = new HashSet<>();
-        // a name that is no alias (a pattern, a data stream, a missing index) is not in the answer
-        client.admin().indices().getAliases(new GetAliasesRequest(names.toArray(new String[0]))).actionGet().getAliases()
-                .forEach((index, aliases) -> {
+        client.admin().indices().prepareGetIndex().setIndices(names.toArray(new String[0]))
+                .setIndicesOptions(IndicesOptions.LENIENT_EXPAND_OPEN).get().aliases().forEach((index, aliases) -> {
                     for (AliasMetadata alias : aliases) {
                         BoolQueryBuilder ofIndex = QueryBuilders.boolQuery().filter(QueryBuilders.termQuery("_index", index));
                         if (alias.filteringRequired()) {

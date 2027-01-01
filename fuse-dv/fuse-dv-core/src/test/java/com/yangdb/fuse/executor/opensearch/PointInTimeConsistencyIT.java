@@ -15,6 +15,15 @@ import com.yangdb.fuse.unipop.schemaProviders.GraphEdgeSchema;
 import com.yangdb.fuse.unipop.schemaProviders.GraphElementSchemaProvider;
 import com.yangdb.fuse.unipop.schemaProviders.indexPartitions.StaticIndexPartitions;
 import org.apache.tinkerpop.gremlin.structure.Direction;
+import org.opensearch.OpenSearchStatusException;
+import org.opensearch.action.ActionRequest;
+import org.opensearch.action.ActionType;
+import org.opensearch.action.admin.indices.get.GetIndexAction;
+import org.opensearch.core.action.ActionListener;
+import org.opensearch.core.action.ActionResponse;
+import org.opensearch.core.rest.RestStatus;
+import org.opensearch.transport.client.Client;
+import org.opensearch.transport.client.FilterClient;
 import org.junit.After;
 import org.junit.Assert;
 import org.junit.Before;
@@ -35,9 +44,11 @@ import org.opensearch.common.unit.TimeValue;
 import org.opensearch.index.query.QueryBuilders;
 import org.opensearch.search.SearchHit;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
@@ -124,13 +135,41 @@ public class PointInTimeConsistencyIT implements BaseITMarker {
             GraphElementSchemaProvider schema = new GraphElementSchemaProvider.Impl(Collections.emptyList(),
                     Arrays.asList(airportOf("To", OPEN_FLIGHTS), airportOf("Of", FLIGHTS)));
             Assert.assertEquals("[1, 2]", airports(schema, NOT_CONSISTENT));
-            PointInTimeCursorDriver.open(client, schema, "pitQuery", new Plan(new EntityOp(new AsgEBase<>(new ETyped(1, "a", "Airport", 0)))));
+            Plan plan = new Plan(new EntityOp(new AsgEBase<>(new ETyped(1, "a", "Airport", 0))));
+            PointInTimeCursorDriver.open(client, schema, "pitQuery", plan);
             Assert.assertTrue(PointInTimes.get(CONSISTENT).isPresent());
             client.prepareDelete(FLIGHTS, "1").setRefreshPolicy(WriteRequest.RefreshPolicy.IMMEDIATE).get();
             Assert.assertEquals("[1, 2]", airports(schema, CONSISTENT));
+            String pit = PointInTimes.get(CONSISTENT).get().getId();
+            PointInTimes.forget(CONSISTENT);
+            PointInTimeCursorDriver.resume(client, schema, "pitQuery", plan, pit);
+            Assert.assertEquals("in another engine task", "[1, 2]", airports(schema, CONSISTENT));
         } finally {
             client.admin().indices().prepareDelete(FLIGHTS).setIndicesOptions(IndicesOptions.lenientExpandOpen()).get();
         }
+    }
+
+    /** a role that may not read the aliases: no rows are better than those an alias hides, and nothing stays open */
+    @Test
+    public void testNoPointInTimeStaysOpenWhenTheAliasesAreRefused() {
+        List<ActionType<?>> sent = new ArrayList<>();
+        Client refusing = new FilterClient(client) {
+            @Override
+            protected <Q extends ActionRequest, R extends ActionResponse> void doExecute(ActionType<R> action, Q request, ActionListener<R> listener) {
+                sent.add(action);
+                listener.onFailure(new OpenSearchStatusException("no permissions for [" + action.name() + "]", RestStatus.FORBIDDEN));
+            }
+        };
+        GraphElementSchemaProvider schema = new GraphElementSchemaProvider.Impl(Collections.emptyList(),
+                Arrays.asList(airportOf("To", FLIGHTS), airportOf("Of", WEATHER)));
+        try {
+            PointInTimeCursorDriver.open(refusing, schema, "pitQuery", new Plan(new EntityOp(new AsgEBase<>(new ETyped(1, "a", "Airport", 0)))));
+            Assert.fail("the aliases were refused");
+        } catch (OpenSearchStatusException e) {
+            Assert.assertEquals(RestStatus.FORBIDDEN, e.status());
+        }
+        Assert.assertEquals(Collections.singletonList(GetIndexAction.INSTANCE), sent);
+        Assert.assertFalse(PointInTimes.get(CONSISTENT).isPresent());
     }
 
     /** two aliases of two indices, each with its own filter, and names that are no alias */

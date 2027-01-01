@@ -4,6 +4,8 @@ import com.codahale.metrics.MetricRegistry;
 import com.yangdb.fuse.core.driver.StandardCursorDriver;
 import com.yangdb.fuse.dispatcher.cursor.Cursor;
 import com.yangdb.fuse.dispatcher.ontology.OntologyProvider;
+import com.yangdb.fuse.dispatcher.resource.CursorPosition;
+import com.yangdb.fuse.dispatcher.resource.CursorResource;
 import com.yangdb.fuse.dispatcher.resource.QueryResource;
 import com.yangdb.fuse.dispatcher.resource.store.ResourceStore;
 import com.yangdb.fuse.executor.ontology.UniGraphProvider;
@@ -39,12 +41,29 @@ public final class PointInTimeCursorDriver extends StandardCursorDriver {
 
     /** for the cursor "1" of this query; released with {@code PointInTimes.releaseQuery} */
     public static void open(Client client, GraphElementSchemaProvider schema, String queryId, Plan plan) {
+        driver(client, schema).createResource(query(queryId, plan), "1", request());
+    }
+
+    /** the same cursor, going on in another engine task that has its document only */
+    public static void resume(Client client, GraphElementSchemaProvider schema, String queryId, Plan plan, String pointInTime) {
+        driver(client, schema).resume(query(queryId, plan), new CursorResource("1", null, null, request())
+                .withPosition(CursorPosition.start(pointInTime, 1L)));
+    }
+
+    private static PointInTimeCursorDriver driver(Client client, GraphElementSchemaProvider schema) {
         ResourceStore store = Mockito.mock(ResourceStore.class);
         when(store.holdsCursor(any(), any())).thenReturn(true);
+        return new PointInTimeCursorDriver(client, store, schema);
+    }
+
+    private static CreatePathsCursorRequest request() {
         CreatePathsCursorRequest request = new CreatePathsCursorRequest();
         request.setConsistent(true);
-        new PointInTimeCursorDriver(client, store, schema).createResource(new QueryResource(null, null,
-                AsgQuery.Builder.start("q", "o").build(), new QueryMetadata(CreateQueryRequestMetadata.StorageType._volatile,
-                queryId, "q", false, 1L, 60_000), new PlanWithCost<>(plan, null)), "1", request);
+        return request;
+    }
+
+    private static QueryResource query(String queryId, Plan plan) {
+        return new QueryResource(null, null, AsgQuery.Builder.start("q", "o").build(),
+                new QueryMetadata(CreateQueryRequestMetadata.StorageType._volatile, queryId, "q", false, 1L, 60_000), new PlanWithCost<>(plan, null));
     }
 }
