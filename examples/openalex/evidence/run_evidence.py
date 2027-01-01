@@ -18,12 +18,25 @@ Usage:  python3 run_evidence.py [--load] [--ks 1,5] [--fuse URL] [--opensearch U
 --load first loads evidence/data (2,000 papers with embeddings) through ../load_openalex.py, replacing the OpenAlex
 indices. Exit status 1 when the ground truth no longer matches the data, the load fails or a request fails.
 """
-import argparse, gzip, json, os, statistics, sys, time, urllib.error, urllib.request
+import argparse, gzip, json, os, re, statistics, sys, time, urllib.error, urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.dirname(HERE))
 import evidence as ev  # noqa: E402
+
+
+def whole_answer(url, resp):
+    """Raises when a _search or _count answered 200 without all its shards or timed out: its numbers would be too low, and a test or
+    example that used them as the expected value would be wrong (KNOWN_ISSUES Q116; the same as in docker/e2e/load_tutorial.py)."""
+    if not isinstance(resp, dict) or not re.search(r"/_(search|count)\b", url):
+        return resp
+    shards = resp.get("_shards") or {}
+    missing = (shards.get("total") or 0) - (shards.get("successful") or 0)
+    if missing > 0 or resp.get("timed_out"):
+        why = "; ".join(f"{f.get('index')}: {(f.get('reason') or {}).get('type')}" for f in (shards.get("failures") or [])[:3])
+        raise RuntimeError(f"incomplete answer from {url.split('?')[0]}: {'timed out, ' if resp.get('timed_out') else ''}{max(missing, 0)} shards failed or are unavailable" + (f" ({why})" if why else ""))
+    return resp
 
 
 def http(method, url, body=None, timeout=300):
@@ -32,7 +45,7 @@ def http(method, url, body=None, timeout=300):
                                  headers={"Content-Type": "application/json", "Accept": "application/json"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
         raw = r.read()
-    return json.loads(raw) if raw else None
+    return whole_answer(url, json.loads(raw)) if raw else None
 
 
 def timed(fn):

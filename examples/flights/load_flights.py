@@ -48,6 +48,19 @@ SAMPLE_MAPPING = {"properties": dict(
     FlightDelay={"type": "boolean"}, FlightTimeMin={"type": "float"})}
 
 
+def whole_answer(url, resp):
+    """Raises when a _search or _count answered 200 without all its shards or timed out: its numbers would be too low, and a test or
+    example that used them as the expected value would be wrong (KNOWN_ISSUES Q116; the same as in docker/e2e/load_tutorial.py)."""
+    if not isinstance(resp, dict) or not re.search(r"/_(search|count)\b", url):
+        return resp
+    shards = resp.get("_shards") or {}
+    missing = (shards.get("total") or 0) - (shards.get("successful") or 0)
+    if missing > 0 or resp.get("timed_out"):
+        why = "; ".join(f"{f.get('index')}: {(f.get('reason') or {}).get('type')}" for f in (shards.get("failures") or [])[:3])
+        raise RuntimeError(f"incomplete answer from {url.split('?')[0]}: {'timed out, ' if resp.get('timed_out') else ''}{max(missing, 0)} shards failed or are unavailable" + (f" ({why})" if why else ""))
+    return resp
+
+
 def http(method, url, body=None, timeout=600):
     """JSON request. `Accept: application/json` is required: without it the API renders Java toString() (A1)."""
     data = body if isinstance(body, bytes) else (json.dumps(body).encode() if body is not None else None)
@@ -55,7 +68,7 @@ def http(method, url, body=None, timeout=600):
                                  headers={"Content-Type": "application/json", "Accept": "application/json"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
         raw = r.read()
-    return json.loads(raw) if raw else None
+    return whole_answer(url, json.loads(raw)) if raw else None
 
 
 # ---------------------------------------------------------------- read the sample data
@@ -211,6 +224,8 @@ def load(fuse, os_url, data, reset, chunk_rows, ontology_file=ONTOLOGY):
             got = http("GET", f"{os_url}/{label.lower()}/_count")["count"]
         except urllib.error.HTTPError as e:
             got = f"HTTP {e.code}"
+        except RuntimeError as e:   # a partial answer (Q116): a FAIL row, not a traceback
+            got = f"incomplete: {e}"
         problems += got != want
         print(f"  {'ok  ' if got == want else 'FAIL'}  {label.lower():12} stored={got}  expected={want}")
     return problems

@@ -2880,6 +2880,40 @@ class StandingDomainCleanup(unittest.TestCase):
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
             sc.main(["--phase", "cleanup", "--endpoint", "x", "--region", "us-east-2"])
 
+    def cleanup_main(self, stage, path, state):
+        sc = self.sc()
+        d = self.FakeDomain(self.SMOKE)
+        sc.Domain = lambda *a, **k: d
+        with contextlib.redirect_stdout(io.StringIO()):
+            try:
+                sc.main(["--phase", "cleanup", "--cleanup-stage", stage, "--standing-domain", "--endpoint", "x", "--region", "us-east-2",
+                         "--results-json", path, "--cleanup-state", state])
+            except SystemExit:
+                pass
+        return sc
+
+    def test_the_cleanup_start_stage_leaves_no_part_way_results_file(self):
+        # Q117: the start stage writes no results; its own row had saved the file with "partial": true
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d)
+        path, state = os.path.join(d, "results.json"), os.path.join(d, "start.json")
+        self.cleanup_main("start", path, state)
+        self.assertFalse(os.path.exists(path))
+        self.assertFalse(os.path.exists(path + ".part"))
+        with open(state) as f:
+            self.assertEqual("start", json.load(f)["stage"])
+
+    def test_the_cleanup_end_stage_writes_the_results_with_both_stages(self):
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d)
+        path, state = os.path.join(d, "results.json"), os.path.join(d, "start.json")
+        self.cleanup_main("start", path, state)
+        self.cleanup_main("end", path, state)
+        with open(path) as f:
+            r = json.load(f)
+        self.assertEqual(["start", "end"], [r["cleanup"]["start"]["stage"], r["cleanup"]["end"]["stage"]])
+        self.assertNotIn("partial", r)
+
 
 class ScaleInput(unittest.TestCase):
     """The `scale` input: off must stay exactly what the smoke test always did; large is a bigger domain and load."""

@@ -35,8 +35,9 @@ if [ "$(basename "$0")" = kubectl ]; then
 '''+STATE+r'''fi
 case "$*" in *"apply -f -"*) cat >> "$CALLS.stdin" ;; esac   # the manifest the script sends
 case "$*" in *"cat /work/checks.log"*) printf '%s\n' "${CHECKS_LOG:-}" ;; esac   # what the client pod's log holds
-case "$*" in *"test -f /work/checks.log"*) [ -z "${FAKE_NO:-}" ] && echo yes || echo no ;; esac
-case "$*" in *"get deployment"*image*) echo "${DEPLOYED:-$DEFAULT_IMAGE}" ;; *"exec -i"*) cat > /dev/null ;; *"get pod"*jsonpath*) echo client-pod ;; esac
+case "$*" in *"test -f /work/checks.log"*) [ -n "${FAKE_UNREACH:-}" ] || { [ -z "${FAKE_NO:-}" ] && echo yes || echo no; } ;; esac   # FAKE_UNREACH: no answer at all
+case "$*" in *"get pod"*range*) printf '%s\n' "${POD_LIST-client-pod Running}" ;; esac   # the client pod by label (POD_LIST="" is no pod)
+case "$*" in *"get deployment"*image*) echo "${DEPLOYED:-$DEFAULT_IMAGE}" ;; *"exec -i"*) cat > /dev/null ;; *"get pod"*jsonpath*) [[ "$*" == *range* ]] || echo client-pod ;; esac
 [ "$(basename "$0")" = gcloud ] || { [ -z "${FAIL_ON:-}" ] || [[ "$*" != *"$FAIL_ON"* ]] || exit 1; exit 0; }
 case "$*" in
     *"clusters list"*resourceLabels*) echo "${LABEL:-}" ;;
@@ -569,6 +570,33 @@ KUBE_CONTEXT=x OUT={shlex.quote(out)} capture_state"""
         self.assertIn("lost /work", r.stderr)
         self.assertLess(len([c for c in calls if "test -f /work/checks.log" in c]), 5, "stopped after two minutes, not after 30")
         self.assertTrue([c for c in calls if "lastState" in c])
+
+    def test_a_client_pod_that_is_gone_is_found_by_label_and_ends_the_wait_with_its_state(self):
+        # every exec fails (the name is gone) and the label lists no pod of that name: stop after 5 minutes, not 30, and print the state
+        r, calls, _ = self.checks_run(CHECK_MINUTES="30", FAKE_UNREACH="1", POD_LIST="client-2 Running")
+        self.assertEqual(1, r.returncode)
+        self.assertIn("is gone or not running", r.stderr)
+        self.assertIn("Reason: OOMKilled", r.stderr)
+        self.assertNotIn("123456789012", r.stderr)
+        self.assertNotIn("did not finish in", r.stderr)
+        self.assertEqual(5, len([c for c in calls if "test -f /work/checks.log" in c]))
+        self.assertTrue([c for c in calls if "describe pod -l app=smoke-client" in c])
+
+    def test_a_client_pod_that_cannot_be_reached_but_is_listed_running_keeps_the_wait_going(self):
+        r, calls, _ = self.checks_run(CHECK_MINUTES="7", FAKE_UNREACH="1")
+        self.assertIn("did not finish in 7 minutes", r.stderr)
+        self.assertNotIn("is gone", r.stderr)
+        self.assertEqual(1, len([c for c in calls if "get pod -l app=smoke-client" in c and "range" in c]), "asked once, at minute 5")
+
+    def test_a_client_pod_being_deleted_is_not_taken_for_a_running_one(self):
+        r, _, _ = self.checks_run(CHECK_MINUTES="6", FAKE_UNREACH="1", POD_LIST="client-pod Running2026-12-31T00:00:00Z")
+        self.assertIn("is gone or not running", r.stderr)
+
+    def test_a_failed_label_query_does_not_end_the_wait(self):
+        r, calls, _ = self.checks_run(CHECK_MINUTES="6", FAKE_UNREACH="1", POD_LIST="")
+        self.assertIn("is gone", r.stderr, "an empty answer that succeeded means no pod")
+        r, calls, _ = self.checks_run(CHECK_MINUTES="6", FAKE_UNREACH="1", FAIL_ON="range")
+        self.assertIn("did not finish in 6 minutes", r.stderr)
 
     def applied(self, calls):
         """The lines of the manifest the script applied (the fake kubectl keeps what it was sent on stdin)."""

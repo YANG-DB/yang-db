@@ -1,5 +1,5 @@
 """Tests of gcp_report.py, the Google Cloud benchmark page."""
-import copy, json, os, sys, tempfile, unittest
+import copy, json, os, re, sys, tempfile, unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gcp_report as g
@@ -41,6 +41,15 @@ class GcpReport(unittest.TestCase):
         for want in ("GKE, 100,000,000 rows", "25,714", "54,668 ms", "fraud phase: pass"):
             self.assertIn(want, self.page)
         self.assertNotIn("79 of 79", self.page)
+
+    def test_the_100m_full_count_is_not_measured_in_its_own_part_of_the_page(self):
+        # Q118: the run skipped the full read-back; other runs have the same text, so look only between this run's header and the next
+        start = self.page.index("GKE, 100,000,000 rows")
+        ends = [m.start() for m in re.finditer(r"GKE, [0-9,]+ rows", self.page) if m.start() > start]
+        part = self.page[start:min(ends) if ends else len(self.page)]
+        row = re.search(r"count of Horse \(bulk rows\) \(p50 / p95 / max\)</th><td>(.*?)</td>", part)
+        self.assertIsNotNone(row, "the row is in the 100M part")
+        self.assertIn("not measured", row.group(1))
 
     def test_the_headline_counts_both_suites(self):
         self.assertIn("78 of 78", self.page)

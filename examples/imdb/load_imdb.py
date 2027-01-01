@@ -231,6 +231,8 @@ def load(fuse, os_url, data, reset, chunk_rows=5000):
             got = http("GET", f"{os_url}/{index_of(label)}/_count")["count"]
         except urllib.error.HTTPError as e:
             got = f"HTTP {e.code}"
+        except RuntimeError as e:   # a partial answer (Q116): a FAIL row, not a traceback
+            got = f"incomplete: {e}"
         problems += got != want
         print(f"  {'ok  ' if got == want else 'FAIL'}  {index_of(label):18} stored={got}  expected={want}")
     return problems

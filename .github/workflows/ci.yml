@@ -260,6 +260,7 @@ jobs:
           python3 -m unittest discover -s benchmarks/engine -p 'test_bench.py'
           python3 -m unittest discover -s docker/e2e -p 'test_check_index_settings.py'
           python3 -m unittest discover -s docker/e2e -p 'test_os_scroll.py'
+          python3 -m unittest discover -s docker/e2e -p 'test_whole_answer.py'
           python3 -m unittest discover -s docker/e2e -p 'test_register_animals.py'
           python3 -m unittest discover -s docker/e2e -p 'test_record_example_pages.py'
           python3 -m unittest discover -s docker/e2e -p 'test_os_diagnostics.py'
