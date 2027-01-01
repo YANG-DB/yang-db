@@ -25,6 +25,7 @@ import com.yangdb.fuse.model.profile.ProfileScope;
 import com.yangdb.fuse.unipop.controller.common.BudgetedSearch;
 import com.yangdb.fuse.unipop.controller.common.ProfiledSearch;
 import com.codahale.metrics.MetricRegistry;
+import com.yangdb.fuse.dispatcher.provision.PointInTimes;
 import com.yangdb.fuse.dispatcher.provision.ScrollProvisioning;
 import com.yangdb.fuse.model.GlobalConstants;
 import com.yangdb.fuse.unipop.controller.OpensearchGraphConfiguration;
@@ -132,7 +133,8 @@ public class DiscreteElementVertexController implements SearchQuery.SearchContro
         if (constraint.isPresent()) {
             Set<String> labels = new TraversalValuesByKeyProvider().getValueByKey(constraint.get().getTraversal(), T.label.getAccessor());
             if (DerivedVertexSearch.onlyDerived(this.schemaProvider, labels)) {
-                return (Iterator<E>) new DerivedVertexSearch(this.client, this.graph, this.schemaProvider)
+                return (Iterator<E>) new DerivedVertexSearch(this.client, this.graph, this.schemaProvider,
+                        PointInTimes.get(searchQuery.getContext()))
                         .search(labels, Optional.of(constraint.get().getTraversal()), searchQuery.getLimit());
             }
         }

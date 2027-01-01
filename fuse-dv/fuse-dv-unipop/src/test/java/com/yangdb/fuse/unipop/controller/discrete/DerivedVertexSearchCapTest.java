@@ -78,7 +78,7 @@ public class DerivedVertexSearchCapTest {
 
     private BudgetBreach flagged(BudgetScope scope, long left) {
         when(ids.getSumOfOtherDocCounts()).thenReturn(left);
-        scope.run(() -> new DerivedVertexSearch(client, null, schema).search(Collections.singleton("Airport"), Optional.empty(), 0));
+        scope.run(() -> new DerivedVertexSearch(client, null, schema, Optional.empty()).search(Collections.singleton("Airport"), Optional.empty(), 0));
         return scope.getFlagged();
     }
 

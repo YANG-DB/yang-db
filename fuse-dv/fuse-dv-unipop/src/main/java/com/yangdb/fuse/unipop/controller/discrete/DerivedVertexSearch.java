@@ -20,10 +20,12 @@ package com.yangdb.fuse.unipop.controller.discrete;
  * #L%
  */
 
+import com.yangdb.fuse.dispatcher.provision.PointInTimes;
 import com.yangdb.fuse.model.GlobalConstants;
 import com.yangdb.fuse.model.budget.BudgetBreach;
 import com.yangdb.fuse.model.budget.BudgetScope;
 import com.yangdb.fuse.unipop.controller.utils.traversal.TraversalValuesByKeyProvider;
+import com.yangdb.fuse.unipop.converter.SearchHitScrollIterable;
 import com.yangdb.fuse.unipop.schemaProviders.GraphEdgeSchema;
 import com.yangdb.fuse.unipop.schemaProviders.GraphElementSchemaProvider;
 import com.yangdb.fuse.unipop.schemaProviders.GraphRedundantPropertySchema;
@@ -38,6 +40,7 @@ import org.apache.tinkerpop.gremlin.process.traversal.step.filter.HasStep;
 import org.apache.tinkerpop.gremlin.process.traversal.step.util.HasContainer;
 import org.apache.tinkerpop.gremlin.structure.T;
 import org.apache.tinkerpop.gremlin.structure.Vertex;
+import org.opensearch.action.search.SearchRequestBuilder;
 import org.opensearch.action.search.SearchResponse;
 import org.opensearch.index.query.BoolQueryBuilder;
 import org.opensearch.index.query.QueryBuilders;
@@ -65,10 +68,12 @@ import java.util.*;
 public final class DerivedVertexSearch {
     public static final int MAX_VALUES = 10000;
 
-    public DerivedVertexSearch(Client client, UniGraph graph, GraphElementSchemaProvider schemaProvider) {
+    /** @param pointInTime that of a consistent cursor: its indices must include those of the {@link #sources} */
+    public DerivedVertexSearch(Client client, UniGraph graph, GraphElementSchemaProvider schemaProvider, Optional<PointInTimes.Handle> pointInTime) {
         this.client = client;
         this.graph = graph;
         this.schemaProvider = schemaProvider;
+        this.pointInTime = pointInTime;
     }
 
     /** the relationships an entity is derived from: their end B is the entity, its id a document field */
@@ -138,13 +143,14 @@ public final class DerivedVertexSearch {
 
         List<String> include = new ArrayList<>(fieldOf.values());
         include.add(idField);
-        SearchResponse response = client.prepareSearch(Stream.ofAll(source.getIndexPartitions().get().getIndices()).toJavaArray(String.class))
+        SearchRequestBuilder search = client.prepareSearch(Stream.ofAll(source.getIndexPartitions().get().getIndices()).toJavaArray(String.class))
                 .setQuery(query)
                 .setSize(0)
                 .addAggregation(AggregationBuilders.terms("ids").field(idField).size(MAX_VALUES)
                         .subAggregation(AggregationBuilders.topHits("first").size(1)
-                                .fetchSource(com.yangdb.fuse.unipop.controller.utils.map.MapHelper.sourcePaths(include), null)))
-                .get();
+                                .fetchSource(com.yangdb.fuse.unipop.controller.utils.map.MapHelper.sourcePaths(include), null)));
+        pointInTime.ifPresent(pit -> SearchHitScrollIterable.readPointInTime(search, pit));
+        SearchResponse response = search.get();
         Terms ids = response.getAggregations().get("ids");
         BudgetScope scope = BudgetScope.current();
         if (scope != null && scope.isAggregate() && ids.getSumOfOtherDocCounts() > 0) {
@@ -228,4 +234,5 @@ public final class DerivedVertexSearch {
     private final Client client;
     private final UniGraph graph;
     private final GraphElementSchemaProvider schemaProvider;
+    private final Optional<PointInTimes.Handle> pointInTime;
 }
