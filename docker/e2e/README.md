@@ -95,7 +95,8 @@ engines never give the same cursor id, and that on one engine a graph cursor and
 Time until the last of 10,500 rows (Q96), as does a graph hierarchy cursor asked for one page size until a page without
 rows (Q96b), under a `maxNodes` below all the rows (Q106); the graph cursor ends with one too, after it repeated its graph once (Q104). Then it kills the first engine while it runs an async projection: the second engine refuses it while the lease runs,
 then runs it again to `done`, with the documents one engine alone writes. A projection whose snapshot changed ends
-`failed`. It waits out the lease (30 s by default) several times, and restarts the engine it killed:
+`failed`. CI starts OpenSearch with `OS_KEEP_ALIVE_INTERVAL=1s`, so a Point in Time the engine did not extend is gone
+when the second engine asks (Q170); with OpenSearch's default of a minute it may still be there. The case waits out the lease (30 s by default) several times, and restarts the engine it killed:
 
 ```bash
 docker run -d --name dragons-graph-2 --network opensearch-graphdb-dragons-demo -p 8890:8888 yangdb/yang.db:Dragons

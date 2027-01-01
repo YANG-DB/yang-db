@@ -67,9 +67,9 @@ Reason: the largest cost and cloud time, and most wait for a measurement or a de
 | 4 | Q108 ISO dates with a zone | stored an hour off outside UTC | reproduced by a test, **fixed** 2026-12-30 | ~1 |
 | 5 | Q82 parallel Cypher requests | errors, and wrong answers without an error | **fixed** 2026-12-30, with tests | done |
 | 6 | Q111 dashboard count | a failed type shows no number | code; **fixed** 2026-12-30 (#658) | ~1 |
-| 7 | Q114 `float` in the ontology, `double` in the index | sums differ from the 8th digit | code | ~1 |
+| 7 | Q114 `float` in the ontology, `double` in the index | sums differ from the 8th digit | reproduced by a test, **fixed** 2026-12-31 (#680) | ~1 |
 | 8 | Q110 promise controller | failed search looks empty; no shipped configuration | decided: deleted (see Release notes: removed) | ~0 |
-| 9 | Q113 `SnifferFuseClient` | stops finding engines after one error | code | ~1 |
+| 9 | Q113 `SnifferFuseClient` | stops finding engines after one error | reproduced by tests, **fixed** 2026-12-31 (#680) | ~1 |
 | 10 | Q116 direct scripts | a test can be wrong about its expected value | code | ~1 |
 | 11 | Q117 Google Cloud harness | long wait, leftover file; 100M cause unknown | one part run, the rest code | ~1 |
 | 12 | Q118 test gap | none today | code | in row 11 |

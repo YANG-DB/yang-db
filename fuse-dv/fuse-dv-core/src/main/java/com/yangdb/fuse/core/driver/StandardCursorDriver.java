@@ -64,16 +64,22 @@ import com.yangdb.fuse.model.query.entity.EEntityBase;
 import com.yangdb.fuse.model.query.entity.ETyped;
 import com.yangdb.fuse.model.query.entity.EUntyped;
 import com.yangdb.fuse.unipop.schemaProviders.GraphElementSchemaProvider;
+import org.opensearch.ExceptionsHelper;
 import org.opensearch.OpenSearchException;
 import org.opensearch.action.search.CreatePitAction;
 import org.opensearch.action.search.CreatePitRequest;
 import org.opensearch.action.search.CreatePitResponse;
 import org.opensearch.action.search.DeletePitAction;
 import org.opensearch.action.search.DeletePitRequest;
+import org.opensearch.action.search.SearchAction;
+import org.opensearch.action.search.SearchRequest;
 import org.opensearch.common.unit.TimeValue;
 import org.opensearch.core.action.ActionListener;
 import org.opensearch.core.rest.RestStatus;
 import org.opensearch.search.builder.PointInTimeBuilder;
+import org.opensearch.search.builder.SearchSourceBuilder;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.List;
@@ -86,6 +92,7 @@ import static org.unipop.process.Profiler.PROFILER;
  * Created by lior.perry on 20/02/2017.
  */
 public class StandardCursorDriver extends CursorDriverBase {
+    private static final Logger LOGGER = LoggerFactory.getLogger(StandardCursorDriver.class);
     private final Client client;
     private final GraphElementSchemaProviderFactory schemaProvider;
 
@@ -232,15 +239,32 @@ public class StandardCursorDriver extends CursorDriverBase {
         return ttl > 0 ? ttl : DEFAULT_PIT_KEEP_ALIVE_MS;
     }
 
-    private void registerPointInTime(QueryResource query, String cursorId, String pitId) {
+    void registerPointInTime(QueryResource query, String cursorId, String pitId) {
         final String queryId = query.getQueryMetadata().getId();
-        PointInTimes.register(PointInTimes.cursorContext(queryId, cursorId), new PointInTimes.Handle(pitId, keepAlive(query), () -> {
+        final long keepAlive = keepAlive(query);
+        PointInTimes.register(PointInTimes.cursorContext(queryId, cursorId), new PointInTimes.Handle(pitId, keepAlive,
+                answered -> extendPointInTime(pitId, keepAlive, answered), () -> {
             //F35.3b: not when another engine task went on with the cursor: it reads this PIT now
             if (this.resourceStore.holdsCursor(queryId, cursorId)) {
                 this.client.execute(DeletePitAction.INSTANCE, new DeletePitRequest(pitId),
                         ActionListener.wrap(r -> { }, e -> { /* expires with its keep-alive anyway */ }));
             }
         }));
+    }
+
+    /**
+     * Q170: a search for no rows, which the page being read does not wait for. Not by {@code prepareSearch}: this client
+     * is a request's, and refuses that once it is older than the request's timeout, as the one of a long projection is.
+     */
+    private void extendPointInTime(String pitId, long keepAliveMillis, Runnable answered) {
+        final SearchRequest request = new SearchRequest().allowPartialSearchResults(false).source(new SearchSourceBuilder().size(0)
+                .pointInTimeBuilder(new PointInTimeBuilder(pitId).setKeepAlive(TimeValue.timeValueMillis(keepAliveMillis))));
+        this.client.execute(SearchAction.INSTANCE, request, ActionListener.runAfter(ActionListener.wrap(r -> { }, e -> {
+            //not found: deleted just now with its cursor's last page, or expired, which the cursor's next search reports
+            if (ExceptionsHelper.status(e) != RestStatus.NOT_FOUND) {
+                LOGGER.warn("a cursor's Point in Time was not extended: {}", e.toString());
+            }
+        }), answered));
     }
 
     /**

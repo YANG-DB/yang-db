@@ -115,8 +115,9 @@ row, on the same Point in Time, and overwrites the same documents. It needs no r
 - **The client restarts it**, by asking the same cursor for a page again. It gets 409 with `Retry-After` while the lease
   runs. No task picks one up by itself, and `GET .../projection/progress` still answers 404 on a task that did not run
   it.
-- **Deadline:** the Point in Time stays open for one `ttl` after its last search. After that the projection has to be
-  run again with a new cursor.
+- **Deadline:** the Point in Time stays open for one `ttl` after it was last extended: by a search, or while it runs
+  or waits for a thread, with the heartbeat of its lease (every third of the lease) or a page (Q170). After that the projection has
+  to be run again with a new cursor.
 - **New state `failed`:** without it, another task would show a projection that failed as `done`. Any task answers 409
   when such a cursor is asked for a page; its rows saved so far stay.
 - A projection on scroll paging has no snapshot. It still answers 409 with the reason.
