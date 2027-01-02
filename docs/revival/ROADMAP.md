@@ -1361,6 +1361,9 @@ settled than the items above: a direction to consider, with no plan yet. Where o
         - It needs write permission.
       - **Builds on:** F22 (saving rows), F22.3 (lifecycle), F22.4 (querying a saved result), 7.9 and F5 (routing),
         F26 (budgets). Batch analytics stay with F11.
+  - [ ] F31.0a **Large id sets: test plan and candidate approaches** (plan only, nothing run): where each query shape holds
+        ids and rows, four ways to hold less or spill, and the measurements that choose between them; F31.0 is its scratch-index
+        arm. See [LARGE_ID_SETS_PLAN](LARGE_ID_SETS_PLAN.md). *(plan; L0 and L1 are 5 units)*
   - [ ] F31.0 Spike: one deep query with a large frontier (Dragons, 3–4 hops at scale 10), in memory and staged;
         compare latency, the engine's peak heap and the cluster's load. Go on only if staging wins for large
         frontiers. *(small–medium)*
