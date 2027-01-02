@@ -70,7 +70,7 @@ refused only if the request asks for `fail` (`SPD:118-122`).
 | **`subgraph` cursor** | Ids of all nodes and links sent; with ranking also hops and links (`SubgraphTraversalCursor.java:93-97`) | `maxNodes` only | 422 or flagged |
 | **`neighbourhood` cursor** | One id set (`NeighbourhoodCursor.java:341`; caps at `:85-88`) | 10,000 ids, at most 65,536 | 422 or flagged |
 
-Line-check note: every reference above was re-read against `fb368111f` on 2027-01-01. The "What bounds the memory" and "At the bound" columns are read from code, not run, except where a cell says measured.
+Line-check note: every reference above was re-read against `fb368111f` on 2027-01-01, except that four are **loosely checked** (the lines hold the named function, but the table cell's claim was not traced through them): `BS:200-211`, `RS:199-217`, `CT:66-96` and `DiscreteVertexController.java:290-320`. The "What bounds the memory" and "At the bound" columns are read from code, not run, except where a cell says measured.
 
 ### Findings from the code read (read from code, not run)
 
@@ -85,9 +85,9 @@ Each is a hypothesis with the test that would confirm it.
    reading relationships one by one.
 2. **A chunk is bounded by distinct ids, not by paths** (`DBI:99-103`). 1,000,000 paths that meet in 8 nodes are one
    chunk. *Confirming test:* the funnel shape, peak live heap against the same paths spread over many nodes.
-3. **Three cuts are not flagged as truncated:** derived values past 10,000 in row queries (`DVS`), repeats after
+3. **Three cuts are not flagged as truncated** (filed as [Q154](KNOWN_ISSUES.md), [Q155](KNOWN_ISSUES.md) and [Q156](KNOWN_ISSUES.md)): derived values past 10,000 in row queries (`DVS`), repeats after
    1,000,000 matches in row cursors (`DM:86-92`), and the same in the `count` cursor (`CT`). They give wrong answers,
-   not memory problems. *Confirming tests:* the "many derived values" shape at 9,999, 10,000 and 10,001 values, and the
+   not memory problems. Q154 drops values (missing rows); Q155 and Q156 repeat matches rather than dropping them (duplicate rows, and counts too high). *Confirming tests:* the "many derived values" shape at 9,999, 10,000 and 10,001 values, and the
    "repeats" shape across 1,000,000 matches, each checked against the exact oracle and the flag.
 4. **A repeat can read all its remaining starts at once** if its first chunk finds nothing (`RS:130-161`).
    *Confirming test:* a variable-length query whose first chunk has no matches and whose later chunks have many.
@@ -100,8 +100,8 @@ client libraries.
 **What earlier runs say.** AWS, 1,000,000 matched rows: counting over one hop took 40.0 s and over two hops 62.7 s, both
 correct (`docs/benchmarks/aws/agg-1m-standing.json`, cases `count/hop1` and `count/hop2`, p50 of 3). Heap was not
 recorded. Scaled linearly, 10,000,000 rows would take about 400 s and 627 s, and the second passes the 10-minute limit
-(calculated, not measured). On Google Cloud a 1,000,000-row run with a 2 GB engine lost the engine during a two-hop
-case; the cause is unknown. Finding 1 is a possible cause, not a shown one.
+(calculated, not measured). On Google Cloud a 1,000,000-row aggregation run with a 2g engine heap failed: 12 of 37 cases ran, the other 25 got "Connection refused"; the rerun with an 8g heap passed
+(`docs/benchmarks/gcp/README.md`, "Aggregation benchmark, 1,000,000 rows: failed" and "rerun with an 8g heap"). The cause is not recorded there. Finding 1 is a possible cause, not a shown one.
 
 ## 3. Candidate approaches
 
@@ -199,12 +199,12 @@ The three silent cuts (finding 3) get a cell each. They are expected to fail, an
   long-lived data volume; one Docker writer at a time; everything removed afterwards.
 - **Memory caps:** engine heap 1 GB (the image's default), then the steps above. OpenSearch gets a fixed cap for all
   arms (2 GB is a proposal). Helper scripts get the same cap as the engine, or the comparison is unfair.
-- **OpenSearch version: a point to settle** (decision 2 below). Engine 0.23.0 ships on **3.10.1**, which CI uses, and
-  `docker/README.md` says a release runs on the version it was built for. Older benchmark figures used 2.19.7. Check in the first hour that 0.23.0 runs
+- **OpenSearch version: a point to settle** (decision 2 below). `docker/README.md:5` lists **3.10.1** for the local compose setup and `:22` says a release runs on the version it was built
+  for; that CI uses 3.10.1 was not verified (no match under `.github`), nor that 0.23.0 was built for it. Older benchmark figures used 2.19.7. Check in the first hour that 0.23.0 runs
   on 2.19.7; if not, use 3.10.1. Either way, repeat the winner's cells on 3.10.1.
 - **Limits of a laptop** (16 GB): no network between nodes, noisy times, and 10,000,000 links are stored as 20,000,000
   documents. Load time and disk are not measured here; the 1,000,000 load tells us. On AWS, 10,000,000 rows with two
-  links each took 2,470 s to load (not re-verified here).
+  links each took 2,470.2 s to load, measured once (`docs/benchmarks/AGG_BENCHMARK_PLAN.md:86`).
 - **Cloud only on the owner's explicit word,** with its own estimate. The one question that needs it is the effect of
   several data nodes on O and S.
 
@@ -238,14 +238,14 @@ that spread is the noise.
 
 | Existing work | What is taken | What it adds here |
 |---|---|---|
-| **Join transfer, step 0** ([JOIN_TRANSFER_RESEARCH](JOIN_TRANSFER_RESEARCH.md), 3 units, not run) | Its measurements per hop (ids in, chunks, bytes, rows read and kept, engine time), its containers, and its rule that arms the engine lacks are replayed | Run it **with** L1, on the same data. It answers "which part of a hop costs most"; L1 answers "where does memory end". It keeps its own budget line |
+| **Join transfer, step 0** ([JOIN_TRANSFER_RESEARCH](JOIN_TRANSFER_RESEARCH.md), 3 units, an estimate; not run) | Its measurements per hop (ids in, chunks, bytes, rows read and kept, engine time), its containers, and its rule that arms the engine lacks are replayed | Run it **with** L1, on the same data. It answers "which part of a hop costs most"; L1 answers "where does memory end". It keeps its own budget line |
 | **Join transfer, step 1** | The far-side filter's design and risks | Arm O(a). Step 0's threshold still decides on building it |
 | **F31.0 spike** | The scratch-index design | **Arm S is that spike.** Do not count it twice |
 | `docs/deploy/aws/smoke/agg_bench.py`, `benchmarks/engine/scale_data.py`, `docker/e2e/max_paths_cost.py` | Loading, the `composite` check, the case table, the path counter | New: heap capture, data shapes, flag check |
 
 ### Steps, size and model
 
-Units are the repository's estimate unit (see [EFFICIENCY](agents/EFFICIENCY.md)); range 0.75 to 1.5 times.
+All unit counts and hours here are estimates, not measurements. Units are the repository's estimate unit (see [EFFICIENCY](agents/EFFICIENCY.md)); range 0.75 to 1.5 times.
 
 | Step | What | Units | Model |
 |---|---|---:|---|
@@ -257,7 +257,7 @@ Units are the repository's estimate unit (see [EFFICIENCY](agents/EFFICIENCY.md)
 | **L4** | Arm S outside the engine (is F31.0) | 2, new ground | Opus designs, Sonnet runs |
 | **L5** | The best one or two arms in the engine, on a throwaway branch, full matrix | 3, new ground | Opus |
 | **L6** | Result and recommendation | 1 | Opus |
-| | **All** | **15** | about 4.8 active hours |
+| | **All** | **15** | about 4.8 active hours (estimate) |
 
 - **Not included:** join-transfer step 0 (3 units, already listed there), building the winner for release, machine
   time for loads (not measured), any cloud, the owner's time.
@@ -272,7 +272,7 @@ Units are the repository's estimate unit (see [EFFICIENCY](agents/EFFICIENCY.md)
 | # | Decision | Recommendation |
 |---|---|---|
 | 1 | Approve L0 and L1 (5 units), and decide the rest on their result? | Yes |
-| 2 | OpenSearch 2.19.7, or 3.10.1, which 0.23.0 ships on and CI uses? | 3.10.1, unless there is a reason for 2.19.7 |
+| 2 | OpenSearch 2.19.7, or 3.10.1, which the local compose setup lists (CI's version not verified)? | 3.10.1, unless there is a reason for 2.19.7 |
 | 3 | Fix finding 1 (a small engine change, its own PR) before or after L1? | After: L1 then shows before and after |
 | 4 | Where may ids be spilled: the engine's local disk, or the user's cluster (a scratch index)? Either has security and deployment cost (container disks, write permission) | Needed before L3 and L4. Both off by default |
 | 5 | Is an exact `count(DISTINCT)` or a full sort above 1,000,000 needed? | Unknown. If not, skip L3 |
