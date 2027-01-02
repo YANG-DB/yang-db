@@ -274,7 +274,53 @@ All unit counts and hours here are estimates, not measurements. Units are the re
 | 1 | Approve L0 and L1 (5 units), and decide the rest on their result? | Yes |
 | 2 | OpenSearch 2.19.7, or 3.10.1, which the local compose setup lists (CI's version not verified)? | 3.10.1, unless there is a reason for 2.19.7 |
 | 3 | Fix finding 1 (a small engine change, its own PR) before or after L1? | After: L1 then shows before and after |
-| 4 | Where may ids be spilled: the engine's local disk, or the user's cluster (a scratch index)? Either has security and deployment cost (container disks, write permission) | Needed before L3 and L4. Both off by default |
+| 4 | Where may ids be spilled: the engine's local disk, or the user's cluster (a scratch index)? Either has security and deployment cost (container disks, write permission) | **Recommendation: local disk by default, a cluster scratch index only as an opt-in.** Both off by default. Still open for the owner: see "Where a spill may be written" below. Needed before L3 and L4 |
 | 5 | Is an exact `count(DISTINCT)` or a full sort above 1,000,000 needed? | Unknown. If not, skip L3 |
 | 6 | Iceberg and object storage: keep them for export and batch only (F55.6)? | Yes |
 | 7 | File the three silent cuts as Q entries now, without waiting for the test? | Yes: row queries should flag the 10,000 derived values |
+
+## 6. Where a spill may be written
+
+This answers decision 4. It is a recommendation; the owner decides.
+
+### Recommendation
+
+- **Local disk is the default form of a spill**, and the spill is off until it is switched on. Settings: a spill
+  directory and a size cap. At the cap the query **fails closed** with an error that names the setting to raise; it
+  never drops ids. Spilled ids are encrypted at rest. A container with a read-only root filesystem needs a mounted
+  volume for the spill directory.
+- **A scratch index in the cluster is an opt-in**, for a query that must survive an engine replacement without a
+  re-read. It lives in the engine's own system-index namespace (the one `fuse_system` uses), never in a user index, and
+  carries an expiry.
+- **Decide between them from the L3 and L4 measurements.** If a disk spill costs less than one extra OpenSearch round
+  trip per chunk, disk is enough and the scratch index stays an opt-in.
+
+### Why
+
+- **A spill belongs to one query on one engine.** Cursors are sticky, and a takeover by another engine already re-reads
+  pages rather than moving state: after the lease (`fuse.resources.cursorLeaseMillis`) the engine that is asked takes
+  the cursor over, see the lease and takeover notes in [aws.md](../deploy/aws.md#without-sticky-sessions-f353b-f354b). A disk spill
+  lost with its engine costs the same re-read.
+- **No new permissions.** A scratch index needs create and delete rights on the cluster. Some deployments give the
+  engine read-only rights on user data, and a scratch index can only live where the engine may write.
+- **No load on a cluster that also serves search.** A scratch index adds heap, shards and a refresh per stage to a
+  cluster that may be in production use.
+- **Cleanup after a crash.** Disk: delete the spill directory's files at start (they belong to no live query). Index:
+  drop by name prefix at start, with the expiry as the fallback.
+
+### By environment
+
+Limits are from the providers' public pages, read on 2027-01-01. Anything not listed there is marked "not verified".
+
+| Environment | Local-disk spill | Scratch index (opt-in) |
+|---|---|---|
+| **AWS** | ECS on Fargate: task ephemeral storage, 20 GiB by default and up to 200 GiB in the task definition ([source](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/fargate-task-storage.html)); it is encrypted with an AES-256 key ([same page](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/fargate-task-storage.html)) and is lost when the task stops. EKS: an `emptyDir` volume (node disk; the limit is the node's, not verified). EC2: instance store or an attached volume (sizes not verified) | A managed domain with fine-grained access control: give the engine's role create and delete on the engine's prefix only |
+| **GCP** | GKE: an `emptyDir` volume on the node disk, or on a local SSD (sizes and encryption not verified). Cloud Run: the **default filesystem is in memory**, so a spill there uses the instance's memory ([container contract](https://docs.cloud.google.com/run/docs/container-contract)): do not spill to it. A Cloud Run **ephemeral disk** volume, mounted at a path such as `/tmp`, is the disk form: 1 GiB to 100 GiB per volume, up to 10 volumes ([source](https://docs.cloud.google.com/run/docs/configuring/services/ephemeral-disk)); its status (a third-party post says generally available) is not verified | The same opt-in, on whichever OpenSearch the cluster is |
+| **On-prem** | A plain directory, or a Kubernetes `emptyDir`. A read-only root filesystem needs a mounted volume. Encryption is the operator's (disk or volume encryption): the engine's encryption at rest still applies | A role with create and delete on the engine's prefix; same load caveat |
+
+- **Not verified:** the size limits of EKS, EC2 instance store, GKE `emptyDir` and local SSD, and whether the
+  provider encrypts them. Check each before a number goes into a deployment guide.
+- **Tests this adds to the plan:** in L3, a run with a read-only root and no mounted volume must fail with the error
+  that names the setting (not with a raw I/O error); a run that hits the cap must fail closed; a crash mid-query must
+  leave files that the next start removes. In L4, a run with read-only rights on the cluster must fail with a clear
+  error, and the scratch index must be gone (or expired) after the query ends or the engine is killed.
