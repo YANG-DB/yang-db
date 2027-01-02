@@ -241,7 +241,7 @@ that spread is the noise.
 | **Join transfer, step 0** ([JOIN_TRANSFER_RESEARCH](JOIN_TRANSFER_RESEARCH.md), 3 units, not run) | Its measurements per hop (ids in, chunks, bytes, rows read and kept, engine time), its containers, and its rule that arms the engine lacks are replayed | Run it **with** L1, on the same data. It answers "which part of a hop costs most"; L1 answers "where does memory end". It keeps its own budget line |
 | **Join transfer, step 1** | The far-side filter's design and risks | Arm O(a). Step 0's threshold still decides on building it |
 | **F31.0 spike** | The scratch-index design | **Arm S is that spike.** Do not count it twice |
-| `agg_bench.py`, `scale_data.py`, `max_paths_cost.py` (under `.github/scripts/` and `docs/benchmarks/`) | Loading, the `composite` check, the case table, the path counter | New: heap capture, data shapes, flag check |
+| `docs/deploy/aws/smoke/agg_bench.py`, `benchmarks/engine/scale_data.py`, `docker/e2e/max_paths_cost.py` | Loading, the `composite` check, the case table, the path counter | New: heap capture, data shapes, flag check |
 
 ### Steps, size and model
 
@@ -263,7 +263,7 @@ Units are the repository's estimate unit (see [EFFICIENCY](agents/EFFICIENCY.md)
   time for loads (not measured), any cloud, the owner's time.
 - **L3 and L4 are conditional.** Skip both if L1 and L2 show that C and O cover what matters. That saves 4 units.
 - **Cheaper option:** L1 only, on `agg_bench.py`'s data as it is, with heap capture added: about 2 units. It covers hops
-  and counts at up to 10,000,000, but not funnels, repeats or the silent cuts.
+  and counts at the sizes that fit, but not funnels, repeats or the silent cuts.
 - **Parallel:** L2, L3 and L4 are independent to write, but not to run: one Docker writer at a time.
 - **When:** L0 and L1 need nothing from 0.24.0. Q6 and Q7 do (F34.4b).
 
